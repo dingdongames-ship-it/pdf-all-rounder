@@ -1,0 +1,22 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+*.apk
+*.aab
+*.ap_
+local.properties
+/app/build
+/app/release
+*.keystore
+!gradle/wrapper/gradle-wrapper.jar
+
+# Decompiled reference APK
+New folder/
+*.apk_Decompiler.com.zip
+*.apk_Decompiler.com/

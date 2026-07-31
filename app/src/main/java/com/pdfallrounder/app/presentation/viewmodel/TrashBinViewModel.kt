@@ -1,0 +1,81 @@
+package com.pdfallrounder.app.presentation.viewmodel
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.pdfallrounder.app.PDFAllRounderApp
+import com.pdfallrounder.app.data.local.db.TrashEntity
+import com.pdfallrounder.app.data.repository.PDFRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+class TrashBinViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val repository: PDFRepository by lazy {
+        val app = getApplication<PDFAllRounderApp>()
+        PDFRepository(app.database.pdfDao(), app.database.bookmarkDao(), app.database.trashDao())
+    }
+
+    val trashItems: StateFlow<List<TrashEntity>> = repository.allTrashFlow
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    val trashCount: StateFlow<Int> = trashItems
+        .map { it.size }
+        .stateIn(viewModelScope, SharingStarted.Lazily, 0)
+
+    /** Restore a file from the trash back to its original location. */
+    fun restoreItem(item: TrashEntity) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                val trashFile = File(item.trashPath)
+                val originalFile = File(item.originalPath)
+
+                // Ensure parent directory exists
+                originalFile.parentFile?.mkdirs()
+
+                val restored = trashFile.renameTo(originalFile)
+                if (restored) {
+                    repository.removeFromTrash(item.id)
+                } else {
+                    // If restore fails (e.g., original location no longer valid),
+                    // keep in trash and log the issue
+                    android.util.Log.w("TrashBinVM", "Failed to restore ${item.fileName}")
+                }
+            }
+        }
+    }
+
+    /** Permanently delete a trashed file. */
+    fun permanentlyDelete(id: Long) {
+        viewModelScope.launch {
+            val item = repository.getTrashById(id)
+            if (item != null) {
+                withContext(Dispatchers.IO) {
+                    File(item.trashPath).delete()
+                }
+                repository.removeFromTrash(id)
+            }
+        }
+    }
+
+    /** Empty the entire recycle bin. */
+    fun emptyTrash() {
+        viewModelScope.launch {
+            val all = repository.getAllTrash()
+            withContext(Dispatchers.IO) {
+                for (item in all) {
+                    File(item.trashPath).delete()
+                }
+            }
+            for (item in all) {
+                repository.removeFromTrash(item.id)
+            }
+        }
+    }
+}

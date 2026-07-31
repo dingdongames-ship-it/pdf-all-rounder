@@ -1,0 +1,1807 @@
+#include <jni.h>
+#include <android/log.h>
+#include <cstring>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#include <fpdfview.h>
+#include <fpdf_doc.h>
+#include <fpdf_edit.h>
+#include <fpdf_ppo.h>
+#include <fpdf_save.h>
+#include <fpdf_text.h>
+
+#include "pdfium_raii.h"
+
+#define LOG_TAG "PDFBridge"
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
+#define LOGW(...) __android_log_print(ANDROID_LOG_WARN, LOG_TAG, __VA_ARGS__)
+
+// ──────────────────────────────────────────────
+// JNI Helper: Convert FPDF error code → Java int constant
+// ──────────────────────────────────────────────
+static jint toJniError(unsigned long err) {
+    switch (err) {
+        case FPDF_ERR_SUCCESS:  return 0;
+        case FPDF_ERR_UNKNOWN:  return 1;
+        case FPDF_ERR_FILE:     return 2;
+        case FPDF_ERR_FORMAT:   return 3;
+        case FPDF_ERR_PASSWORD: return 4;
+        case FPDF_ERR_SECURITY: return 5;
+        case FPDF_ERR_PAGE:     return 6;
+        default:                return -1;
+    }
+}
+
+// ══════════════════════════════════════════════
+//  JNI EXPORTS
+// ══════════════════════════════════════════════
+
+// ──────────────────────────────────────────────
+//  nativeInit()  →  FPDF_InitLibrary
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT void JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeInit(JNIEnv *, jobject /*thiz*/) {
+    FPDF_InitLibrary();
+    LOGI("PDFium library initialised");
+}
+
+// ──────────────────────────────────────────────
+//  nativeDestroy()  →  FPDF_DestroyLibrary
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT void JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeDestroy(JNIEnv *, jobject /*thiz*/) {
+    FPDF_DestroyLibrary();
+    LOGI("PDFium library destroyed");
+}
+
+// ──────────────────────────────────────────────
+//  nativeOpenDocument(String path) → long (docHandle)
+//  Returns 0 on failure. Use nativeGetLastError() for diagnostics.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeOpenDocument(
+    JNIEnv *env, jobject /*thiz*/, jstring jPath) {
+
+    const char *path = env->GetStringUTFChars(jPath, nullptr);
+    if (!path) return 0;
+
+    FPDF_DOCUMENT doc = FPDF_LoadDocument(path, nullptr);  // no password
+    env->ReleaseStringUTFChars(jPath, path);
+
+    if (!doc) {
+        unsigned long err = FPDF_GetLastError();
+        LOGE("nativeOpenDocument failed, error=%lu", err);
+        return 0;
+    }
+
+    LOGI("nativeOpenDocument OK, handle=%p", static_cast<void*>(doc));
+    return reinterpret_cast<jlong>(doc);
+}
+
+// ──────────────────────────────────────────────
+//  nativeGetPageCount(long docHandle) → int
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jint JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeGetPageCount(
+    JNIEnv *, jobject /*thiz*/, jlong jDoc) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return 0;
+
+    int count = FPDF_GetPageCount(doc);
+    LOGI("nativeGetPageCount → %d", count);
+    return static_cast<jint>(count);
+}
+
+// ──────────────────────────────────────────────
+//  nativeLoadPage(long docHandle, int pageIndex) → long (pageHandle)
+//  Returns 0 on failure.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeLoadPage(
+    JNIEnv *, jobject /*thiz*/, jlong jDoc, jint jPageIndex) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return 0;
+
+    FPDF_PAGE page = FPDF_LoadPage(doc, static_cast<int>(jPageIndex));
+    if (!page) {
+        LOGE("nativeLoadPage(%d) failed", static_cast<int>(jPageIndex));
+        return 0;
+    }
+
+    return reinterpret_cast<jlong>(page);
+}
+
+// ──────────────────────────────────────────────
+//  nativeGetPageSize(long pageHandle) → long (packed: width << 32 | height)
+//  Width & height are doubles. Returns packed long for single JNI call.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeGetPageSize(
+    JNIEnv *, jobject /*thiz*/, jlong jPage) {
+
+    auto *page = reinterpret_cast<FPDF_PAGE>(jPage);
+    if (!page) return 0;
+
+    double width  = FPDF_GetPageWidth(page);
+    double height = FPDF_GetPageHeight(page);
+
+    // Pack two doubles into one jlong via reinterpretation
+    uint64_t packed = 0;
+    packed |= (static_cast<uint64_t>(static_cast<uint32_t>(width))  << 32);
+    packed |=  static_cast<uint64_t>(static_cast<uint32_t>(height));
+    return static_cast<jlong>(packed);
+}
+
+// ──────────────────────────────────────────────
+//  nativeRenderPageBitmap(long docHandle, long pageHandle,
+//                          int width, int height) → byte[]
+//
+//  Renders the page into a BGRA bitmap and returns pixel bytes to Kotlin.
+//  Caller (Kotlin) must NOT call this on the main thread.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeRenderPageBitmap(
+    JNIEnv *env, jobject /*thiz*/,
+    jlong jDoc, jlong jPage,
+    jint jWidth, jint jHeight) {
+
+    auto *page = reinterpret_cast<FPDF_PAGE>(jPage);
+
+    if (!page || jWidth <= 0 || jHeight <= 0) return nullptr;
+
+    int width  = static_cast<int>(jWidth);
+    int height = static_cast<int>(jHeight);
+    int stride = width * 4;  // BGRA = 4 bytes/pixel
+
+    // Create bitmap (RAII — auto-destroyed on return)
+    raii::Bitmap bitmap(FPDFBitmap_CreateEx(
+        width, height, FPDFBitmap_BGRA, nullptr, stride));
+    if (!bitmap) {
+        LOGE("nativeRenderPageBitmap — FPDFBitmap_CreateEx failed");
+        return nullptr;
+    }
+
+    // Fill with white background
+    FPDFBitmap_FillRect(bitmap.get(), 0, 0, width, height, 0xFFFFFFFF);
+
+    // Render at 100% — no flags
+    int renderFlags = FPDF_REVERSE_BYTE_ORDER;
+    FPDF_RenderPageBitmap(bitmap.get(), page, 0, 0, width, height, 0, renderFlags);
+
+    // Copy pixel data
+    const unsigned char *pixels =
+        static_cast<const unsigned char *>(FPDFBitmap_GetBuffer(bitmap.get()));
+    if (!pixels) {
+        LOGE("nativeRenderPageBitmap — FPDFBitmap_GetBuffer returned null");
+        return nullptr;
+    }
+
+    jsize bufLen = static_cast<jsize>(stride * height);
+    jbyteArray result = env->NewByteArray(bufLen);
+    if (result) {
+        env->SetByteArrayRegion(result, 0, bufLen,
+                                reinterpret_cast<const jbyte *>(pixels));
+    }
+
+    // bitmap unique_ptr destructor calls FPDFBitmap_Destroy automatically
+    return result;
+}
+
+// ──────────────────────────────────────────────
+//  nativeClosePage(long pageHandle)
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT void JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeClosePage(
+    JNIEnv *, jobject /*thiz*/, jlong jPage) {
+
+    auto *page = reinterpret_cast<FPDF_PAGE>(jPage);
+    if (page) {
+        FPDF_ClosePage(page);
+        LOGI("nativeClosePage OK");
+    }
+}
+
+// ──────────────────────────────────────────────
+//  nativeCloseDocument(long docHandle)
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT void JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeCloseDocument(
+    JNIEnv *, jobject /*thiz*/, jlong jDoc) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (doc) {
+        FPDF_CloseDocument(doc);
+        LOGI("nativeCloseDocument OK");
+    }
+}
+
+// ──────────────────────────────────────────────
+//  nativeGetLastError() → int errorCode
+//  Call after any function that returns 0/null to get diagnostic.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jint JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeGetLastError(
+    JNIEnv *, jobject /*thiz*/) {
+
+    unsigned long err = FPDF_GetLastError();
+    return toJniError(err);
+}
+
+// ──────────────────────────────────────────────
+//  nativeGetVersion() → String
+//  Returns PDFium library version string.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeGetVersion(
+    JNIEnv *env, jobject /*thiz*/) {
+
+    // Modern PDFium removed FPDF_GetLibraryVersion(); report the pinned
+    // release (bblanchon pdfium-binaries chromium/7961 → PDFium 152).
+    return env->NewStringUTF("152.0.7961.0");
+}
+
+// ══════════════════════════════════════════════
+//  ANNOTATION SAVE PIPELINE (Step 6)
+// ══════════════════════════════════════════════
+
+// ── FPDF_FILEWRITE implementation for writing to a file ──
+struct FileWrite : public FPDF_FILEWRITE {
+    FILE *fp;
+};
+
+static int WriteBlockCallback(FPDF_FILEWRITE *pThis, const void *data, unsigned long size) {
+    auto *fw = static_cast<FileWrite *>(pThis);
+    return fwrite(data, 1, size, fw->fp) == size ? 1 : 0;
+}
+
+// ──────────────────────────────────────────────
+//  nativeInsertPathStroke(long docHandle, int pageIndex,
+//                          float[] points, int color, float strokeWidth) → boolean
+//
+//  Inserts a freehand path stroke into the given page.
+//  Points array is interleaved: [x0, y0, x1, y1, ...]
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeInsertPathStroke(
+    JNIEnv *env, jobject /*thiz*/,
+    jlong jDoc, jint jPageIndex,
+    jfloatArray jPoints, jint jColor, jfloat jStrokeWidth) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return JNI_FALSE;
+
+    // Load the page
+    raii::Page page(FPDF_LoadPage(doc, static_cast<int>(jPageIndex)));
+    if (!page) {
+        LOGE("nativeInsertPathStroke — FPDF_LoadPage failed");
+        return JNI_FALSE;
+    }
+
+    // Extract points from Java array
+    jsize len = env->GetArrayLength(jPoints);
+    if (len < 4) return JNI_FALSE;  // need at least 2 points (4 floats)
+
+    jfloat *pts = env->GetFloatArrayElements(jPoints, nullptr);
+    if (!pts) return JNI_FALSE;
+
+    // Create the path object starting at the first point
+    FPDF_PAGEOBJECT path = FPDFPageObj_CreateNewPath(pts[0], pts[1]);
+    if (!path) {
+        env->ReleaseFloatArrayElements(jPoints, pts, JNI_ABORT);
+        LOGE("nativeInsertPathStroke — CreateNewPath failed");
+        return JNI_FALSE;
+    }
+
+    // Add line segments for each subsequent point
+    bool success = true;
+    for (int i = 2; i < len; i += 2) {
+        if (!FPDFPath_LineTo(path, pts[i], pts[i + 1])) {
+            LOGW("nativeInsertPathStroke — FPDFPath_LineTo failed at index %d", i);
+            success = false;
+            break;
+        }
+    }
+
+    env->ReleaseFloatArrayElements(jPoints, pts, JNI_ABORT);
+
+    if (!success) {
+        FPDFPageObj_Destroy(path);
+        return JNI_FALSE;
+    }
+
+    // Set stroke properties
+    int a = (jColor >> 24) & 0xFF;
+    int r = (jColor >> 16) & 0xFF;
+    int g = (jColor >>  8) & 0xFF;
+    int b =  jColor        & 0xFF;
+    FPDFPageObj_SetStrokeColor(path, r, g, b, a);
+    FPDFPageObj_SetStrokeWidth(path, static_cast<float>(jStrokeWidth));
+    FPDFPath_SetDrawMode(path, 0, 1);  // 0=no fill, 1=stroke
+
+    // Insert into page and regenerate content
+    FPDFPage_InsertObject(page.get(), path);
+    FPDFPage_GenerateContent(page.get());
+
+    LOGI("nativeInsertPathStroke OK — %d points", len / 2);
+    return JNI_TRUE;
+}
+
+// ──────────────────────────────────────────────
+//  nativeInsertHighlight(long docHandle, int pageIndex,
+//                         float left, float top,
+//                         float right, float bottom, int color) → boolean
+//
+//  Inserts a filled rectangle highlight.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeInsertHighlight(
+    JNIEnv *env, jobject /*thiz*/,
+    jlong jDoc, jint jPageIndex,
+    jfloat jLeft, jfloat jTop, jfloat jRight, jfloat jBottom,
+    jint jColor) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return JNI_FALSE;
+
+    raii::Page page(FPDF_LoadPage(doc, static_cast<int>(jPageIndex)));
+    if (!page) {
+        LOGE("nativeInsertHighlight — FPDF_LoadPage failed");
+        return JNI_FALSE;
+    }
+
+    // Create a closed rectangle path
+    FPDF_PAGEOBJECT path = FPDFPageObj_CreateNewPath(jLeft, jTop);
+    if (!path) {
+        LOGE("nativeInsertHighlight — CreateNewPath failed");
+        return JNI_FALSE;
+    }
+
+    // Draw rectangle: top→right→bottom→left→close
+    FPDFPath_LineTo(path, jRight, jTop);
+    FPDFPath_LineTo(path, jRight, jBottom);
+    FPDFPath_LineTo(path, jLeft, jBottom);
+    FPDFPath_LineTo(path, jLeft, jTop);  // close
+
+    // Set fill color
+    int a = (jColor >> 24) & 0xFF;
+    int r = (jColor >> 16) & 0xFF;
+    int g = (jColor >>  8) & 0xFF;
+    int b =  jColor        & 0xFF;
+    FPDFPageObj_SetFillColor(path, r, g, b, a);
+    FPDFPath_SetDrawMode(path, 1, 0);  // 1=fill, 0=no stroke
+
+    FPDFPage_InsertObject(page.get(), path);
+    FPDFPage_GenerateContent(page.get());
+
+    LOGI("nativeInsertHighlight OK — rect(%.1f,%.1f,%.1f,%.1f)",
+         jLeft, jTop, jRight, jBottom);
+    return JNI_TRUE;
+}
+
+// ──────────────────────────────────────────────
+//  nativeSaveCopy(long docHandle, String outputPath) → boolean
+//
+//  Saves the current document state to a new file.
+//  The original document handle remains valid.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeSaveCopy(
+    JNIEnv *env, jobject /*thiz*/,
+    jlong jDoc, jstring jOutputPath) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return JNI_FALSE;
+
+    const char *outputPath = env->GetStringUTFChars(jOutputPath, nullptr);
+    if (!outputPath) return JNI_FALSE;
+
+    FILE *fp = fopen(outputPath, "wb");
+    env->ReleaseStringUTFChars(jOutputPath, outputPath);
+
+    if (!fp) {
+        LOGE("nativeSaveCopy — fopen failed");
+        return JNI_FALSE;
+    }
+
+    FileWrite fileWrite;
+    fileWrite.version = 1;
+    fileWrite.WriteBlock = WriteBlockCallback;
+    fileWrite.fp = fp;
+
+    FPDF_BOOL ok = FPDF_SaveAsCopy(doc, &fileWrite, FPDF_NO_INCREMENTAL);
+    fclose(fp);
+
+    if (!ok) {
+        LOGE("nativeSaveCopy — FPDF_SaveAsCopy failed");
+        return JNI_FALSE;
+    }
+
+    LOGI("nativeSaveCopy OK");
+    return JNI_TRUE;
+}
+
+// ══════════════════════════════════════════════
+//  PDF CREATION FROM IMAGES (Step 7 — Scanner)
+// ══════════════════════════════════════════════
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeCreateEmptyDocument(JNIEnv *, jobject) {
+    FPDF_DOCUMENT doc = FPDF_CreateNewDocument();
+    return doc ? reinterpret_cast<jlong>(doc) : 0;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeAddPageFromImage(
+    JNIEnv *env, jobject, jlong jDoc, jint jW, jint jH, jbyteArray jPixels) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc || jW <= 0 || jH <= 0) return JNI_FALSE;
+
+    double pw = jW, ph = jH;
+    FPDF_PAGE page = FPDFPage_New(doc, FPDF_GetPageCount(doc), pw, ph);
+    if (!page) { LOGE("nativeAddPageFromImage — FPDFPage_New failed"); return JNI_FALSE; }
+
+    jbyte *pixels = env->GetByteArrayElements(jPixels, nullptr);
+    if (!pixels) { FPDF_ClosePage(page); return JNI_FALSE; }
+
+    FPDF_BITMAP bm = FPDFBitmap_CreateEx(jW, jH, FPDFBitmap_BGRA, pixels, jW * 4);
+    if (!bm) {
+        env->ReleaseByteArrayElements(jPixels, pixels, JNI_ABORT);
+        FPDF_ClosePage(page);
+        return JNI_FALSE;
+    }
+
+    FPDF_PAGEOBJECT img = FPDFPageObj_NewImageObj(doc);
+    if (!img) {
+        FPDFBitmap_Destroy(bm);
+        env->ReleaseByteArrayElements(jPixels, pixels, JNI_ABORT);
+        FPDF_ClosePage(page);
+        return JNI_FALSE;
+    }
+
+    FPDFImageObj_SetBitmap(&page, 1, img, bm);
+    FPDFPageObj_Transform(img, pw / jW, 0, 0, -ph / jH, 0, ph);
+    FPDFPage_InsertObject(page, img);
+    FPDFPage_GenerateContent(page);
+
+    FPDFBitmap_Destroy(bm);
+    env->ReleaseByteArrayElements(jPixels, pixels, JNI_ABORT);
+    FPDF_ClosePage(page);
+    return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeSaveNewDocument(
+    JNIEnv *env, jobject, jlong jDoc, jstring jOut) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return JNI_FALSE;
+
+    const char *p = env->GetStringUTFChars(jOut, nullptr);
+    if (!p) return JNI_FALSE;
+    FILE *fp = fopen(p, "wb");
+    env->ReleaseStringUTFChars(jOut, p);
+    if (!fp) { LOGE("nativeSaveNewDocument — fopen failed"); return JNI_FALSE; }
+
+    FileWrite fw = {1, WriteBlockCallback, fp};
+    FPDF_BOOL ok = FPDF_SaveAsCopy(doc, &fw, FPDF_NO_INCREMENTAL);
+    fclose(fp);
+    FPDF_CloseDocument(doc);
+    LOGI("nativeSaveNewDocument OK");
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+// ══════════════════════════════════════════════
+//  TEXT EXTRACTION & SEARCH
+// ══════════════════════════════════════════════
+
+// ──────────────────────────────────────────────
+//  nativeLoadTextPage(long docHandle, int pageIndex) → long (textPageHandle)
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeLoadTextPage(
+    JNIEnv *, jobject, jlong jDoc, jint jPageIndex) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return 0;
+
+    FPDF_PAGE page = FPDF_LoadPage(doc, static_cast<int>(jPageIndex));
+    if (!page) { LOGE("nativeLoadTextPage — FPDF_LoadPage failed"); return 0; }
+
+    FPDF_TEXTPAGE textPage = FPDFText_LoadPage(page);
+    FPDF_ClosePage(page);  // text page owns its own reference
+
+    if (!textPage) { LOGE("nativeLoadTextPage — FPDFText_LoadPage failed"); return 0; }
+
+    return reinterpret_cast<jlong>(textPage);
+}
+
+// ──────────────────────────────────────────────
+//  nativeGetPageText(long textPageHandle) → String
+//  Extracts ALL text from the page.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeGetPageText(
+    JNIEnv *env, jobject, jlong jTextPage) {
+
+    auto *tp = reinterpret_cast<FPDF_TEXTPAGE>(jTextPage);
+    if (!tp) return env->NewStringUTF("");
+
+    int count = FPDFText_CountChars(tp);
+    if (count <= 0) return env->NewStringUTF("");
+
+    // Extract text as UTF-16LE, then convert to UTF-8
+    std::vector<unsigned short> buf(count + 1, 0);
+    FPDFText_GetText(tp, 0, count, buf.data());
+    buf[count] = 0;
+
+    // Convert unsigned short* to jstring (UTF-16)
+    // Use NewString which accepts jchar* (unsigned short* on most platforms)
+    return env->NewString(reinterpret_cast<const jchar *>(buf.data()), count);
+}
+
+// ──────────────────────────────────────────────
+//  nativeSearchText(long textPageHandle, String query) → int[]
+//  Returns array of [charIndex, charCount] pairs for each match.
+//  Returns empty array if no matches found.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeSearchText(
+    JNIEnv *env, jobject, jlong jTextPage, jstring jQuery) {
+
+    auto *tp = reinterpret_cast<FPDF_TEXTPAGE>(jTextPage);
+    if (!tp) return nullptr;
+
+    const jchar *queryChars = env->GetStringChars(jQuery, nullptr);
+    if (!queryChars) return nullptr;
+    int queryLen = env->GetStringLength(jQuery);
+
+    // Search flags: match case-insensitive, match whole word not required
+    int flags = FPDF_MATCHCASE;
+
+    // FPDF_SearchText expects FPDF_WIDESTRING = unsigned short*
+    auto wideQuery = reinterpret_cast<const unsigned short *>(queryChars);
+
+    FPDF_SCHHANDLE handle = FPDFText_FindStart(tp, wideQuery, flags, 0);
+    if (!handle) {
+        env->ReleaseStringChars(jQuery, queryChars);
+        return env->NewIntArray(0);
+    }
+
+    // Collect all results: [charIndex, charCount] pairs
+    std::vector<jint> results;
+    while (FPDFText_FindNext(handle)) {
+        int idx = FPDFText_GetSchResultIndex(handle);
+        int cnt = FPDFText_GetSchCount(handle);
+        results.push_back(static_cast<jint>(idx));
+        results.push_back(static_cast<jint>(cnt));
+    }
+
+    FPDFText_FindClose(handle);
+    env->ReleaseStringChars(jQuery, queryChars);
+
+    jsize len = static_cast<jsize>(results.size());
+    jintArray arr = env->NewIntArray(len);
+    if (arr) env->SetIntArrayRegion(arr, 0, len, results.data());
+    return arr;
+}
+
+// ──────────────────────────────────────────────
+//  nativeCloseTextPage(long textPageHandle)
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT void JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeCloseTextPage(
+    JNIEnv *, jobject, jlong jTextPage) {
+
+    auto *tp = reinterpret_cast<FPDF_TEXTPAGE>(jTextPage);
+    if (tp) {
+        FPDFText_ClosePage(tp);
+        LOGI("nativeCloseTextPage OK");
+    }
+}
+
+// ──────────────────────────────────────────────
+//  nativeGetSearchRects(long textPageHandle, int[] searchResults) → float[]
+//  Takes pairs [charIndex, charCount] and returns bounding boxes
+//  as flat [left, top, right, bottom] for each result.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeGetSearchRects(
+    JNIEnv *env, jobject, jlong jTextPage, jintArray jResults) {
+
+    auto *tp = reinterpret_cast<FPDF_TEXTPAGE>(jTextPage);
+    if (!tp) return nullptr;
+
+    jint *results = env->GetIntArrayElements(jResults, nullptr);
+    if (!results) return nullptr;
+
+    jsize pairs = env->GetArrayLength(jResults) / 2;
+    std::vector<jfloat> rects;  // 4 floats per rect: [left, top, right, bottom]
+    rects.reserve(pairs * 4);
+
+    for (jsize i = 0; i < pairs; i++) {
+        int charIdx  = results[i * 2];
+        int charCnt  = results[i * 2 + 1];
+
+        double left = 0.0, right = 0.0, bottom = 0.0, top = 0.0;
+        bool firstChar = true;
+
+        for (int c = charIdx; c < charIdx + charCnt; c++) {
+            double cl = 0.0, cr = 0.0, cb = 0.0, ct = 0.0;
+            if (FPDFText_GetCharBox(tp, c, &cl, &cr, &cb, &ct)) {
+                if (firstChar) {
+                    left = cl; right = cr; bottom = cb; top = ct;
+                    firstChar = false;
+                } else {
+                    if (cl < left)   left = cl;
+                    if (cr > right)  right = cr;
+                    if (ct > top)    top = ct;    // PDF y-up: top > bottom
+                    if (cb < bottom) bottom = cb;
+                }
+            }
+        }
+
+        if (!firstChar) {
+            rects.push_back(static_cast<jfloat>(left));
+            rects.push_back(static_cast<jfloat>(top));
+            rects.push_back(static_cast<jfloat>(right));
+            rects.push_back(static_cast<jfloat>(bottom));
+        }
+    }
+
+    env->ReleaseIntArrayElements(jResults, results, JNI_ABORT);
+
+    jsize len = static_cast<jsize>(rects.size());
+    jfloatArray arr = env->NewFloatArray(len);
+    if (arr) env->SetFloatArrayRegion(arr, 0, len, rects.data());
+    return arr;
+}
+
+// ══════════════════════════════════════════════
+//  PAGE MANAGEMENT (Page Manager)
+// ══════════════════════════════════════════════
+
+// ──────────────────────────────────────────────
+//  nativeDeletePage(long docHandle, int pageIndex) → boolean
+//  Deletes a single page from the document.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeDeletePage(
+    JNIEnv *, jobject, jlong jDoc, jint jPageIndex) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return JNI_FALSE;
+
+    FPDFPage_Delete(doc, static_cast<int>(jPageIndex));
+    LOGI("nativeDeletePage OK — page %d", static_cast<int>(jPageIndex));
+    return JNI_TRUE;
+}
+
+// ──────────────────────────────────────────────
+//  nativeRotatePage(long docHandle, int pageIndex, int degrees) → boolean
+//  Rotates all objects on a page by the given degrees (90, 180, 270).
+//  Uses a post-multiplied transform around the page center.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeRotatePage(
+    JNIEnv *, jobject, jlong jDoc, jint jPageIndex, jint jDegrees) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return JNI_FALSE;
+
+    raii::Page page(FPDF_LoadPage(doc, static_cast<int>(jPageIndex)));
+    if (!page) { LOGE("nativeRotatePage — FPDF_LoadPage failed"); return JNI_FALSE; }
+
+    // Calculate rotation center
+    double cx = FPDF_GetPageWidth(page.get()) / 2.0;
+    double cy = FPDF_GetPageHeight(page.get()) / 2.0;
+
+    // Build rotation matrix and translation
+    double a = 0, b = 0, c = 0, d = 0;
+    double tx = 0, ty = 0;
+
+    switch (jDegrees % 360) {
+        case 90:
+        case -270:
+            a = 0; b = 1; c = -1; d = 0;
+            tx = cy + cx; ty = cx - cy;
+            break;
+        case 180:
+        case -180:
+            a = -1; b = 0; c = 0; d = -1;
+            tx = 2 * cx; ty = 2 * cy;
+            break;
+        case 270:
+        case -90:
+            a = 0; b = -1; c = 1; d = 0;
+            tx = cy - cx; ty = cx + cy;
+            break;
+        default:
+            return JNI_TRUE;  // no rotation needed
+    }
+
+    // Rotate each page object
+    int objCount = FPDFPage_CountObjects(page.get());
+    for (int i = 0; i < objCount; i++) {
+        FPDF_PAGEOBJECT obj = FPDFPage_GetObject(page.get(), i);
+        if (obj) {
+            FPDFPageObj_Transform(obj, a, b, c, d, tx, ty);
+        }
+    }
+
+    FPDFPage_GenerateContent(page.get());
+    LOGI("nativeRotatePage OK — page %d, %d degrees",
+         static_cast<int>(jPageIndex), static_cast<int>(jDegrees));
+    return JNI_TRUE;
+}
+
+// ──────────────────────────────────────────────
+//  nativeExportPages(long docHandle, int[] pageIndices,
+//                     String outputPath) → boolean
+//  Creates a new document containing only the specified pages
+//  (in the given order) and saves to outputPath.
+//  The original document is NOT modified.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeExportPages(
+    JNIEnv *env, jobject, jlong jDoc, jintArray jPageIndices, jstring jOutputPath) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return JNI_FALSE;
+
+    jint *indices = env->GetIntArrayElements(jPageIndices, nullptr);
+    if (!indices) return JNI_FALSE;
+    jsize count = env->GetArrayLength(jPageIndices);
+    if (count == 0) { env->ReleaseIntArrayElements(jPageIndices, indices, JNI_ABORT); return JNI_FALSE; }
+
+    // Build a page range string: "1,3,5" (1-indexed, comma-separated)
+    std::string range;
+    for (jsize i = 0; i < count; i++) {
+        if (i > 0) range += ",";
+        range += std::to_string(indices[i] + 1);  // convert to 1-indexed
+    }
+
+    // Create destination document
+    raii::Document destDoc(FPDF_CreateNewDocument());
+    if (!destDoc) {
+        env->ReleaseIntArrayElements(jPageIndices, indices, JNI_ABORT);
+        LOGE("nativeExportPages — FPDF_CreateNewDocument failed");
+        return JNI_FALSE;
+    }
+
+    // Copy viewer preferences
+    FPDF_CopyViewerPreferences(destDoc.get(), doc);
+
+    // Import each page individually into the new document
+    for (jsize i = 0; i < count; i++) {
+        int srcIdx = indices[i];
+        // Build single-page range string (1-indexed)
+        char pageRange[16];
+        snprintf(pageRange, sizeof(pageRange), "%d", srcIdx + 1);
+
+        FPDF_BOOL ok = FPDF_ImportPages(destDoc.get(), doc, pageRange, i);
+        if (!ok) {
+            LOGE("nativeExportPages — FPDF_ImportPages failed for page %d", srcIdx);
+            return JNI_FALSE;
+        }
+    }
+
+    // Save to file
+    const char *outPath = env->GetStringUTFChars(jOutputPath, nullptr);
+    if (!outPath) return JNI_FALSE;
+    FILE *fp = fopen(outPath, "wb");
+    env->ReleaseStringUTFChars(jOutputPath, outPath);
+    if (!fp) { LOGE("nativeExportPages — fopen failed"); return JNI_FALSE; }
+
+    FileWrite fw = {1, WriteBlockCallback, fp};
+    FPDF_BOOL saved = FPDF_SaveAsCopy(destDoc.get(), &fw, FPDF_NO_INCREMENTAL);
+    fclose(fp);
+
+    env->ReleaseIntArrayElements(jPageIndices, indices, JNI_ABORT);
+
+    LOGI("nativeExportPages OK — %d pages exported", static_cast<int>(count));
+    return saved ? JNI_TRUE : JNI_FALSE;
+}
+
+// ══════════════════════════════════════════════
+//  MERGE / SPLIT
+// ══════════════════════════════════════════════
+
+// ──────────────────────────────────────────────
+//  nativeMergeDocuments(String[] sourcePaths, String outputPath) → boolean
+//  Opens each source document, imports all pages sequentially into a new
+//  document, and saves the result to [outputPath].
+//  Source documents are NOT modified.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeMergeDocuments(
+    JNIEnv *env, jobject, jobjectArray jPaths, jstring jOutputPath) {
+
+    jsize count = env->GetArrayLength(jPaths);
+    if (count == 0) return JNI_FALSE;
+
+    // Create destination document
+    raii::Document destDoc(FPDF_CreateNewDocument());
+    if (!destDoc) { LOGE("nativeMergeDocuments — FPDF_CreateNewDocument failed"); return JNI_FALSE; }
+
+    int destPageIndex = 0;
+    bool firstSource = true;
+
+    for (jsize i = 0; i < count; i++) {
+        // Get source path
+        jstring jPath = static_cast<jstring>(env->GetObjectArrayElement(jPaths, i));
+        if (!jPath) { LOGW("nativeMergeDocuments — null path at index %d", i); continue; }
+
+        const char *path = env->GetStringUTFChars(jPath, nullptr);
+        if (!path) continue;
+
+        // Open source document
+        FPDF_DOCUMENT srcDoc = FPDF_LoadDocument(path, nullptr);
+        env->ReleaseStringUTFChars(jPath, path);
+
+        if (!srcDoc) {
+            unsigned long err = FPDF_GetLastError();
+            LOGW("nativeMergeDocuments — failed to open source %d (error=%lu)", i, err);
+            continue;
+        }
+
+        int srcPageCount = FPDF_GetPageCount(srcDoc);
+        if (srcPageCount == 0) {
+            FPDF_CloseDocument(srcDoc);
+            continue;
+        }
+
+        // Import all pages from this source (1-indexed range: "1-N")
+        char range[32];
+        snprintf(range, sizeof(range), "1-%d", srcPageCount);
+
+        FPDF_BOOL ok = FPDF_ImportPages(destDoc.get(), srcDoc, range, destPageIndex);
+        if (!ok) {
+            LOGW("nativeMergeDocuments — ImportPages failed for source %d", i);
+        } else {
+            // Copy viewer preferences from the first valid source
+            if (firstSource) {
+                FPDF_CopyViewerPreferences(destDoc.get(), srcDoc);
+                firstSource = false;
+            }
+            destPageIndex += srcPageCount;
+        }
+
+        FPDF_CloseDocument(srcDoc);
+    }
+
+    if (destPageIndex == 0) {
+        LOGE("nativeMergeDocuments — no pages imported");
+        return JNI_FALSE;
+    }
+
+    // Save to file
+    const char *outPath = env->GetStringUTFChars(jOutputPath, nullptr);
+    if (!outPath) return JNI_FALSE;
+    FILE *fp = fopen(outPath, "wb");
+    env->ReleaseStringUTFChars(jOutputPath, outPath);
+    if (!fp) { LOGE("nativeMergeDocuments — fopen failed"); return JNI_FALSE; }
+
+    FileWrite fw = {1, WriteBlockCallback, fp};
+    FPDF_BOOL saved = FPDF_SaveAsCopy(destDoc.get(), &fw, FPDF_NO_INCREMENTAL);
+    fclose(fp);
+
+    LOGI("nativeMergeDocuments OK — merged %d sources into %d pages", count, destPageIndex);
+    return saved ? JNI_TRUE : JNI_FALSE;
+}
+
+// ══════════════════════════════════════════════
+//  PDF OUTLINE (Table of Contents)
+// ══════════════════════════════════════════════
+
+// ──────────────────────────────────────────────
+//  nativeGetOutline(long docHandle) → String[]
+//  Returns a flat array of alternating [title, pageIndex_string, depth] values
+//  representing the document's bookmark hierarchy.
+//  Returns empty array if no outline exists.
+// ──────────────────────────────────────────────
+
+// Recursive helper: traverse bookmarks and populate the output vector
+static void traverseBookmarks(FPDF_DOCUMENT doc, FPDF_BOOKMARK bookmark,
+                                std::vector<std::string> &out, int depth) {
+    while (bookmark) {
+        // Get title as UTF-16LE, convert to UTF-8 jstring
+        unsigned long len = FPDFBookmark_GetTitle(bookmark, nullptr, 0);
+        if (len > 0) {
+            std::vector<unsigned short> titleBuf(len, 0);
+            FPDFBookmark_GetTitle(bookmark, titleBuf.data(), len);
+            // Convert UTF-16 to UTF-8 (simple ASCII subset for now)
+            std::string title;
+            for (auto &ch : titleBuf) {
+                if (ch == 0) break;
+                if (ch <= 127) title += static_cast<char>(ch);
+                else title += '?';
+            }
+            out.push_back(title);
+        } else {
+            out.push_back("");
+        }
+
+        // Get page index
+        int pageIdx = -1;
+        FPDF_DEST dest = FPDFBookmark_GetDest(doc, bookmark);
+        if (dest) {
+            pageIdx = FPDFDest_GetDestPageIndex(doc, dest);
+        }
+        out.push_back(std::to_string(pageIdx));
+
+        // Depth
+        out.push_back(std::to_string(depth));
+
+        // Recurse into children
+        FPDF_BOOKMARK child = FPDFBookmark_GetFirstChild(doc, bookmark);
+        if (child) {
+            traverseBookmarks(doc, child, out, depth + 1);
+        }
+
+        // Next sibling
+        bookmark = FPDFBookmark_GetNextSibling(doc, bookmark);
+    }
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeGetOutline(
+    JNIEnv *env, jobject, jlong jDoc) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return nullptr;
+
+    // Find root bookmark
+    FPDF_BOOKMARK root = FPDFBookmark_Find(doc, nullptr);
+    if (!root) {
+        return env->NewObjectArray(0, env->FindClass("java/lang/String"), nullptr);
+    }
+
+    std::vector<std::string> flat;
+    traverseBookmarks(doc, root, flat, 0);
+
+    // Convert to Java String[]
+    jclass stringClass = env->FindClass("java/lang/String");
+    jobjectArray result = env->NewObjectArray(
+        static_cast<jsize>(flat.size()), stringClass, nullptr);
+
+    for (size_t i = 0; i < flat.size(); i++) {
+        env->SetObjectArrayElement(result, static_cast<jsize>(i),
+                                   env->NewStringUTF(flat[i].c_str()));
+    }
+
+    LOGI("nativeGetOutline OK — %zu entries", flat.size() / 3);
+    return result;
+}
+
+// ══════════════════════════════════════════════
+//  PDF METADATA
+// ══════════════════════════════════════════════
+
+// Helper: read a PDF metadata item via FPDF_GetMetaText
+static jstring getMetaItem(JNIEnv *env, FPDF_DOCUMENT doc, const char *key) {
+    unsigned long len = FPDF_GetMetaText(doc, key, nullptr, 0);
+    if (len == 0) return nullptr;
+
+    std::vector<unsigned short> buf(len, 0);
+    FPDF_GetMetaText(doc, key, buf.data(), len);
+
+    return env->NewString(reinterpret_cast<const jchar *>(buf.data()), static_cast<jsize>(len - 1));
+}
+
+// ──────────────────────────────────────────────
+//  nativeGetMetadata(long docHandle) → String[]
+//  Returns [title, author, subject, keywords]
+//  Each field is a nullable string (may be null if missing).
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeGetMetadata(
+    JNIEnv *env, jobject, jlong jDoc) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return nullptr;
+
+    const char *keys[] = {"Title", "Author", "Subject", "Keywords", nullptr};
+    int count = 4;
+
+    jclass stringClass = env->FindClass("java/lang/String");
+    jobjectArray result = env->NewObjectArray(count, stringClass, nullptr);
+
+    for (int i = 0; i < count; i++) {
+        jstring item = getMetaItem(env, doc, keys[i]);
+        env->SetObjectArrayElement(result, i, item ? item : nullptr);
+    }
+
+    LOGI("nativeGetMetadata OK");
+    return result;
+}
+
+// ══════════════════════════════════════════════
+//  PDF STATISTICS (Font extraction)
+// ══════════════════════════════════════════════
+
+// ──────────────────────────────────────────────
+//  nativeGetPageFonts(long docHandle, int pageIndex) → String[]
+//  Returns flat array of [fontName, fontSize_string] for each text object
+//  on the page. May return empty array if page has no text objects.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeGetPageFonts(
+    JNIEnv *env, jobject, jlong jDoc, jint jPageIndex) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return env->NewObjectArray(0, env->FindClass("java/lang/String"), nullptr);
+
+    raii::Page page(FPDF_LoadPage(doc, static_cast<int>(jPageIndex)));
+    if (!page) return env->NewObjectArray(0, env->FindClass("java/lang/String"), nullptr);
+
+    std::vector<std::string> flat;
+    int objCount = FPDFPage_CountObjects(page.get());
+
+    for (int i = 0; i < objCount; i++) {
+        FPDF_PAGEOBJECT obj = FPDFPage_GetObject(page.get(), i);
+        if (!obj) continue;
+
+        int type = FPDFPageObj_GetType(obj);
+        if (type != FPDF_PAGEOBJ_TEXT) continue;
+
+        // Get font name via the text object's text page
+        FPDF_TEXTPAGE textPage = FPDFText_LoadPage(page.get());
+        if (!textPage) continue;
+
+        // Get font size using FPDFText_GetFontSize
+        // We use char-level font info from the text page
+        int charCount = FPDFText_CountChars(textPage);
+        std::string lastFontName;
+        double lastFontSize = 0.0;
+
+        for (int c = 0; c < charCount; c++) {
+            unsigned long nameLen = FPDFText_GetFontInfo(textPage, c, nullptr, 0, nullptr);
+            if (nameLen > 0) {
+                std::vector<char> fontName(nameLen + 1, 0);
+                FPDFText_GetFontInfo(textPage, c, fontName.data(),
+                                     static_cast<unsigned long>(fontName.size()), nullptr);
+                std::string currentFont(fontName.data());
+                double currentSize = FPDFText_GetFontSize(textPage, c);
+
+                if (currentFont != lastFontName ||
+                    std::abs(currentSize - lastFontSize) > 0.5) {
+                    flat.push_back(currentFont);
+                    char szBuf[16];
+                    snprintf(szBuf, sizeof(szBuf), "%.1f", currentSize);
+                    flat.push_back(std::string(szBuf));
+                    lastFontName = currentFont;
+                    lastFontSize = currentSize;
+                }
+            }
+        }
+        FPDFText_ClosePage(textPage);
+    }
+
+    jclass stringClass = env->FindClass("java/lang/String");
+    jobjectArray result = env->NewObjectArray(
+        static_cast<jsize>(flat.size()), stringClass, nullptr);
+
+    for (size_t i = 0; i < flat.size(); i++) {
+        env->SetObjectArrayElement(result, static_cast<jsize>(i),
+                                   env->NewStringUTF(flat[i].c_str()));
+    }
+
+    LOGI("nativeGetPageFonts OK — page %d, %zu font entries",
+         static_cast<int>(jPageIndex), flat.size() / 2);
+    return result;
+}
+
+// ══════════════════════════════════════════════
+//  UNDERLINE ANNOTATION SAVE
+// ══════════════════════════════════════════════
+
+// ──────────────────────────────────────────────
+//  nativeInsertUnderline(...) — draws a stroked line just below the text
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeInsertUnderline(
+    JNIEnv *env, jobject,
+    jlong jDoc, jint jPageIndex,
+    jfloat jLeft, jfloat jTop, jfloat jRight, jfloat jBottom,
+    jint jColor, jfloat jStrokeWidth) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return JNI_FALSE;
+
+    raii::Page page(FPDF_LoadPage(doc, static_cast<int>(jPageIndex)));
+    if (!page) { LOGE("nativeInsertUnderline — FPDF_LoadPage failed"); return JNI_FALSE; }
+
+    // Create a path for the underline line (just below the text)
+    float lineY = jBottom - 2.0f * jStrokeWidth;
+    FPDF_PAGEOBJECT path = FPDFPageObj_CreateNewPath(jLeft, lineY);
+    if (!path) { LOGE("nativeInsertUnderline — CreateNewPath failed"); return JNI_FALSE; }
+
+    FPDFPath_LineTo(path, jRight, lineY);
+
+    int r = (jColor >> 16) & 0xFF;
+    int g = (jColor >>  8) & 0xFF;
+    int b =  jColor        & 0xFF;
+    int a = (jColor >> 24) & 0xFF;
+    FPDFPageObj_SetStrokeColor(path, r, g, b, a);
+    FPDFPageObj_SetStrokeWidth(path, jStrokeWidth);
+    // 0=no fill, 1=stroke (we want stroke only)
+    FPDFPath_SetDrawMode(path, 0, 1);
+
+    FPDFPage_InsertObject(page.get(), path);
+    FPDFPage_GenerateContent(page.get());
+
+    LOGI("nativeInsertUnderline OK");
+    return JNI_TRUE;
+}
+
+// ══════════════════════════════════════════════
+//  STRIKETHROUGH ANNOTATION SAVE
+// ══════════════════════════════════════════════
+
+// ──────────────────────────────────────────────
+//  nativeInsertStrikethrough(...) — draws a stroked line through text middle
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeInsertStrikethrough(
+    JNIEnv *env, jobject,
+    jlong jDoc, jint jPageIndex,
+    jfloat jLeft, jfloat jTop, jfloat jRight, jfloat jBottom,
+    jint jColor, jfloat jStrokeWidth) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return JNI_FALSE;
+
+    raii::Page page(FPDF_LoadPage(doc, static_cast<int>(jPageIndex)));
+    if (!page) { LOGE("nativeInsertStrikethrough — FPDF_LoadPage failed"); return JNI_FALSE; }
+
+    // Through the middle of the rect
+    float midY = (jTop + jBottom) / 2.0f;
+    FPDF_PAGEOBJECT path = FPDFPageObj_CreateNewPath(jLeft, midY);
+    if (!path) { LOGE("nativeInsertStrikethrough — CreateNewPath failed"); return JNI_FALSE; }
+
+    FPDFPath_LineTo(path, jRight, midY);
+
+    int r = (jColor >> 16) & 0xFF;
+    int g = (jColor >>  8) & 0xFF;
+    int b =  jColor        & 0xFF;
+    int a = (jColor >> 24) & 0xFF;
+    FPDFPageObj_SetStrokeColor(path, r, g, b, a);
+    FPDFPageObj_SetStrokeWidth(path, jStrokeWidth);
+    FPDFPath_SetDrawMode(path, 0, 1);
+
+    FPDFPage_InsertObject(page.get(), path);
+    FPDFPage_GenerateContent(page.get());
+
+    LOGI("nativeInsertStrikethrough OK");
+    return JNI_TRUE;
+}
+
+// ══════════════════════════════════════════════
+//  WATERMARK ANNOTATION SAVE
+// ══════════════════════════════════════════════
+
+// ──────────────────────────────────────────────
+//  nativeInsertWatermark(...) — places semi-transparent text diagonally
+//  across the page center. Uses a rotated text object.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeInsertWatermark(
+    JNIEnv *env, jobject,
+    jlong jDoc, jint jPageIndex,
+    jstring jText, jint jColor, jfloat jFontSize) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return JNI_FALSE;
+
+    raii::Page page(FPDF_LoadPage(doc, static_cast<int>(jPageIndex)));
+    if (!page) { LOGE("nativeInsertWatermark — FPDF_LoadPage failed"); return JNI_FALSE; }
+
+    const char *text = env->GetStringUTFChars(jText, nullptr);
+    if (!text) return JNI_FALSE;
+
+    // Create text object with a standard font
+    FPDF_PAGEOBJECT textObj = FPDFPageObj_NewTextObj(doc, "Helvetica", static_cast<float>(jFontSize));
+    if (!textObj) {
+        env->ReleaseStringUTFChars(jText, text);
+        LOGE("nativeInsertWatermark — FPDFPageObj_NewTextObj failed");
+        return JNI_FALSE;
+    }
+
+    // Convert to UTF-16LE
+    int len = strlen(text);
+    std::vector<unsigned short> utf16(len + 1, 0);
+    for (int i = 0; i < len; i++) {
+        utf16[i] = static_cast<unsigned short>(static_cast<unsigned char>(text[i]));
+    }
+    utf16[len] = 0;
+    FPDFText_SetText(textObj, utf16.data());
+    env->ReleaseStringUTFChars(jText, text);
+
+    // Set fill color with transparency for watermark effect
+    int a = (jColor >> 24) & 0xFF;
+    int r = (jColor >> 16) & 0xFF;
+    int g = (jColor >>  8) & 0xFF;
+    int b =  jColor & 0xFF;
+    // Ensure alpha is not fully opaque so it acts as a watermark
+    if (a > 0x80) a = 0x40;
+    FPDFPageObj_SetFillColor(textObj, r, g, b, a);
+
+    // Position at center of page with -45 degree rotation
+    double pw = FPDF_GetPageWidth(page.get());
+    double ph = FPDF_GetPageHeight(page.get());
+    double cx = pw / 2.0;
+    double cy = ph / 2.0;
+
+    // Apply rotation transform around center: rotate -45 degrees
+    double angle = -45.0 * 3.14159265 / 180.0; // -45° in radians
+    double cosA = cos(angle);
+    double sinA = sin(angle);
+    // Translate to center, rotate, translate back
+    // The transform matrix: [cos, sin, -sin, cos, tx, ty]
+    double tx = cx * (1.0 - cosA) + cy * sinA;
+    double ty = cy * (1.0 - cosA) - cx * sinA;
+    FPDFPageObj_Transform(textObj, cosA, sinA, -sinA, cosA, tx, ty);
+
+    FPDFPage_InsertObject(page.get(), textObj);
+    FPDFPage_GenerateContent(page.get());
+
+    LOGI("nativeInsertWatermark OK");
+    return JNI_TRUE;
+}
+
+// ══════════════════════════════════════════════
+//  TEXT REFLOW — Structured text extraction for flowing layout
+// ══════════════════════════════════════════════
+
+// ──────────────────────────────────────────────
+//  nativeGetTextLines(long docHandle, int pageIndex) → String[]
+//  Returns: [textRun, fontSize_str, textRun, fontSize_str, ...]
+//  Each textRun is a word or phrase with uniform font size.
+//  Consecutive runs on the same line (similar Y-position) are NOT
+//  merged here so the Kotlin side can reflow them freely.
+//  Returns empty array if page has no text.
+// ──────────────────────────────────────────────
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeGetTextLines(
+    JNIEnv *env, jobject, jlong jDoc, jint jPageIndex) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return env->NewObjectArray(0, env->FindClass("java/lang/String"), nullptr);
+
+    raii::Page page(FPDF_LoadPage(doc, static_cast<int>(jPageIndex)));
+    if (!page) return env->NewObjectArray(0, env->FindClass("java/lang/String"), nullptr);
+
+    FPDF_TEXTPAGE textPage = FPDFText_LoadPage(page.get());
+    if (!textPage) return env->NewObjectArray(0, env->FindClass("java/lang/String"), nullptr);
+
+    int charCount = FPDFText_CountChars(textPage);
+    if (charCount <= 0) {
+        FPDFText_ClosePage(textPage);
+        return env->NewObjectArray(0, env->FindClass("java/lang/String"), nullptr);
+    }
+
+    // Container for text runs: [text, fontSize, text, fontSize, ...]
+    // DECLARED BEFORE lambdas that capture it — critical for Clang (Android NDK)
+    std::vector<std::string> result;
+
+    // Helper: convert wstring to UTF-8 string (no capture needed — pure function)
+    auto toUtf8 = [](const std::wstring& ws) -> std::string {
+        std::string s;
+        for (wchar_t wc : ws) {
+            if (wc <= 127) s += static_cast<char>(wc);
+            else if (wc <= 0x7FF) { s += static_cast<char>(0xC0 | (wc >> 6)); s += static_cast<char>(0x80 | (wc & 0x3F)); }
+            else { s += static_cast<char>(0xE0 | (wc >> 12)); s += static_cast<char>(0x80 | ((wc >> 6) & 0x3F)); s += static_cast<char>(0x80 | (wc & 0x3F)); }
+        }
+        return s;
+    };
+
+    // Lambda captures `result` by reference — `result` must be declared BEFORE this lambda
+    auto emitRun = [&](const std::wstring& run, double size) {
+        result.push_back(toUtf8(run));
+        char szBuf[16];
+        snprintf(szBuf, sizeof(szBuf), "%.1f", size);
+        result.push_back(std::string(szBuf));
+    };
+
+    std::wstring currentRun;
+    double currentSize = 0.0;
+    double prevCb = 0.0;  // bottom of the previous character (Y-down in PDF coords)
+    bool hasCurrent = false;
+
+    // PDF coordinate system: Y-up, origin at bottom-left.
+    // As we go DOWN the page, Y values DECREASE.
+    // A new line is detected when the current character's top (ct) is
+    // significantly below the previous character's bottom (prevCb),
+    // indicating a vertical gap between lines.
+
+    for (int i = 0; i < charCount; i++) {
+        double size = FPDFText_GetFontSize(textPage, i);
+        double cl = 0.0, cr = 0.0, cb = 0.0, ct = 0.0;
+        FPDFText_GetCharBox(textPage, i, &cl, &cr, &cb, &ct);
+
+        // Get character as UTF-16
+        unsigned short ch[2] = {0, 0};
+        FPDFText_GetText(textPage, i, 1, ch);
+
+        if (!hasCurrent) {
+            currentSize = size;
+            prevCb = cb;
+            hasCurrent = true;
+        }
+
+        // Detect new line: current char's top is below previous char's bottom
+        // with at least 30% of font size gap (accounts for descenders)
+        bool newLine = hasCurrent && (ct < prevCb - currentSize * 0.3);
+
+        // Detect font size change (start a new run for different-size text)
+        bool sizeChanged = std::abs(size - currentSize) > 0.5;
+
+        if (newLine || sizeChanged) {
+            if (!currentRun.empty()) {
+                emitRun(currentRun, currentSize);
+                currentRun.clear();
+            }
+
+            if (newLine) {
+                // Check if this is a paragraph break (larger gap)
+                // A gap > 1.5x font size between prev bottom and current top
+                // indicates a paragraph break rather than just a line break.
+                double gap = prevCb - ct;
+                if (gap > currentSize * 1.5) {
+                    // Emit paragraph break marker
+                    result.push_back("");
+                    result.push_back("0");
+                }
+            }
+
+            currentSize = size;
+        }
+
+        // Append character to current run
+        currentRun.push_back((ch[0] != 0) ? static_cast<wchar_t>(ch[0]) : L' ');
+
+        // Update previous bottom for next iteration
+        prevCb = cb;
+    }
+
+    // Emit last run
+    if (!currentRun.empty()) {
+        emitRun(currentRun, currentSize);
+    }
+
+    FPDFText_ClosePage(textPage);
+
+    jclass stringClass = env->FindClass("java/lang/String");
+    jobjectArray arr = env->NewObjectArray(
+        static_cast<jsize>(result.size()), stringClass, nullptr);
+
+    for (size_t i = 0; i < result.size(); i++) {
+        env->SetObjectArrayElement(arr, static_cast<jsize>(i),
+                                   env->NewStringUTF(result[i].c_str()));
+    }
+
+    LOGI("nativeGetTextLines OK — %zu runs", result.size() / 2);
+    return arr;
+}
+
+// ══════════════════════════════════════════════
+//  IMAGE EXTRACTION
+// ══════════════════════════════════════════════
+
+// ──────────────────────────────────────────────
+//  nativeExtractPageImages(long docHandle, int pageIndex) → Object[]
+//  Returns an array of Object[2] per image:
+//    [0] = byte[] BGRA pixel data
+//    [1] = String containing "width,height,left,top,right,bottom"
+//  Empty array if no images found.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeExtractPageImages(
+    JNIEnv *env, jobject, jlong jDoc, jint jPageIndex) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return nullptr;
+
+    raii::Page page(FPDF_LoadPage(doc, static_cast<int>(jPageIndex)));
+    if (!page) return nullptr;
+
+    int objCount = FPDFPage_CountObjects(page.get());
+    if (objCount <= 0) return nullptr;
+
+    // Use jobjectArray of Object[] so we can mix byte[] and String
+    // Each image is an Object[2]: [byte[] pixels, String "w,h,l,t,r,b"]
+    std::vector<std::vector<char>> pixelBuffers;
+    std::vector<std::string> metaInfos;
+
+    for (int i = 0; i < objCount; i++) {
+        FPDF_PAGEOBJECT obj = FPDFPage_GetObject(page.get(), i);
+        if (!obj) continue;
+
+        if (FPDFPageObj_GetType(obj) != FPDF_PAGEOBJ_IMAGE) continue;
+
+        // Get the image bitmap
+        FPDF_BITMAP bitmap = FPDFImageObj_GetBitmap(obj);
+        if (!bitmap) continue;
+
+        int w = FPDFBitmap_GetWidth(bitmap);
+        int h = FPDFBitmap_GetHeight(bitmap);
+        if (w <= 0 || h <= 0) {
+            FPDFBitmap_Destroy(bitmap);
+            continue;
+        }
+
+        // Get pixel data (BGRA format)
+        const unsigned char *pixels =
+            static_cast<const unsigned char *>(FPDFBitmap_GetBuffer(bitmap));
+        int stride = FPDFBitmap_GetStride(bitmap);
+
+        std::vector<char> buf(stride * h);
+        memcpy(buf.data(), pixels, stride * h);
+
+        // Get position on the page via matrix
+        FS_MATRIX matrix;
+        double left = 0, top = 0, right = 0, bottom = 0;
+        if (FPDFPageObj_GetMatrix(obj, &matrix)) {
+            // The four corners of the image in PDF coords (origin bottom-left)
+            double x0 = 0, y0 = 0;
+            double x1 = matrix.a * w + matrix.c * h + matrix.e;
+            double y1 = matrix.b * w + matrix.d * h + matrix.f;
+            // Include both (0,0) and (w,h) transformed
+            left = fmin(0, x1);
+            top = fmax(0, y1);
+            right = fmax(0, x1);
+            bottom = fmin(0, y1);
+        }
+
+        char metaBuf[128];
+        snprintf(metaBuf, sizeof(metaBuf), "%d,%d,%.1f,%.1f,%.1f,%.1f",
+                 w, h, left, bottom, right, top);
+
+        pixelBuffers.push_back(std::move(buf));
+        metaInfos.push_back(std::string(metaBuf));
+
+        FPDFBitmap_Destroy(bitmap);
+    }
+
+    jsize count = static_cast<jsize>(pixelBuffers.size());
+    if (count == 0) return nullptr;
+
+    // Build Object[] where each element is an Object[2] { byte[], String }
+    jclass objClass = env->FindClass("java/lang/Object");
+    jclass byteArrClass = env->FindClass("[B");
+    jclass stringClass = env->FindClass("java/lang/String");
+
+    jobjectArray result = env->NewObjectArray(count, objClass, nullptr);
+
+    for (jsize i = 0; i < count; i++) {
+        jobjectArray pair = env->NewObjectArray(2, objClass, nullptr);
+
+        // byte[]
+        jbyteArray byteArr = env->NewByteArray(
+            static_cast<jsize>(pixelBuffers[i].size()));
+        env->SetByteArrayRegion(byteArr, 0,
+            static_cast<jsize>(pixelBuffers[i].size()),
+            reinterpret_cast<const jbyte *>(pixelBuffers[i].data()));
+        env->SetObjectArrayElement(pair, 0, byteArr);
+        env->DeleteLocalRef(byteArr);
+
+        // String metadata
+        jstring metaStr = env->NewStringUTF(metaInfos[i].c_str());
+        env->SetObjectArrayElement(pair, 1, metaStr);
+        env->DeleteLocalRef(metaStr);
+
+        env->SetObjectArrayElement(result, i, pair);
+        env->DeleteLocalRef(pair);
+    }
+
+    LOGI("nativeExtractPageImages OK — page %d, %d images",
+         static_cast<int>(jPageIndex), count);
+    return result;
+}
+
+// ══════════════════════════════════════════════
+//  PASSWORD PROTECTION
+// ══════════════════════════════════════════════
+
+// ──────────────────────────────────────────────
+//  nativeOpenDocWithPassword(String path, String password) → long
+//  Opens a password-protected PDF document.
+//  Returns 0 on failure. Use nativeGetLastError() for diagnostics.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeOpenDocWithPassword(
+    JNIEnv *env, jobject /*thiz*/, jstring jPath, jstring jPassword) {
+
+    const char *path = env->GetStringUTFChars(jPath, nullptr);
+    if (!path) return 0;
+
+    const char *password = env->GetStringUTFChars(jPassword, nullptr);
+    if (!password) {
+        env->ReleaseStringUTFChars(jPath, path);
+        return 0;
+    }
+
+    FPDF_DOCUMENT doc = FPDF_LoadDocument(path, password);
+    env->ReleaseStringUTFChars(jPassword, password);
+    env->ReleaseStringUTFChars(jPath, path);
+
+    if (!doc) {
+        unsigned long err = FPDF_GetLastError();
+        LOGI("nativeOpenDocWithPassword — failed, error=%lu", err);
+        return 0;
+    }
+
+    LOGI("nativeOpenDocWithPassword OK, handle=%p", static_cast<void*>(doc));
+    return reinterpret_cast<jlong>(doc);
+}
+
+// ──────────────────────────────────────────────
+//  nativeDocHasPermissions(long docHandle) → int
+//  Returns the document permissions bitmask.
+//  Bit 1 set  = document can be modified
+//  Bit 3 set  = text can be copied
+//  Bit 8 set  = document can be filled with forms
+//  -1 on error.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jint JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeDocHasPermissions(
+    JNIEnv *, jobject, jlong jDoc) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return -1;
+
+    unsigned long perms = FPDF_GetDocPermissions(doc);
+    return static_cast<jint>(perms);
+}
+
+// ══════════════════════════════════════════════
+//  FORM FILLING — AcroForm field detection & value setting
+// ══════════════════════════════════════════════
+
+// ──────────────────────────────────────────────
+//  nativeGetFormFields(long docHandle, int pageIndex) → String[]
+//  Returns flat array of [name, type_str, value, left, top, right, bottom]
+//  for each widget annotation (form field) on the given page.
+//  Supported types: "Tx" (text), "Btn" (button/checkbox), "Ch" (choice/list)
+//  Returns empty array if no fields found.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeGetFormFields(
+    JNIEnv *env, jobject, jlong jDoc, jint jPageIndex) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return env->NewObjectArray(0, env->FindClass("java/lang/String"), nullptr);
+
+    raii::Page page(FPDF_LoadPage(doc, static_cast<int>(jPageIndex)));
+    if (!page) return env->NewObjectArray(0, env->FindClass("java/lang/String"), nullptr);
+
+    std::vector<std::string> flat;
+    int annotCount = FPDFPage_GetAnnotCount(page.get());
+
+    for (int i = 0; i < annotCount; i++) {
+        FPDF_ANNOTATION annot = FPDFPage_GetAnnot(page.get(), i);
+        if (!annot) continue;
+
+        FPDF_ANNOTATION_SUBTYPE subtype = FPDFAnnot_GetSubtype(annot);
+        if (subtype != FPDF_ANNOT_WIDGET) {
+            FPDFPage_CloseAnnot(annot);
+            continue;
+        }
+
+        // Get field type from "FT" key
+        unsigned long ftLen = FPDFAnnot_GetStringValue(annot, "FT", nullptr, 0);
+        std::string fieldType;
+        if (ftLen > 0) {
+            std::vector<unsigned short> ftBuf(ftLen, 0);
+            FPDFAnnot_GetStringValue(annot, "FT", ftBuf.data(), ftLen);
+            for (auto &ch : ftBuf) {
+                if (ch == 0) break;
+                fieldType += static_cast<char>(ch & 0xFF);
+            }
+        }
+
+        // Get field name from "T" key
+        unsigned long nameLen = FPDFAnnot_GetStringValue(annot, "T", nullptr, 0);
+        std::string fieldName;
+        if (nameLen > 0) {
+            std::vector<unsigned short> nameBuf(nameLen, 0);
+            FPDFAnnot_GetStringValue(annot, "T", nameBuf.data(), nameLen);
+            for (auto &ch : nameBuf) {
+                if (ch == 0) break;
+                fieldName += (ch <= 127) ? static_cast<char>(ch) : '?';
+            }
+        }
+
+        // Get current value from "V" key
+        unsigned long valLen = FPDFAnnot_GetStringValue(annot, "V", nullptr, 0);
+        std::string fieldValue;
+        if (valLen > 0) {
+            std::vector<unsigned short> valBuf(valLen, 0);
+            FPDFAnnot_GetStringValue(annot, "V", valBuf.data(), valLen);
+            for (auto &ch : valBuf) {
+                if (ch == 0) break;
+                fieldValue += (ch <= 127) ? static_cast<char>(ch) : '?';
+            }
+        }
+
+        // Get annotation rect
+        FS_RECTF rect;
+        if (!FPDFAnnot_GetRect(annot, &rect)) {
+            rect.left = rect.top = rect.right = rect.bottom = 0;
+        }
+
+        FPDFPage_CloseAnnot(annot);
+
+        // Skip fields with no name (orphan annotations)
+        if (fieldName.empty() && fieldType.empty()) continue;
+        if (fieldName.empty()) fieldName = "UntitledField";
+
+        flat.push_back(fieldName);
+        flat.push_back(fieldType.empty() ? "Tx" : fieldType);  // default to text
+        flat.push_back(fieldValue);
+
+        char buf[64];
+        snprintf(buf, sizeof(buf), "%.2f", rect.left);
+        flat.push_back(buf);
+        snprintf(buf, sizeof(buf), "%.2f", rect.top);
+        flat.push_back(buf);
+        snprintf(buf, sizeof(buf), "%.2f", rect.right);
+        flat.push_back(buf);
+        snprintf(buf, sizeof(buf), "%.2f", rect.bottom);
+        flat.push_back(buf);
+    }
+
+    jclass stringClass = env->FindClass("java/lang/String");
+    jobjectArray result = env->NewObjectArray(
+        static_cast<jsize>(flat.size()), stringClass, nullptr);
+    for (size_t i = 0; i < flat.size(); i++) {
+        env->SetObjectArrayElement(result, static_cast<jsize>(i),
+                                   env->NewStringUTF(flat[i].c_str()));
+    }
+
+    LOGI("nativeGetFormFields OK — page %d, %zu fields",
+         static_cast<int>(jPageIndex), flat.size() / 7);
+    return result;
+}
+
+// ──────────────────────────────────────────────
+//  nativeSetFormFieldValue(long docHandle, int pageIndex,
+//                           String fieldName, String value) → boolean
+//  Sets the "V" (value) key on a widget annotation matching [fieldName].
+//  Returns true if the field was found and updated.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeSetFormFieldValue(
+    JNIEnv *env, jobject,
+    jlong jDoc, jint jPageIndex,
+    jstring jFieldName, jstring jNewValue) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return JNI_FALSE;
+
+    raii::Page page(FPDF_LoadPage(doc, static_cast<int>(jPageIndex)));
+    if (!page) { LOGW("nativeSetFormFieldValue — FPDF_LoadPage failed"); return JNI_FALSE; }
+
+    const char *nameCStr = env->GetStringUTFChars(jFieldName, nullptr);
+    if (!nameCStr) return JNI_FALSE;
+
+    int annotCount = FPDFPage_GetAnnotCount(page.get());
+    bool found = false;
+
+    for (int i = 0; i < annotCount; i++) {
+        FPDF_ANNOTATION annot = FPDFPage_GetAnnot(page.get(), i);
+        if (!annot) continue;
+
+        FPDF_ANNOTATION_SUBTYPE subtype = FPDFAnnot_GetSubtype(annot);
+        if (subtype != FPDF_ANNOT_WIDGET) {
+            FPDFPage_CloseAnnot(annot);
+            continue;
+        }
+
+        // Read field name
+        unsigned long nameLen = FPDFAnnot_GetStringValue(annot, "T", nullptr, 0);
+        std::string curName;
+        if (nameLen > 0) {
+            std::vector<unsigned short> nameBuf(nameLen, 0);
+            FPDFAnnot_GetStringValue(annot, "T", nameBuf.data(), nameLen);
+            for (auto &ch : nameBuf) {
+                if (ch == 0) break;
+                curName += (ch <= 127) ? static_cast<char>(ch) : '?';
+            }
+        }
+
+        if (curName == nameCStr) {
+            // Convert new value to UTF-16LE
+            const char *valCStr = env->GetStringUTFChars(jNewValue, nullptr);
+            if (valCStr) {
+                int vlen = strlen(valCStr);
+                std::vector<unsigned short> utf16(vlen + 1, 0);
+                for (int j = 0; j < vlen; j++) {
+                    utf16[j] = static_cast<unsigned short>(
+                        static_cast<unsigned char>(valCStr[j]));
+                }
+                utf16[vlen] = 0;
+
+                FPDFAnnot_SetStringValue(annot, "V", utf16.data());
+                FPDFAnnot_SetStringValue(annot, "AS", utf16.data());  // appearance state
+                env->ReleaseStringUTFChars(jNewValue, valCStr);
+            }
+            found = true;
+        }
+
+        FPDFPage_CloseAnnot(annot);
+        if (found) break;
+    }
+
+    env->ReleaseStringUTFChars(jFieldName, nameCStr);
+
+    if (found) {
+        FPDFPage_GenerateContent(page.get());
+        LOGI("nativeSetFormFieldValue OK — field '%s'", nameCStr);
+    } else {
+        LOGW("nativeSetFormFieldValue — field '%s' not found", nameCStr);
+    }
+
+    return found ? JNI_TRUE : JNI_FALSE;
+}
+
+// ══════════════════════════════════════════════
+//  TEXTBOX ANNOTATION SAVE
+// ══════════════════════════════════════════════
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_pdfallrounder_app_native_PDFBridge_nativeInsertText(
+    JNIEnv *env, jobject, jlong jDoc, jint jPageIndex,
+    jstring jText, jfloat jX, jfloat jY, jfloat jSize, jint jColor) {
+
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return JNI_FALSE;
+
+    raii::Page page(FPDF_LoadPage(doc, static_cast<int>(jPageIndex)));
+    if (!page) { LOGE("nativeInsertText — FPDF_LoadPage failed"); return JNI_FALSE; }
+
+    const char *text = env->GetStringUTFChars(jText, nullptr);
+    if (!text) return JNI_FALSE;
+
+    // Create text object using standard font (Helvetica, built into PDFium)
+    FPDF_PAGEOBJECT textObj = FPDFPageObj_NewTextObj(doc, "Helvetica", static_cast<float>(jSize));
+    if (!textObj) {
+        env->ReleaseStringUTFChars(jText, text);
+        LOGE("nativeInsertText — FPDFPageObj_NewTextObj failed");
+        return JNI_FALSE;
+    }
+
+    // Convert UTF-8 (ASCII-compatible) to UTF-16LE for PDFium
+    int len = strlen(text);
+    std::vector<unsigned short> utf16(len + 1, 0);
+    for (int i = 0; i < len; i++) {
+        utf16[i] = static_cast<unsigned short>(static_cast<unsigned char>(text[i]));
+    }
+    utf16[len] = 0;
+
+    FPDFText_SetText(textObj, utf16.data());
+    env->ReleaseStringUTFChars(jText, text);
+
+    // Position the text
+    FPDFPageObj_Transform(textObj, 1.0, 0, 0, 1.0, jX, jY);
+
+    // Set fill color
+    int a = (jColor >> 24) & 0xFF;
+    int r = (jColor >> 16) & 0xFF;
+    int g = (jColor >>  8) & 0xFF;
+    int b =  jColor        & 0xFF;
+    FPDFPageObj_SetFillColor(textObj, r, g, b, a);
+
+    FPDFPage_InsertObject(page.get(), textObj);
+    FPDFPage_GenerateContent(page.get());
+
+    LOGI("nativeInsertText OK — \"%s\" at (%.1f, %.1f)", text, jX, jY);
+    return JNI_TRUE;
+}

@@ -1,0 +1,479 @@
+package com.pdfallrounder.app.presentation.ui.merge
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pdfallrounder.app.domain.model.PDFDocument
+import com.pdfallrounder.app.presentation.viewmodel.MergeSplitTab
+import com.pdfallrounder.app.presentation.viewmodel.MergeSplitViewModel
+import com.pdfallrounder.app.presentation.viewmodel.PageRange
+import java.io.File
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MergeSplitScreen(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: MergeSplitViewModel = viewModel()
+) {
+    val state by viewModel.uiState.collectAsState()
+    val documents by viewModel.allDocuments.collectAsState()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Merge / Split") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            )
+        },
+        modifier = modifier
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            // Tab bar
+            TabRow(
+                selectedTabIndex = if (state.activeTab == MergeSplitTab.MERGE) 0 else 1
+            ) {
+                Tab(
+                    selected = state.activeTab == MergeSplitTab.MERGE,
+                    onClick = { viewModel.setTab(MergeSplitTab.MERGE) },
+                    text = { Text("Merge", fontWeight = FontWeight.Medium) }
+                )
+                Tab(
+                    selected = state.activeTab == MergeSplitTab.SPLIT,
+                    onClick = { viewModel.setTab(MergeSplitTab.SPLIT) },
+                    text = { Text("Split", fontWeight = FontWeight.Medium) }
+                )
+            }
+
+            // Content
+            when (state.activeTab) {
+                MergeSplitTab.MERGE -> MergeTab(state, documents, viewModel)
+                MergeSplitTab.SPLIT -> SplitTab(state, viewModel)
+            }
+        }
+    }
+}
+
+// ══════════════════════════════════════════════
+//  MERGE TAB
+// ══════════════════════════════════════════════
+
+@Composable
+private fun MergeTab(
+    state: com.pdfallrounder.app.presentation.viewmodel.MergeSplitUiState,
+    documents: List<PDFDocument>,
+    viewModel: MergeSplitViewModel
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+    ) {
+        Text(
+            text = "Select PDFs to merge (${state.selectedDocPaths.size} selected)",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Medium
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        // Document list with checkboxes
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            items(documents, key = { it.path }) { doc ->
+                val isSelected = state.selectedDocPaths.contains(doc.path)
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { viewModel.toggleDocSelection(doc.path) },
+                    elevation = CardDefaults.cardElevation(
+                        defaultElevation = if (isSelected) 2.dp else 0.dp
+                    ),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (isSelected)
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                        else
+                            MaterialTheme.colorScheme.surface
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.Description,
+                            contentDescription = null,
+                            tint = if (isSelected) MaterialTheme.colorScheme.primary
+                                   else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = doc.fileName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${File(doc.path).parent}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (isSelected) {
+                            Icon(
+                                Icons.Default.Check,
+                                contentDescription = "Selected",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // Output path
+        val fileName = remember(state.selectedDocPaths) {
+            if (state.selectedDocPaths.size >= 2) {
+                val first = File(state.selectedDocPaths.first()).nameWithoutExtension
+                "${first}_merged.pdf"
+            } else "merged.pdf"
+        }
+        val defaultOutput = remember(state.selectedDocPaths) {
+            if (state.selectedDocPaths.isNotEmpty()) {
+                (File(state.selectedDocPaths.first()).parent ?: "") + "/$fileName"
+            } else ""
+        }
+
+        if (state.mergeOutputPath.isBlank() && defaultOutput.isNotBlank()) {
+            LaunchedEffect(defaultOutput) { viewModel.setMergeOutputPath(defaultOutput) }
+        }
+
+        OutlinedTextField(
+            value = state.mergeOutputPath,
+            onValueChange = { viewModel.setMergeOutputPath(it) },
+            label = { Text("Output path") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        // Merge button
+        Button(
+            onClick = { viewModel.mergeDocuments() },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = state.selectedDocPaths.size >= 2 && state.mergeOutputPath.isNotBlank() && !state.isMerging,
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            if (state.isMerging) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Merging...")
+            } else {
+                Icon(Icons.Default.Add, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Merge ${state.selectedDocPaths.size} files")
+            }
+        }
+
+        // Result message
+        if (state.mergeResult.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = state.mergeResult,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (state.mergeResult.startsWith("Merge failed"))
+                    MaterialTheme.colorScheme.error
+                else
+                    MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+// ══════════════════════════════════════════════
+//  SPLIT TAB
+// ══════════════════════════════════════════════
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SplitTab(
+    state: com.pdfallrounder.app.presentation.viewmodel.MergeSplitUiState,
+    viewModel: MergeSplitViewModel
+) {
+    var outputDir by remember { mutableStateOf("") }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        // Source document path
+        OutlinedTextField(
+            value = state.splitSourcePath,
+            onValueChange = { viewModel.selectSplitSource(it) },
+            label = { Text("Source PDF path") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+
+        if (state.splitSourcePath.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "${state.splitSourcePageCount} pages",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // Output directory
+        OutlinedTextField(
+            value = outputDir,
+            onValueChange = { outputDir = it },
+            label = { Text("Output directory") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            placeholder = { Text(File(state.splitSourcePath).parent ?: "") }
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        // Page ranges
+        Text(
+            text = "Page ranges",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Medium
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        if (state.splitOutputs.isEmpty()) {
+            Text(
+                text = "Select a source document to configure page ranges",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            state.splitOutputs.forEachIndexed { index, output ->
+                SplitRangeRow(
+                    index = index,
+                    range = output.range,
+                    maxPage = state.splitSourcePageCount,
+                    onUpdateRange = { start, end -> viewModel.updateSplitRange(index, start, end) },
+                    onRemove = { viewModel.removeSplitOutput(index) }
+                )
+                Spacer(Modifier.height(4.dp))
+            }
+
+            Spacer(Modifier.height(4.dp))
+            TextButton(
+                onClick = { viewModel.addSplitOutput() },
+                icon = Icons.Default.Add,
+                label = "Add range"
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // Generate filenames
+        if (state.splitSourcePath.isNotBlank() && outputDir.isNotBlank()) {
+            val baseName = File(state.splitSourcePath).nameWithoutExtension
+            LaunchedEffect(outputDir, state.splitSourcePath) {
+                viewModel.generateSplitOutputs(outputDir, baseName)
+            }
+        }
+
+        // Split button
+        Button(
+            onClick = { viewModel.splitDocument() },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = state.splitSourcePath.isNotBlank() && state.splitOutputs.isNotEmpty()
+                    && state.splitOutputs.all { it.outputPath.isNotBlank() } && !state.isSplitting,
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            if (state.isSplitting) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Splitting...")
+            } else {
+                Icon(Icons.Default.Clear, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Split into ${state.splitOutputs.size} files")
+            }
+        }
+
+        // Result message
+        if (state.splitResult.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = state.splitResult,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (state.splitResult.startsWith("Split failed"))
+                    MaterialTheme.colorScheme.error
+                else
+                    MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+@Composable
+private fun SplitRangeRow(
+    index: Int,
+    range: PageRange,
+    maxPage: Int,
+    onUpdateRange: (Int, Int) -> Unit,
+    onRemove: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "${index + 1}.",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.width(24.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            OutlinedTextField(
+                value = (range.startPage + 1).toString(),
+                onValueChange = { text ->
+                    val start = text.toIntOrNull()?.let { (it - 1).coerceIn(0, maxPage - 1) } ?: 0
+                    onUpdateRange(start, range.endPage.coerceAtLeast(start))
+                },
+                modifier = Modifier.width(64.dp),
+                singleLine = true,
+                label = { Text("From", style = MaterialTheme.typography.labelSmall) }
+            )
+
+            Spacer(Modifier.width(4.dp))
+            Text("—", style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.width(4.dp))
+
+            OutlinedTextField(
+                value = (range.endPage + 1).toString(),
+                onValueChange = { text ->
+                    val end = text.toIntOrNull()?.let { (it - 1).coerceIn(range.startPage, maxPage - 1) } ?: range.startPage
+                    onUpdateRange(range.startPage, end)
+                },
+                modifier = Modifier.width(64.dp),
+                singleLine = true,
+                label = { Text("To", style = MaterialTheme.typography.labelSmall) }
+            )
+
+            Spacer(Modifier.weight(1f))
+
+            IconButton(onClick = onRemove, modifier = Modifier.size(28.dp)) {
+                Icon(Icons.Default.Close, "Remove range", modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun TextButton(
+    onClick: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String
+) {
+    androidx.compose.material3.TextButton(onClick = onClick) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(label)
+    }
+}

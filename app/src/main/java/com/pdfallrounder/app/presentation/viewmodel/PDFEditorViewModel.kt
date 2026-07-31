@@ -1,0 +1,961 @@
+package com.pdfallrounder.app.presentation.viewmodel
+
+import android.graphics.Bitmap
+import android.graphics.RectF
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.pdfallrounder.app.domain.model.PDFAnnotation
+import com.pdfallrounder.app.native.PDFBridge
+import com.pdfallrounder.app.presentation.ui.editor.AnnotationOverlay
+import com.pdfallrounder.app.presentation.ui.reader.PDFRenderer
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * State for a PDF editing session.
+ *
+ * Annotations are held **in memory only** — they are drawn on an Android Canvas
+ * overlay and are NOT written to the PDF byte stream until the user explicitly
+ * triggers Save.
+ *
+ * Every 60 seconds with unsaved changes, annotations are auto-saved to a temp
+ * JSON file in the app cache directory. On reopen, the user is prompted to restore.
+ */
+class PDFEditorViewModel : ViewModel() {
+
+    private val renderer = PDFRenderer()
+
+    // ── Document state ──
+
+    private val _pageCount = MutableStateFlow(0)
+    val pageCount: StateFlow<Int> = _pageCount.asStateFlow()
+
+    private val _currentPage = MutableStateFlow(0)
+    val currentPage: StateFlow<Int> = _currentPage.asStateFlow()
+
+    private val _pageBitmap = MutableStateFlow<Bitmap?>(null)
+    val pageBitmap: StateFlow<Bitmap?> = _pageBitmap.asStateFlow()
+
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    // ── Annotation state ──
+
+    private val annotationsByPage = mutableMapOf<Int, MutableList<PDFAnnotation>>()
+
+    private val _currentPageAnnotations = MutableStateFlow<List<PDFAnnotation>>(emptyList())
+    val currentPageAnnotations: StateFlow<List<PDFAnnotation>> = _currentPageAnnotations.asStateFlow()
+
+    private var nextAnnotationId = 1L
+
+    /** Whether the document is password-protected. */
+    private val _needsPassword = MutableStateFlow(false)
+    val needsPassword: StateFlow<Boolean> = _needsPassword.asStateFlow()
+
+    private val _passwordError = MutableStateFlow<String?>(null)
+    val passwordError: StateFlow<String?> = _passwordError.asStateFlow()
+
+    /** Retry opening with a password in the editor. */
+    fun retryWithPassword(password: String) {
+        _passwordError.value = null
+        viewModelScope.launch {
+            _isLoading.value = true
+            try {
+                val result = renderer.openWithPassword(currentDocumentPath, password)
+                if (result.isFailure) {
+                    val msg = result.exceptionOrNull()?.message ?: ""
+                    if (msg.contains("error=4")) {
+                        _passwordError.value = "Incorrect password. Try again."
+                        return@launch
+                    }
+                    _needsPassword.value = false
+                    return@launch
+                }
+                _needsPassword.value = false
+                _passwordError.value = null
+                afterDocumentOpened()
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    fun cancelPassword() {
+        _needsPassword.value = false
+        _passwordError.value = null
+        // Leave the editor in a blank state
+    }
+
+    /** Whether a password was used, allowing password removal on save. */
+    private val _hasPassword = MutableStateFlow(false)
+    val hasPassword: StateFlow<Boolean> = _hasPassword.asStateFlow()
+
+    /** Save a copy WITHOUT password protection (removes encryption). */
+    fun saveWithoutPassword(outputPath: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val docHandle = renderer.documentHandle
+            if (docHandle == 0L) {
+                withContext(Dispatchers.Main) { onResult(false) }
+                return@launch
+            }
+
+            val result = withContext(Dispatchers.IO) {
+                // First apply any pending annotations
+                saveAnnotationsToDoc(docHandle)
+                // Save — FPDF_SaveAsCopy automatically strips encryption
+                PDFBridge.nativeSaveCopy(docHandle, outputPath)
+            }
+            if (result) {
+                _hasUnsavedChanges = false
+                cancelAutoSave()
+                deleteAutoSaveFile()
+            }
+            withContext(Dispatchers.Main) { onResult(result) }
+        }
+    }
+
+    /** Tracks whether there are unsaved annotation changes. */
+    private var _hasUnsavedChanges = false
+
+    /** Auto-save timer job — runs every 60s when there are unsaved changes. */
+    private var autoSaveJob: Job? = null
+
+    /** The current document path (used as auto-save key). */
+    private var currentDocumentPath: String = ""
+
+    /** Signal to the UI that an auto-save restore is available. */
+    private val _autoSaveRestoreAvailable = MutableStateFlow(false)
+    val autoSaveRestoreAvailable: StateFlow<Boolean> = _autoSaveRestoreAvailable.asStateFlow()
+    
+    /** The path to the auto-save file, if one exists. */
+    private var autoSaveFilePath: String = ""
+
+    // ── Statistics state ──
+
+    data class DocStatistics(
+        val totalPages: Int = 0,
+        val totalChars: Int = 0,
+        val totalWords: Int = 0,
+        val totalSentences: Int = 0,
+        val fonts: List<Pair<String, Float>> = emptyList(),
+        val pageSizes: List<Pair<Int, Int>> = emptyList()
+    )
+
+    private val _statistics = MutableStateFlow<DocStatistics?>(null)
+    val statistics: StateFlow<DocStatistics?> = _statistics.asStateFlow()
+
+    /** Compute statistics across all pages. Called after document opens. */
+    fun computeStatistics() {
+        viewModelScope.launch {
+            val docHandle = renderer.documentHandle
+            val count = _pageCount.value
+            if (docHandle == 0L || count == 0) return@launch
+
+            val stats = withContext(Dispatchers.IO) {
+                var totalChars = 0
+                var totalWords = 0
+                var totalSentences = 0
+                val fontsSet = mutableMapOf<String, MutableList<Float>>()
+                val sizes = mutableListOf<Pair<Int, Int>>()
+
+                for (page in 0 until count) {
+                    // Page size
+                    val pgSize = renderer.getPageSize(page)
+                    sizes.add(pgSize)
+
+                    // Text statistics
+                    val tp = PDFBridge.nativeLoadTextPage(docHandle, page)
+                    if (tp != 0L) {
+                        val text = PDFBridge.nativeGetPageText(tp)
+                        if (text.isNotEmpty()) {
+                            totalChars += text.length
+                            totalWords += text.split(Regex("\\s+"))
+                                .count { it.isNotBlank() }
+                            totalSentences += text.split(Regex("[.!?]+"))
+                                .count { it.isNotBlank() }
+                        }
+                        PDFBridge.nativeCloseTextPage(tp)
+                    }
+
+                    // Font info
+                    val fontRaw = PDFBridge.nativeGetPageFonts(docHandle, page)
+                    if (fontRaw.isNotEmpty()) {
+                        for (i in 0 until fontRaw.size step 2) {
+                            val name = fontRaw[i]
+                            val size = fontRaw.getOrNull(i + 1)?.toFloatOrNull() ?: 0f
+                            fontsSet.getOrPut(name) { mutableListOf() }.add(size)
+                        }
+                    }
+                }
+
+                // Aggregate unique fonts (pick the most common size per font)
+                val fontsAgg = fontsSet.map { (name, sizesList) ->
+                    val avgSize = sizesList.average().toFloat()
+                    Pair(name, avgSize)
+                }.sortedBy { it.first }
+
+                DocStatistics(
+                    totalPages = count,
+                    totalChars = totalChars,
+                    totalWords = totalWords,
+                    totalSentences = totalSentences,
+                    fonts = fontsAgg,
+                    pageSizes = sizes
+                )
+            }
+            _statistics.value = stats
+        }
+    }
+
+    // ── Thumbnail state ──
+
+    private val _thumbnails = MutableStateFlow<List<Bitmap?>>(emptyList())
+    val thumbnails: StateFlow<List<Bitmap?>> = _thumbnails.asStateFlow()
+
+    /** LRU thumbnail cache — keeps at most 20 rendered thumbnails. */
+    private val thumbnailCache = object : LinkedHashMap<Int, Bitmap>(20, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Bitmap>): Boolean = size > 20
+    }
+
+    /** Render thumbnails for all pages at ~100px wide. Call after document opens. */
+    fun renderAllThumbnails() {
+        viewModelScope.launch {
+            val count = _pageCount.value
+            if (count == 0) return@launch
+
+            // Initialise list with nulls for all pages
+            val list = MutableList<Bitmap?>(count) { null }
+            _thumbnails.value = list
+
+            for (page in 0 until count) {
+                val cached = thumbnailCache[page]
+                if (cached != null) {
+                    list[page] = cached
+                    continue
+                }
+                val size = withContext(Dispatchers.IO) { renderer.getPageSize(page) }
+                if (size.first <= 0 || size.second <= 0) continue
+
+                // Calculate dimensions: 100px wide, proportional height
+                val thumbW = 100
+                val thumbH = (size.second.toFloat() / size.first * thumbW).toInt().coerceAtLeast(50)
+
+                val bmp = withContext(Dispatchers.IO) {
+                    renderer.renderPage(page, thumbW, thumbH)
+                }
+                if (bmp != null) {
+                    thumbnailCache[page] = bmp
+                    list[page] = bmp
+                }
+            }
+            _thumbnails.value = list.toList()
+        }
+    }
+
+    // ── Tool state ──
+
+    private val _toolMode = MutableStateFlow(AnnotationOverlay.ToolMode.NONE)
+    val toolMode: StateFlow<AnnotationOverlay.ToolMode> = _toolMode.asStateFlow()
+
+    private val _strokeColor = MutableStateFlow(0xFF0000FF.toInt())
+    val strokeColor: StateFlow<Int> = _strokeColor.asStateFlow()
+
+    private val _strokeWidth = MutableStateFlow(4f)
+    val strokeWidth: StateFlow<Float> = _strokeWidth.asStateFlow()
+
+    // ── Initialisation ──
+
+    fun openDocument(path: String) {
+        currentDocumentPath = path
+        cancelAutoSave()
+        _needsPassword.value = false
+        _passwordError.value = null
+        _hasPassword.value = false
+
+        viewModelScope.launch {
+            _isLoading.value = true
+            try {
+                val result = renderer.open(path)
+                if (result.isFailure) {
+                    val msg = result.exceptionOrNull()?.message ?: ""
+                    if (msg.contains("error=4")) {
+                        _needsPassword.value = true
+                        _isLoading.value = false
+                        return@launch
+                    }
+                    return@launch
+                }
+                afterDocumentOpened()
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    /** Called after document opens successfully (with or without password). */
+    private fun afterDocumentOpened() {
+        _pageCount.value = renderer.pageCount
+        _currentPage.value = 0
+        _hasPassword.value = renderer.lastPassword != null
+        viewModelScope.launch {
+            renderCurrentPage()
+            renderAllThumbnails()
+            // Check for auto-save file
+            val cacheDir = getAppCacheDir()
+            val autoSaveFile = File(cacheDir, "auto_save_${currentDocumentPath.hashCode()}.json")
+            if (autoSaveFile.exists()) {
+                autoSaveFilePath = autoSaveFile.absolutePath
+                _autoSaveRestoreAvailable.value = true
+            }
+        }
+    }
+
+    /**
+     * Restore annotations from the auto-save file.
+     */
+    fun restoreFromAutoSave() {
+        if (autoSaveFilePath.isEmpty()) return
+        viewModelScope.launch {
+            val restored = withContext(Dispatchers.IO) {
+                loadAnnotationsFromFile(autoSaveFilePath)
+            }
+            if (restored != null) {
+                annotationsByPage.clear()
+                annotationsByPage.putAll(restored)
+                // Recalculate max annotation ID
+                var maxId = 0L
+                for ((_, list) in annotationsByPage) {
+                    for (ann in list) {
+                        if (ann.id > maxId) maxId = ann.id
+                    }
+                }
+                nextAnnotationId = maxId + 1
+                refreshAnnotations()
+                _hasUnsavedChanges = false
+                startAutoSave()
+                deleteAutoSaveFile()
+            }
+            _autoSaveRestoreAvailable.value = false
+        }
+    }
+
+    /**
+     * Dismiss the auto-save restore prompt and delete the temp file.
+     */
+    fun dismissAutoSaveRestore() {
+        _autoSaveRestoreAvailable.value = false
+        deleteAutoSaveFile()
+    }
+
+    // ── Page navigation ──
+
+    fun goToPage(page: Int) {
+        if (page < 0 || page >= _pageCount.value) return
+        _currentPage.value = page
+        viewModelScope.launch {
+            _isLoading.value = true
+            renderCurrentPage()
+            _isLoading.value = false
+        }
+        refreshAnnotations()
+    }
+
+    fun nextPage() = goToPage(_currentPage.value + 1)
+    fun previousPage() = goToPage(_currentPage.value - 1)
+
+    // ── Tool mode ──
+
+    fun setToolMode(mode: AnnotationOverlay.ToolMode) {
+        _toolMode.value = mode
+    }
+
+    fun setStrokeColor(color: Int) {
+        _strokeColor.value = color
+    }
+
+    fun setStrokeWidth(width: Float) {
+        _strokeWidth.value = width
+    }
+
+    fun addUnderline(pageIndex: Int, rect: RectF) {
+        val annotation = PDFAnnotation.Underline(
+            id = nextAnnotationId++,
+            pageIndex = pageIndex,
+            rect = rect,
+            color = _strokeColor.value,
+            strokeWidthPx = _strokeWidth.value
+        )
+        addAnnotation(annotation)
+    }
+
+    fun addStrikethrough(pageIndex: Int, rect: RectF) {
+        val annotation = PDFAnnotation.Strikethrough(
+            id = nextAnnotationId++,
+            pageIndex = pageIndex,
+            rect = rect,
+            color = _strokeColor.value,
+            strokeWidthPx = _strokeWidth.value
+        )
+        addAnnotation(annotation)
+    }
+
+    fun addWatermark(pageIndex: Int, text: String) {
+        val annotation = PDFAnnotation.Watermark(
+            id = nextAnnotationId++,
+            pageIndex = pageIndex,
+            text = text,
+            color = _strokeColor.value,
+            fontSizePx = 48f
+        )
+        addAnnotation(annotation)
+    }
+
+    // ── Annotation actions ──
+
+    fun addPathStroke(pageIndex: Int, points: List<Pair<Float, Float>>) {
+        val annotation = PDFAnnotation.PathStroke(
+            id = nextAnnotationId++,
+            pageIndex = pageIndex,
+            color = _strokeColor.value,
+            strokeWidthPx = _strokeWidth.value,
+            points = points
+        )
+        addAnnotation(annotation)
+    }
+
+    fun addHighlight(pageIndex: Int, rect: RectF) {
+        val annotation = PDFAnnotation.Highlight(
+            id = nextAnnotationId++,
+            pageIndex = pageIndex,
+            rect = rect
+        )
+        addAnnotation(annotation)
+    }
+
+    fun addTextBox(pageIndex: Int, x: Float, y: Float, text: String) {
+        val annotation = PDFAnnotation.TextBox(
+            id = nextAnnotationId++,
+            pageIndex = pageIndex,
+            x = x,
+            y = y,
+            text = text
+        )
+        addAnnotation(annotation)
+    }
+
+    fun undo() {
+        val page = _currentPage.value
+        val pageAnnotations = annotationsByPage[page] ?: return
+        if (pageAnnotations.isNotEmpty()) {
+            pageAnnotations.removeAt(pageAnnotations.lastIndex)
+            refreshAnnotations()
+        }
+    }
+
+    fun clearPage() {
+        annotationsByPage.remove(_currentPage.value)
+        refreshAnnotations()
+    }
+
+    // ── Save pipeline ──
+
+    /**
+     * Flatten all annotations into the current PDF document.
+     * Must be called from [Dispatchers.IO].
+     * @return true if all annotations were applied successfully.
+     */
+    private fun saveAnnotationsToDoc(docHandle: Long): Boolean {
+        var success = true
+        for ((pageIndex, annotations) in annotationsByPage) {
+            for (annotation in annotations) {
+                when (annotation) {
+                    is PDFAnnotation.PathStroke -> {
+                        val points = floatArrayOf(
+                            *annotation.points.flatMap {
+                                listOf(it.first, it.second)
+                            }.toFloatArray()
+                        )
+                        val inserted = PDFBridge.nativeInsertPathStroke(
+                            docHandle, pageIndex, points,
+                            annotation.color, annotation.strokeWidthPx
+                        )
+                        if (!inserted) {
+                            android.util.Log.w("PDFEditorVM",
+                                "Failed to insert path stroke on page $pageIndex")
+                            success = false
+                        }
+                    }
+                    is PDFAnnotation.Highlight -> {
+                        val inserted = PDFBridge.nativeInsertHighlight(
+                            docHandle, pageIndex,
+                            annotation.rect.left, annotation.rect.top,
+                            annotation.rect.right, annotation.rect.bottom,
+                            annotation.color
+                        )
+                        if (!inserted) {
+                            android.util.Log.w("PDFEditorVM",
+                                "Failed to insert highlight on page $pageIndex")
+                            success = false
+                        }
+                    }
+                    is PDFAnnotation.TextBox -> {
+                        val inserted = PDFBridge.nativeInsertText(
+                            docHandle, pageIndex,
+                            annotation.text, annotation.x, annotation.y,
+                            annotation.fontSizePx, annotation.color
+                        )
+                        if (!inserted) {
+                            android.util.Log.w("PDFEditorVM",
+                                "Failed to insert text on page $pageIndex")
+                            success = false
+                        }
+                    }
+                    is PDFAnnotation.Underline -> {
+                        val inserted = PDFBridge.nativeInsertUnderline(
+                            docHandle, pageIndex,
+                            annotation.rect.left, annotation.rect.top,
+                            annotation.rect.right, annotation.rect.bottom,
+                            annotation.color, annotation.strokeWidthPx
+                        )
+                        if (!inserted) {
+                            android.util.Log.w("PDFEditorVM",
+                                "Failed to insert underline on page $pageIndex")
+                            success = false
+                        }
+                    }
+                    is PDFAnnotation.Strikethrough -> {
+                        val inserted = PDFBridge.nativeInsertStrikethrough(
+                            docHandle, pageIndex,
+                            annotation.rect.left, annotation.rect.top,
+                            annotation.rect.right, annotation.rect.bottom,
+                            annotation.color, annotation.strokeWidthPx
+                        )
+                        if (!inserted) {
+                            android.util.Log.w("PDFEditorVM",
+                                "Failed to insert strikethrough on page $pageIndex")
+                            success = false
+                        }
+                    }
+                    is PDFAnnotation.Watermark -> {
+                        val inserted = PDFBridge.nativeInsertWatermark(
+                            docHandle, pageIndex,
+                            annotation.text, annotation.color,
+                            annotation.fontSizePx
+                        )
+                        if (!inserted) {
+                            android.util.Log.w("PDFEditorVM",
+                                "Failed to insert watermark on page $pageIndex")
+                            success = false
+                        }
+                    }
+                }
+            }
+        }
+        return success
+    }
+
+    // ── Annotation Export / Import ──
+
+    /**
+     * Export all annotations to a JSON file at [outputPath].
+     * Uses the same serialization format as auto-save.
+     * @return true on success.
+     */
+    fun exportAnnotations(outputPath: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                try {
+                    val json = serializeAnnotations(annotationsByPage)
+                    // Add source document info for cross-referencing
+                    val root = JSONObject(json)
+                    root.put("documentPath", currentDocumentPath)
+                    root.put("exportedAt", System.currentTimeMillis())
+                    root.put("formatVersion", 1)
+                    val finalJson = root.toString(2)
+                    java.io.File(outputPath).writeText(finalJson)
+                    android.util.Log.i("PDFEditorVM", "Exported ${annotationsByPage.values.sumOf { it.size }} annotations")
+                    true
+                } catch (e: Exception) {
+                    android.util.Log.w("PDFEditorVM", "Export failed: ${e.message}")
+                    false
+                }
+            }
+            withContext(Dispatchers.Main) { onResult(result) }
+        }
+    }
+
+    /**
+     * Import annotations from a JSON file at [inputPath].
+     * Merges with existing annotations (does NOT replace them).
+     * @return The number of annotations imported, or -1 on failure.
+     */
+    fun importAnnotations(inputPath: String, onResult: (Int) -> Unit) {
+        viewModelScope.launch {
+            val count = withContext(Dispatchers.IO) {
+                try {
+                    val imported = loadAnnotationsFromFile(inputPath) ?: return@withContext -1
+                    var totalImported = 0
+                    for ((pageIndex, annotations) in imported) {
+                        val targetList = annotationsByPage.getOrPut(pageIndex) { mutableListOf() }
+                        for (ann in annotations) {
+                            // Assign new IDs to avoid conflicts
+                            val newAnn = when (ann) {
+                                is PDFAnnotation.PathStroke -> ann.copy(id = nextAnnotationId++)
+                                is PDFAnnotation.Highlight -> ann.copy(id = nextAnnotationId++)
+                                is PDFAnnotation.TextBox -> ann.copy(id = nextAnnotationId++)
+                                is PDFAnnotation.Underline -> ann.copy(id = nextAnnotationId++)
+                                is PDFAnnotation.Strikethrough -> ann.copy(id = nextAnnotationId++)
+                                is PDFAnnotation.Watermark -> ann.copy(id = nextAnnotationId++)
+                            }
+                            targetList.add(newAnn)
+                            totalImported++
+                        }
+                    }
+                    _hasUnsavedChanges = true
+                    startAutoSave()
+                    refreshAnnotations()
+                    android.util.Log.i("PDFEditorVM", "Imported $totalImported annotations")
+                    totalImported
+                } catch (e: Exception) {
+                    android.util.Log.w("PDFEditorVM", "Import failed: ${e.message}")
+                    -1
+                }
+            }
+            withContext(Dispatchers.Main) { onResult(count) }
+        }
+    }
+
+    /**
+     * Flatten all annotations into the PDF and save a copy to [outputPath].
+     *
+     * 1. For each page with annotations, load the page and insert path/highlight objects
+     * 2. Regenerate page content
+     * 3. Save the modified document to a new file
+     *
+     * All JNI calls happen on [Dispatchers.IO].
+     */
+    fun save(outputPath: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val docHandle = renderer.documentHandle
+            if (docHandle == 0L) {
+                withContext(Dispatchers.Main) { onResult(false) }
+                return@launch
+            }
+
+            val result = withContext(Dispatchers.IO) {
+                saveAnnotationsToDoc(docHandle)
+                PDFBridge.nativeSaveCopy(docHandle, outputPath)
+            }
+            if (result) {
+                _hasUnsavedChanges = false
+                cancelAutoSave()
+                deleteAutoSaveFile()
+            }
+            withContext(Dispatchers.Main) { onResult(result) }
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        viewModelScope.launch { renderer.close() }
+    }
+
+    // ── Internals ──
+
+    private suspend fun renderCurrentPage() {
+        val page = _currentPage.value
+        if (renderer.documentHandle == 0L) return
+        val size = renderer.getPageSize(page)
+        if (size.first <= 0 || size.second <= 0) return
+        val bitmap = renderer.renderPage(page, size.first, size.second)
+        _pageBitmap.value = bitmap
+    }
+
+    private fun addAnnotation(annotation: PDFAnnotation) {
+        annotationsByPage.getOrPut(annotation.pageIndex) { mutableListOf() }
+            .add(annotation)
+        _hasUnsavedChanges = true
+        startAutoSave()
+        if (annotation.pageIndex == _currentPage.value) {
+            refreshAnnotations()
+        }
+    }
+
+    private fun refreshAnnotations() {
+        _currentPageAnnotations.value =
+            annotationsByPage[_currentPage.value]?.toList() ?: emptyList()
+    }
+
+    // ── Auto-save helpers ──
+
+    private fun startAutoSave() {
+        if (autoSaveJob?.isActive == true) return
+        autoSaveJob = viewModelScope.launch {
+            while (isActive) {
+                delay(60_000L)  // 60 seconds
+                if (_hasUnsavedChanges && currentDocumentPath.isNotBlank()) {
+                    persistAutoSave()
+                }
+            }
+        }
+    }
+
+    private fun cancelAutoSave() {
+        autoSaveJob?.cancel()
+        autoSaveJob = null
+    }
+
+    private suspend fun persistAutoSave() {
+        withContext(Dispatchers.IO) {
+            try {
+                val cacheDir = getAppCacheDir()
+                val file = File(cacheDir, "auto_save_${currentDocumentPath.hashCode()}.json")
+                val json = serializeAnnotations(annotationsByPage)
+                file.writeText(json)
+                android.util.Log.i("PDFEditorVM", "Auto-saved ${annotationsByPage.size} pages")
+            } catch (e: Exception) {
+                android.util.Log.w("PDFEditorVM", "Auto-save failed: ${e.message}")
+            }
+        }
+    }
+
+    private fun deleteAutoSaveFile() {
+        if (autoSaveFilePath.isNotEmpty()) {
+            File(autoSaveFilePath).delete()
+            autoSaveFilePath = ""
+        }
+    }
+
+    private fun getAppCacheDir(): File {
+        return com.pdfallrounder.app.PDFAllRounderApp.instance.cacheDir
+    }
+
+    // ── Annotation serialization (JSON) ──
+
+    private fun serializeAnnotations(map: Map<Int, List<PDFAnnotation>>): String {
+        val root = JSONObject()
+        val nextId = nextAnnotationId
+        root.put("nextAnnotationId", nextId)
+        val pagesArray = JSONArray()
+        for ((pageIndex, annotations) in map) {
+            val pageObj = JSONObject()
+            pageObj.put("pageIndex", pageIndex)
+            val annArray = JSONArray()
+            for (ann in annotations) {
+                annArray.put(serializeAnnotation(ann))
+            }
+            pageObj.put("annotations", annArray)
+            pagesArray.put(pageObj)
+        }
+        root.put("pages", pagesArray)
+        return root.toString()
+    }
+
+    private fun serializeAnnotation(ann: PDFAnnotation): JSONObject {
+        return when (ann) {
+            is PDFAnnotation.PathStroke -> {
+                JSONObject().apply {
+                    put("type", "path_stroke")
+                    put("id", ann.id)
+                    put("pageIndex", ann.pageIndex)
+                    put("color", ann.color)
+                    put("strokeWidthPx", ann.strokeWidthPx.toDouble())
+                    val pts = JSONArray()
+                    for ((x, y) in ann.points) {
+                        val pt = JSONArray()
+                        pt.put(x.toDouble())
+                        pt.put(y.toDouble())
+                        pts.put(pt)
+                    }
+                    put("points", pts)
+                }
+            }
+            is PDFAnnotation.Highlight -> {
+                JSONObject().apply {
+                    put("type", "highlight")
+                    put("id", ann.id)
+                    put("pageIndex", ann.pageIndex)
+                    put("color", ann.color)
+                    put("borderColor", ann.borderColor)
+                    put("left", ann.rect.left.toDouble())
+                    put("top", ann.rect.top.toDouble())
+                    put("right", ann.rect.right.toDouble())
+                    put("bottom", ann.rect.bottom.toDouble())
+                }
+            }
+            is PDFAnnotation.TextBox -> {
+                JSONObject().apply {
+                    put("type", "text_box")
+                    put("id", ann.id)
+                    put("pageIndex", ann.pageIndex)
+                    put("x", ann.x.toDouble())
+                    put("y", ann.y.toDouble())
+                    put("text", ann.text)
+                    put("color", ann.color)
+                    put("fontSizePx", ann.fontSizePx.toDouble())
+                }
+            }
+            is PDFAnnotation.Underline -> {
+                JSONObject().apply {
+                    put("type", "underline")
+                    put("id", ann.id)
+                    put("pageIndex", ann.pageIndex)
+                    put("color", ann.color)
+                    put("strokeWidthPx", ann.strokeWidthPx.toDouble())
+                    put("left", ann.rect.left.toDouble())
+                    put("top", ann.rect.top.toDouble())
+                    put("right", ann.rect.right.toDouble())
+                    put("bottom", ann.rect.bottom.toDouble())
+                }
+            }
+            is PDFAnnotation.Strikethrough -> {
+                JSONObject().apply {
+                    put("type", "strikethrough")
+                    put("id", ann.id)
+                    put("pageIndex", ann.pageIndex)
+                    put("color", ann.color)
+                    put("strokeWidthPx", ann.strokeWidthPx.toDouble())
+                    put("left", ann.rect.left.toDouble())
+                    put("top", ann.rect.top.toDouble())
+                    put("right", ann.rect.right.toDouble())
+                    put("bottom", ann.rect.bottom.toDouble())
+                }
+            }
+            is PDFAnnotation.Watermark -> {
+                JSONObject().apply {
+                    put("type", "watermark")
+                    put("id", ann.id)
+                    put("pageIndex", ann.pageIndex)
+                    put("text", ann.text)
+                    put("color", ann.color)
+                    put("fontSizePx", ann.fontSizePx.toDouble())
+                }
+            }
+        }
+    }
+
+    private fun loadAnnotationsFromFile(path: String): Map<Int, MutableList<PDFAnnotation>>? {
+        return try {
+            val content = File(path).readText()
+            val root = JSONObject(content)
+            nextAnnotationId = root.optLong("nextAnnotationId", 1L)
+            val result = mutableMapOf<Int, MutableList<PDFAnnotation>>()
+            val pagesArray = root.getJSONArray("pages")
+            for (i in 0 until pagesArray.length()) {
+                val pageObj = pagesArray.getJSONObject(i)
+                val pageIndex = pageObj.getInt("pageIndex")
+                val annArray = pageObj.getJSONArray("annotations")
+                val list = mutableListOf<PDFAnnotation>()
+                for (j in 0 until annArray.length()) {
+                    val annObj = annArray.getJSONObject(j)
+                    val type = annObj.getString("type")
+                    val annotation = deserializeAnnotation(annObj, type)
+                    if (annotation != null) list.add(annotation)
+                }
+                result[pageIndex] = list
+            }
+            result
+        } catch (e: Exception) {
+            android.util.Log.w("PDFEditorVM", "Failed to load auto-save: ${e.message}")
+            null
+        }
+    }
+
+    private fun deserializeAnnotation(obj: JSONObject, type: String): PDFAnnotation? {
+        return try {
+            when (type) {
+                "path_stroke" -> {
+                    val ptsArray = obj.getJSONArray("points")
+                    val points = mutableListOf<Pair<Float, Float>>()
+                    for (i in 0 until ptsArray.length()) {
+                        val pt = ptsArray.getJSONArray(i)
+                        points.add(Pair(pt.getDouble(0).toFloat(), pt.getDouble(1).toFloat()))
+                    }
+                    PDFAnnotation.PathStroke(
+                        id = obj.getLong("id"),
+                        pageIndex = obj.getInt("pageIndex"),
+                        color = obj.getInt("color"),
+                        strokeWidthPx = obj.getDouble("strokeWidthPx").toFloat(),
+                        points = points
+                    )
+                }
+                "highlight" -> {
+                    PDFAnnotation.Highlight(
+                        id = obj.getLong("id"),
+                        pageIndex = obj.getInt("pageIndex"),
+                        rect = android.graphics.RectF(
+                            obj.getDouble("left").toFloat(),
+                            obj.getDouble("top").toFloat(),
+                            obj.getDouble("right").toFloat(),
+                            obj.getDouble("bottom").toFloat()
+                        ),
+                        color = obj.getInt("color"),
+                        borderColor = obj.getInt("borderColor")
+                    )
+                }
+                "text_box" -> {
+                    PDFAnnotation.TextBox(
+                        id = obj.getLong("id"),
+                        pageIndex = obj.getInt("pageIndex"),
+                        x = obj.getDouble("x").toFloat(),
+                        y = obj.getDouble("y").toFloat(),
+                        text = obj.getString("text"),
+                        color = obj.getInt("color"),
+                        fontSizePx = obj.getDouble("fontSizePx").toFloat()
+                    )
+                }
+                "underline" -> {
+                    PDFAnnotation.Underline(
+                        id = obj.getLong("id"),
+                        pageIndex = obj.getInt("pageIndex"),
+                        rect = android.graphics.RectF(
+                            obj.getDouble("left").toFloat(),
+                            obj.getDouble("top").toFloat(),
+                            obj.getDouble("right").toFloat(),
+                            obj.getDouble("bottom").toFloat()
+                        ),
+                        color = obj.getInt("color"),
+                        strokeWidthPx = obj.getDouble("strokeWidthPx").toFloat()
+                    )
+                }
+                "strikethrough" -> {
+                    PDFAnnotation.Strikethrough(
+                        id = obj.getLong("id"),
+                        pageIndex = obj.getInt("pageIndex"),
+                        rect = android.graphics.RectF(
+                            obj.getDouble("left").toFloat(),
+                            obj.getDouble("top").toFloat(),
+                            obj.getDouble("right").toFloat(),
+                            obj.getDouble("bottom").toFloat()
+                        ),
+                        color = obj.getInt("color"),
+                        strokeWidthPx = obj.getDouble("strokeWidthPx").toFloat()
+                    )
+                }
+                "watermark" -> {
+                    PDFAnnotation.Watermark(
+                        id = obj.getLong("id"),
+                        pageIndex = obj.getInt("pageIndex"),
+                        text = obj.getString("text"),
+                        color = obj.getInt("color"),
+                        fontSizePx = obj.getDouble("fontSizePx").toFloat()
+                    )
+                }
+                else -> null
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("PDFEditorVM", "Failed to deserialize annotation: ${e.message}")
+            null
+        }
+    }
+}

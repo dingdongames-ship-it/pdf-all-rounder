@@ -9,17 +9,17 @@ import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
 
 /**
- * Adaptive AdMob banner for the free tier. Uses the official Google TEST ad
- * unit so the banner renders safely without a live AdMob account. Replace
- * [TEST_BANNER_AD_UNIT] (and the manifest APPLICATION_ID) with real IDs
- * before production release.
+ * AdMob banner for the free tier. The ad unit id lives in [AdIds] — it is
+ * currently Google's official TEST unit so the banner renders safely without
+ * a live AdMob account. Swap [AdIds.BANNER_AD_UNIT] (and the manifest
+ * APPLICATION_ID) for real IDs before production release.
  */
 @Composable
 fun AdBanner(modifier: Modifier = Modifier) {
     AndroidView(
         factory = { ctx ->
             AdView(ctx).apply {
-                setAdUnitId(TEST_BANNER_AD_UNIT)
+                setAdUnitId(AdIds.BANNER_AD_UNIT)
                 setAdSize(AdSize.BANNER)
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -31,5 +31,3 @@ fun AdBanner(modifier: Modifier = Modifier) {
         modifier = modifier
     )
 }
-
-private const val TEST_BANNER_AD_UNIT = "ca-app-pub-3940256099942544/6300978111"

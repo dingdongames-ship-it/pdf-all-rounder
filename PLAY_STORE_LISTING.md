@@ -207,7 +207,45 @@ accesses and how it is handled.
 
 ---
 
-## 6. Release Readiness Score
+## 6. Generated Store Graphic Assets
+
+> Produced by `scripts/GenerateStoreAssets.java` (pure Java, no dependencies).
+> Regenerate any time with: `java -cp .build-tools/gen-classes GenerateStoreAssets`
+
+| Asset | Path | Spec | Status |
+|---|---|---|---|
+| App Icon | `store-assets/app-icon-512.png` | 512×512 PNG, 32-bit | ✅ generated (brand gradient + PDF motif) |
+| Feature Graphic | `store-assets/feature-graphic-1024x500.png` | 1024×500 PNG | ✅ generated |
+| Screenshot 1 — Reader | `store-assets/screenshots/screenshot-1-reader.jpg` | 1080×1920 (9:16) | ✅ branded from real capture |
+| Screenshot 2 — Annotate | `store-assets/screenshots/screenshot-2-annotate.jpg` | 1080×1920 | ✅ branded from real capture |
+| Screenshot 3 — Scanner/OCR | `store-assets/screenshots/screenshot-3-scanner.jpg` | 1080×1920 | ✅ branded from real capture |
+| Screenshot 4 — Converters | `store-assets/screenshots/screenshot-4-convert.jpg` | 1080×1920 | ✅ branded from real capture |
+| Screenshot 5 — AI Chat | `store-assets/screenshots/screenshot-5-ai.jpg` | 1080×1920 | ✅ branded from real capture |
+
+> ⚠️ **Best practice:** the screenshots composite the smoke-test captures
+> (`smoke_editor*.png`, `scripts/smoke_screen.png`). For the best conversion
+> rate, replace them with fresh high-res captures of the actual Reader,
+> Editor, Scanner, Converters and AI Chat screens before launch.
+
+## 7. Final Launch Steps (developer actions)
+
+1. **AdMob IDs** — replace the test IDs (they are centralized for a one-line
+   swap):
+   - `AndroidManifest.xml` → `com.google.android.gms.ads.APPLICATION_ID`
+   - `app/.../ui/ad/AdIds.kt` → `BANNER_AD_UNIT` (your real banner unit)
+2. **Host the privacy policy** (Section 2) at a public HTTPS URL and paste it
+   into Play Console → App Content → Privacy Policy.
+3. **Upload graphics** from Section 6 into Play Console → Store Listing, plus
+   an app icon of your choosing (the current launcher icon is the Android
+   default template — swap it for `store-assets/app-icon-512.png` or a custom
+   design).
+4. **Upload the AAB** (`app/build/outputs/bundle/release/app-release.aab`),
+   complete the Data Safety form (Section 3), the **All files access
+   declaration** (justify MANAGE_EXTERNAL_STORAGE as a file manager for local
+   PDF viewing/saving), IARC content rating, and target audience.
+5. Roll out: Internal testing → Closed testing → Production.
+
+## 8. Release Readiness Score
 
 | Area | Status |
 |---|---|

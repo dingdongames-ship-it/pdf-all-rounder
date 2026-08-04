@@ -25,3 +25,4 @@ New folder/
 smoke_*.png
 .build-tools/
 .freebuff/
+.kotlin/

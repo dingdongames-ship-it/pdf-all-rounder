@@ -51,11 +51,6 @@ android {
 
         // Gemini API key (optional, from local.properties / env). Empty in CI.
         buildConfigField("String", "GEMINI_API_KEY", "\"${geminiApiKey()}\"")
-
-        // NDK ABI filtering — keeps APK lean
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-        }
     }
 
     // Pin the installed NDK r26.1 — AGP 9.x defaults to NDK r28c which is
@@ -84,6 +79,8 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
+            // Keep all three ABIs in debug builds for emulator (x86_64) support
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -93,6 +90,10 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             isDebuggable = false
+            // Ship only real-device ABIs in release — x86_64 is emulator-only and
+            // bloats the universal APK by ~95 MB of native libs (OpenCV, ML Kit,
+            // PDFium, TFLite) across all three copies.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

@@ -327,8 +327,8 @@ class PDFReaderViewModel : ViewModel() {
 
     private fun preloadNeighboringPages(centerPage: Int) {
         viewModelScope.launch(Dispatchers.IO) {
-            // Predictive Pre-Rendering: render next and previous page into memory
-            val neighbors = listOf(centerPage - 1, centerPage + 1)
+            // Predictive Pre-Rendering: render two pages ahead and behind into memory
+            val neighbors = listOf(centerPage - 2, centerPage - 1, centerPage + 1, centerPage + 2)
             for (p in neighbors) {
                 if (p in 0 until renderer.pageCount && !pageBitmapCache.containsKey(p)) {
                     val size = renderer.getPageSize(p)

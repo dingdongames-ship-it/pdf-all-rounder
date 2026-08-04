@@ -1,0 +1,16 @@
+# PDF All Rounder — baseline profile (starter)
+#
+# This starter profile covers the verified cold-start path (Application +
+# MainActivity + Room database). It is safe: all entries are always-referenced
+# classes, so R8 keeps them un-renamed with no dead-code risk.
+#
+# Regenerate the full profile on a device/emulator (API 29+) per release:
+#     ./gradlew :benchmark:generateBaselineProfile
+# The generated output replaces this file automatically.
+
+Lcom/pdfallrounder/app/PDFAllRounderApp;
+Lcom/pdfallrounder/app/PDFAllRounderApp$Companion;
+HSLcom/pdfallrounder/app/PDFAllRounderApp;->onCreate()V
+Lcom/pdfallrounder/app/presentation/MainActivity;
+HSLcom/pdfallrounder/app/presentation/MainActivity;->onCreate(Landroid/os/Bundle;)V
+Lcom/pdfallrounder/app/data/local/db/PDFDatabase;

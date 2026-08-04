@@ -25,3 +25,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "PDFAllRounder"
 include(":app")
+include(":benchmark")

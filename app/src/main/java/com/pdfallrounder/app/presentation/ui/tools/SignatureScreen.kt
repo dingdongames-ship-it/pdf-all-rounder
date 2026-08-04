@@ -23,8 +23,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.io.File
@@ -37,6 +39,7 @@ fun SignatureScreen(
     onSignatureSaved: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val points = remember { mutableStateListOf<Pair<Float, Float>>() }
     var hasDrawn by remember { mutableStateOf(false) }
 
@@ -51,6 +54,7 @@ fun SignatureScreen(
                 },
                 actions = {
                     IconButton(onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         points.clear()
                         hasDrawn = false
                     }) {
@@ -128,6 +132,7 @@ fun SignatureScreen(
 
             Button(
                 onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     val signaturePath = saveSignatureToCache(context, points)
                     if (signaturePath != null) onSignatureSaved(signaturePath)
                 },

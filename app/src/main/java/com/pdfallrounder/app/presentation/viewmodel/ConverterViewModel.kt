@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pdfallrounder.app.data.document.ImageToPdfConverter
 import com.pdfallrounder.app.data.document.TextToPdfConverter
+import com.pdfallrounder.app.presentation.InAppReviewManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +28,7 @@ class ConverterViewModel : ViewModel() {
             }
             if (success) {
                 _resultPath.value = outputPath
+                InAppReviewManager.maybeLaunchReview()
             }
             _isProcessing.value = false
         }
@@ -40,6 +42,7 @@ class ConverterViewModel : ViewModel() {
             }
             if (success) {
                 _resultPath.value = outputPath
+                InAppReviewManager.maybeLaunchReview()
             }
             _isProcessing.value = false
         }

@@ -196,6 +196,7 @@ dependencies {
     // ── Monetization (subscriptions + ads) ──
     implementation(libs.android.billing.ktx)
     implementation(libs.google.play.services.ads)
+    implementation(libs.play.review.ktx)
 
     // ── Security ──
     implementation(libs.androidx.biometric)

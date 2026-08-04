@@ -8,6 +8,7 @@ import com.pdfallrounder.app.data.document.SafePath
 import com.pdfallrounder.app.data.repository.PDFRepository
 import com.pdfallrounder.app.domain.model.PDFDocument
 import com.pdfallrounder.app.native.PDFBridge
+import com.pdfallrounder.app.presentation.InAppReviewManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -105,6 +106,7 @@ class MergeSplitViewModel(application: Application) : AndroidViewModel(applicati
             val ok = withContext(Dispatchers.IO) {
                 PDFBridge.nativeMergeDocuments(paths.toTypedArray(), outputPath)
             }
+            if (ok) InAppReviewManager.maybeLaunchReview()
             _uiState.value = _uiState.value.copy(
                 isMerging = false,
                 mergeResult = if (ok) "Merged ${paths.size} files → $outputPath" else "Merge failed"
@@ -204,6 +206,7 @@ class MergeSplitViewModel(application: Application) : AndroidViewModel(applicati
                 PDFBridge.nativeCloseDocument(handle)
                 allOk
             }
+            if (ok) InAppReviewManager.maybeLaunchReview()
             _uiState.value = _uiState.value.copy(
                 isSplitting = false,
                 splitResult = if (ok) "Split into ${state.splitOutputs.size} files" else "Split failed"

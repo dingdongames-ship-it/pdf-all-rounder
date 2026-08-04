@@ -1,5 +1,8 @@
 package com.pdfallrounder.app.presentation.ui.pagemanager
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -75,6 +78,7 @@ fun PageManagerScreen(
     val isLoading by viewModel.isLoading.collectAsState()
     val statusMessage by viewModel.statusMessage.collectAsState()
     val selectedPages by viewModel.selectedPages.collectAsState()
+    val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(documentPath) {
@@ -157,6 +161,7 @@ fun PageManagerScreen(
                             icon = Icons.Default.KeyboardArrowUp,
                             label = "Move Up",
                             onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 val first = selectedPages.minOrNull()
                                 if (first != null) {
                                     viewModel.movePageBackward(first)
@@ -168,6 +173,7 @@ fun PageManagerScreen(
                             icon = Icons.Default.KeyboardArrowDown,
                             label = "Move Down",
                             onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 val first = selectedPages.maxOrNull()
                                 if (first != null) {
                                     viewModel.movePageForward(first)

@@ -37,11 +37,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pdfallrounder.app.data.local.db.TrashEntity
+import com.pdfallrounder.app.data.local.preferences.ThemePreferences
+import com.pdfallrounder.app.presentation.security.BiometricHelper
 import com.pdfallrounder.app.presentation.viewmodel.TrashBinViewModel
 import java.io.File
 import java.text.SimpleDateFormat
@@ -59,6 +63,11 @@ fun TrashBinScreen(
     val trashItems by viewModel.trashItems.collectAsState()
     val count by viewModel.trashCount.collectAsState()
     var confirmDeleteId by remember { mutableStateOf<Long?>(null) }
+
+    // Biometric gate — restore requires fingerprint/face when the user enabled it
+    val context = LocalContext.current
+    val themePreferences = remember { ThemePreferences(context) }
+    val biometricEnabled by themePreferences.biometricLockEnabledFlow.collectAsState(initial = false)
 
     Scaffold(
         topBar = {
@@ -113,7 +122,25 @@ fun TrashBinScreen(
                 items(trashItems, key = { it.id }) { item ->
                     TrashItemCard(
                         item = item,
-                        onRestore = { viewModel.restoreItem(item) },
+                        onRestore = {
+                            if (biometricEnabled && BiometricHelper.isAvailable(context)) {
+                                val activity = context as? FragmentActivity
+                                if (activity != null) {
+                                    BiometricHelper.authenticate(
+                                        activity = activity,
+                                        title = "Restore document",
+                                        subtitle = "Authenticate to restore \"${item.fileName}\"",
+                                        onSuccess = { viewModel.restoreItem(item) },
+                                        onFailure = { /* cancelled or failed — no restore */ }
+                                    )
+                                } else {
+                                    // No FragmentActivity available (shouldn't happen — MainActivity
+                                    // is one). Fail closed rather than bypass the biometric gate.
+                                }
+                            } else {
+                                viewModel.restoreItem(item)
+                            }
+                        },
                         onPermanentDelete = { confirmDeleteId = item.id }
                     )
                 }

@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pdfallrounder.app.domain.model.PDFAnnotation
 import com.pdfallrounder.app.native.PDFBridge
+import com.pdfallrounder.app.presentation.InAppReviewManager
 import com.pdfallrounder.app.presentation.ui.editor.AnnotationOverlay
 import com.pdfallrounder.app.presentation.ui.reader.PDFRenderer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -383,7 +384,7 @@ class PDFEditorViewModel : ViewModel() {
 
     private fun preloadNeighboringPages(centerPage: Int) {
         viewModelScope.launch(Dispatchers.IO) {
-            val neighbors = listOf(centerPage - 1, centerPage + 1)
+            val neighbors = listOf(centerPage - 2, centerPage - 1, centerPage + 1, centerPage + 2)
             for (p in neighbors) {
                 if (p in 0 until renderer.pageCount && !pageBitmapCache.containsKey(p)) {
                     val size = renderer.getPageSize(p)
@@ -600,6 +601,7 @@ class PDFEditorViewModel : ViewModel() {
                     false
                 }
             }
+            if (result) InAppReviewManager.maybeLaunchReview()
             withContext(Dispatchers.Main) { onResult(result) }
         }
     }

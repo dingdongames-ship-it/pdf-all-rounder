@@ -1,5 +1,8 @@
 package com.pdfallrounder.app.presentation.ui.merge
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -132,6 +135,7 @@ private fun MergeTab(
     onUpgrade: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val haptic = LocalHapticFeedback.current
 
     Column(
         modifier = Modifier
@@ -241,7 +245,10 @@ private fun MergeTab(
 
         // Merge button — premium feature
         Button(
-            onClick = { if (isPremium) viewModel.mergeDocuments() else onUpgrade() },
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                if (isPremium) viewModel.mergeDocuments() else onUpgrade()
+            },
             modifier = Modifier.fillMaxWidth(),
             enabled = state.selectedDocPaths.size >= 2 && state.mergeOutputPath.isNotBlank() && !state.isMerging,
             shape = RoundedCornerShape(8.dp)
@@ -288,6 +295,7 @@ private fun SplitTab(
     isPremium: Boolean,
     onUpgrade: () -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     var outputDir by remember { mutableStateOf("") }
 
     Column(
@@ -375,7 +383,10 @@ private fun SplitTab(
 
         // Split button — premium feature
         Button(
-            onClick = { if (isPremium) viewModel.splitDocument() else onUpgrade() },
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                if (isPremium) viewModel.splitDocument() else onUpgrade()
+            },
             modifier = Modifier.fillMaxWidth(),
             enabled = state.splitSourcePath.isNotBlank() && state.splitOutputs.isNotEmpty()
                     && state.splitOutputs.all { it.outputPath.isNotBlank() } && !state.isSplitting,

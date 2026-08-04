@@ -124,6 +124,11 @@ private val AmoledColors = darkColorScheme(
 
 class MainActivity : FragmentActivity() {
 
+    override fun onResume() {
+        super.onResume()
+        InAppReviewManager.currentActivity = this
+    }
+
     private val fileListViewModel: FileListViewModel by viewModels()
     private val settingsViewModel: SettingsViewModel by viewModels()
     private val themePreferences by lazy { ThemePreferences(this) }
@@ -553,6 +558,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         billingManager.disconnect()
+        InAppReviewManager.currentActivity = null
         super.onStop()
     }
 

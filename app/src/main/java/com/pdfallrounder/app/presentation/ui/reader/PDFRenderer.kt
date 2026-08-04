@@ -23,7 +23,9 @@ class PDFRenderer {
     private val pageHandleCache = object : LinkedHashMap<Int, Long>(5, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Long>): Boolean {
             if (size > 5) {
-                PDFBridge.nativeClosePage(eldest.value)
+                synchronized(this@PDFRenderer) {
+                    PDFBridge.nativeClosePage(eldest.value)
+                }
                 return true
             }
             return false
@@ -36,6 +38,7 @@ class PDFRenderer {
 
     /** Open a document at [path]. Initialises PDFium on first call. */
     suspend fun open(path: String): Result<Unit> = withContext(Dispatchers.IO) {
+        close() // Ensure previous document is closed
         val handle = PDFBridge.nativeOpenDocument(path)
         if (handle == 0L) {
             val err = PDFBridge.nativeGetLastError()
@@ -53,6 +56,7 @@ class PDFRenderer {
 
     /** Open a password-protected document. Returns ERR_PASSWORD (4) if wrong. */
     suspend fun openWithPassword(path: String, password: String): Result<Unit> = withContext(Dispatchers.IO) {
+        close() // Ensure previous document is closed
         val handle = PDFBridge.nativeOpenDocWithPassword(path, password)
         if (handle == 0L) {
             val err = PDFBridge.nativeGetLastError()
@@ -105,14 +109,18 @@ class PDFRenderer {
 
     /** Release the page handle for [pageIndex] if loaded. */
     fun releasePage(pageIndex: Int) {
-        val handle = pageHandleCache.remove(pageIndex) ?: return
+        val handle = synchronized(pageHandleCache) {
+            pageHandleCache.remove(pageIndex)
+        } ?: return
         PDFBridge.nativeClosePage(handle)
     }
 
     /** Release all cached page handles. */
     fun releaseAllPages() {
-        pageHandleCache.values.forEach { PDFBridge.nativeClosePage(it) }
-        pageHandleCache.clear()
+        synchronized(pageHandleCache) {
+            pageHandleCache.values.forEach { PDFBridge.nativeClosePage(it) }
+            pageHandleCache.clear()
+        }
     }
 
     /** Close the document and release all native resources.
@@ -128,8 +136,10 @@ class PDFRenderer {
     // ── Internals ──
 
     private fun getOrLoadPage(pageIndex: Int): Long {
-        return pageHandleCache.getOrPut(pageIndex) {
-            PDFBridge.nativeLoadPage(documentHandle, pageIndex)
+        return synchronized(pageHandleCache) {
+            pageHandleCache.getOrPut(pageIndex) {
+                PDFBridge.nativeLoadPage(documentHandle, pageIndex)
+            }
         }
     }
 }

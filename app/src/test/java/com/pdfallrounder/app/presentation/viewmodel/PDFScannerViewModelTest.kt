@@ -40,7 +40,10 @@ class PDFScannerViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        viewModel = PDFScannerViewModel()
+        // Inject the test dispatcher as the IO dispatcher so capturePage/setFilter
+        // run deterministically on the scheduler (Dispatchers.IO is a real pool the
+        // test scheduler cannot advance).
+        viewModel = PDFScannerViewModel(testDispatcher)
     }
 
     @After

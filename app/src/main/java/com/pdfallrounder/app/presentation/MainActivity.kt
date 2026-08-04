@@ -11,44 +11,79 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Widgets
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pdfallrounder.app.data.local.preferences.ThemeMode
 import com.pdfallrounder.app.data.local.preferences.ThemePreferences
+import com.pdfallrounder.app.data.premium.BillingManager
+import com.pdfallrounder.app.data.premium.PremiumRepository
+import com.pdfallrounder.app.domain.model.DocumentType
+import com.pdfallrounder.app.presentation.ui.chat.AiChatScreen
 import com.pdfallrounder.app.presentation.ui.editor.PDFEditorScreen
 import com.pdfallrounder.app.presentation.ui.merge.MergeSplitScreen
 import com.pdfallrounder.app.presentation.ui.pagemanager.PageManagerScreen
+import com.pdfallrounder.app.presentation.ui.paywall.PaywallScreen
 import com.pdfallrounder.app.presentation.ui.trash.TrashBinScreen
+import com.pdfallrounder.app.presentation.ui.reader.DocumentViewerScreen
 import com.pdfallrounder.app.presentation.ui.reader.PDFReaderScreen
 import com.pdfallrounder.app.presentation.ui.reader.ReaderScreen
 import com.pdfallrounder.app.presentation.ui.scanner.PDFScannerScreen
 import com.pdfallrounder.app.presentation.ui.settings.SettingsScreen
+import com.pdfallrounder.app.presentation.ui.splash.SplashScreen
+import com.pdfallrounder.app.presentation.ui.language.LanguageScreen
+import com.pdfallrounder.app.presentation.security.BiometricHelper
+import com.pdfallrounder.app.presentation.ui.ad.AdRemovalPopup
+import com.pdfallrounder.app.presentation.ui.components.NewVersionPopup
+import com.pdfallrounder.app.presentation.ui.converter.ImageToPdfScreen
+import com.pdfallrounder.app.presentation.ui.converter.TextToPdfScreen
+import com.pdfallrounder.app.presentation.ui.onboarding.OnboardingScreen
+import com.pdfallrounder.app.presentation.ui.security.PDFSecurityScreen
+import com.pdfallrounder.app.presentation.ui.security.SecurityMode
+import com.pdfallrounder.app.presentation.ui.tools.SignatureScreen
+import com.pdfallrounder.app.presentation.ui.tools.ToolsScreen
 import com.pdfallrounder.app.presentation.viewmodel.FileListViewModel
 import com.pdfallrounder.app.presentation.viewmodel.SettingsViewModel
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
-/** Navigation destinations. */
 private sealed class Screen {
+    data object Splash : Screen()
+    data object Language : Screen()
+    data object Onboarding : Screen()
     data object FileList : Screen()
+    data object Tools : Screen()
+    data object Recent : Screen()
+    data object Bookmarks : Screen()
     data class Reader(val path: String) : Screen()
     data class Editor(val path: String) : Screen()
+    data class DocumentViewer(val path: String) : Screen()
     data class PageManager(val path: String) : Screen()
     data object Scanner : Screen()
     data object MergeSplit : Screen()
     data object TrashBin : Screen()
     data object Settings : Screen()
+    data object Paywall : Screen()
+    data class AiChat(val path: String?) : Screen()
+    data object ImageToPdf : Screen()
+    data object TextToPdf : Screen()
+    data object Signature : Screen()
+    data object LockPdf : Screen()
+    data object UnlockPdf : Screen()
 }
 
 private val LightColors = lightColorScheme(
@@ -73,7 +108,6 @@ private val DarkColors = darkColorScheme(
     error = androidx.compose.ui.graphics.Color(0xFFCF6679)
 )
 
-/** AMOLED pure-black scheme — true #000 background for OLED power savings. */
 private val AmoledColors = darkColorScheme(
     primary = androidx.compose.ui.graphics.Color(0xFFDD202A),
     onPrimary = androidx.compose.ui.graphics.Color.White,
@@ -88,11 +122,17 @@ private val AmoledColors = darkColorScheme(
     error = androidx.compose.ui.graphics.Color(0xFFCF6679)
 )
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     private val fileListViewModel: FileListViewModel by viewModels()
     private val settingsViewModel: SettingsViewModel by viewModels()
     private val themePreferences by lazy { ThemePreferences(this) }
+    private val premiumRepository by lazy { PremiumRepository(applicationContext) }
+    private val billingManager by lazy {
+        BillingManager(applicationContext, premiumRepository) {
+            lifecycleScope.launch { premiumRepository.unlockPremium() }
+        }
+    }
 
     private val storagePermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -124,99 +164,396 @@ class MainActivity : ComponentActivity() {
             }
 
             MaterialTheme(colorScheme = colorScheme) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    val permissionGranted by fileListViewModel.storagePermissionGranted.collectAsState()
-                    val documents by fileListViewModel.documents.collectAsState()
-                    val isScanning by fileListViewModel.isScanning.collectAsState()
+                AppContent()
+            }
+        }
+    }
 
-                    val favorites by fileListViewModel.favorites.collectAsState()
-                    val favoriteCount by fileListViewModel.favoriteCount.collectAsState()
+    @Composable
+    private fun AppContent() {
+        var screen by remember { mutableStateOf<Screen>(Screen.Splash) }
+        var showAdPopup by remember { mutableStateOf(false) }
+        var showUpdatePopup by remember { mutableStateOf(false) }
+        
+        val showBottomNav = screen in listOf(Screen.FileList, Screen.Recent, Screen.Bookmarks, Screen.Tools)
 
-                    var screen by remember { mutableStateOf<Screen>(Screen.FileList) }
+        val permissionGranted by fileListViewModel.storagePermissionGranted.collectAsState()
+        val documents by fileListViewModel.documents.collectAsState()
+        val isScanning by fileListViewModel.isScanning.collectAsState()
+        val favoriteCount by fileListViewModel.favoriteCount.collectAsState()
+        val isPremium by premiumRepository.isPremiumOrTrial.collectAsState(initial = false)
+        val isFirstRun by themePreferences.isFirstRunFlow.collectAsState(initial = true)
+        val biometricEnabled by themePreferences.biometricLockEnabledFlow.collectAsState(initial = false)
 
-                    LaunchedEffect(permissionGranted) {
-                        if (!permissionGranted) {
-                            requestStoragePermission()
-                        }
-                    }
+        fun checkBiometricAndNavigate(target: Screen, onNavigate: (Screen) -> Unit) {
+            if (biometricEnabled && BiometricHelper.isAvailable(this)) {
+                BiometricHelper.authenticate(
+                    this as FragmentActivity,
+                    onSuccess = { onNavigate(target) },
+                    onFailure = { /* Handle error/cancel */ }
+                )
+            } else {
+                onNavigate(target)
+            }
+        }
+        
+        var trialStarted by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            trialStarted = premiumRepository.hasStartedTrial()
+        }
 
-                    when (val current = screen) {
-                        is Screen.FileList -> {
-                            ReaderScreen(
-                                documents = documents,
-                                isScanning = isScanning,
-                                onOpenDocument = { doc ->
-                                    fileListViewModel.markOpened(doc)
-                                    screen = Screen.Editor(doc.path)
-                                },
-                                onRefresh = { fileListViewModel.triggerScan() },
-                                onSearchQuery = { fileListViewModel.setSearchQuery(it) },
-                                onOpenScanner = { screen = Screen.Scanner },
-                                onOpenSettings = { screen = Screen.Settings },
-                                onOpenMergeSplit = { screen = Screen.MergeSplit },
-                                onOpenTrash = { screen = Screen.TrashBin },
-                                onDeleteDocument = { doc -> fileListViewModel.moveToTrash(doc) },
-                                onOpenPageManager = { doc -> screen = Screen.PageManager(doc.path) },
-                                onToggleFavorite = { doc -> fileListViewModel.toggleFavorite(doc) },
-                                favoriteCount = favoriteCount
+        LaunchedEffect(permissionGranted) {
+            if (!permissionGranted && screen !in listOf(Screen.Splash, Screen.Language, Screen.Onboarding)) {
+                requestStoragePermission()
+            }
+        }
+
+        Scaffold(
+            bottomBar = {
+                if (showBottomNav) {
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 8.dp
+                    ) {
+                        NavigationBarItem(
+                            selected = screen == Screen.FileList,
+                            onClick = { screen = Screen.FileList },
+                            icon = { Icon(Icons.Default.Description, null) },
+                            label = { Text("All files") },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Color.Red,
+                                selectedTextColor = Color.Red,
+                                unselectedIconColor = Color.Gray,
+                                unselectedTextColor = Color.Gray,
+                                indicatorColor = Color.Transparent
                             )
-                        }
+                        )
+                        NavigationBarItem(
+                            selected = screen == Screen.Recent,
+                            onClick = { screen = Screen.Recent },
+                            icon = { Icon(Icons.Default.History, null) },
+                            label = { Text("Recent") },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Color.Red,
+                                selectedTextColor = Color.Red,
+                                unselectedIconColor = Color.Gray,
+                                unselectedTextColor = Color.Gray,
+                                indicatorColor = Color.Transparent
+                            )
+                        )
+                        NavigationBarItem(
+                            selected = screen == Screen.Bookmarks,
+                            onClick = { screen = Screen.Bookmarks },
+                            icon = { Icon(Icons.Default.BookmarkBorder, null) },
+                            label = { Text("Bookmarks") },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Color.Red,
+                                selectedTextColor = Color.Red,
+                                unselectedIconColor = Color.Gray,
+                                unselectedTextColor = Color.Gray,
+                                indicatorColor = Color.Transparent
+                            )
+                        )
+                        NavigationBarItem(
+                            selected = screen == Screen.Tools,
+                            onClick = { screen = Screen.Tools },
+                            icon = { Icon(Icons.Default.Widgets, null) },
+                            label = { Text("Tools") },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Color.Red,
+                                selectedTextColor = Color.Red,
+                                unselectedIconColor = Color.Gray,
+                                unselectedTextColor = Color.Gray,
+                                indicatorColor = Color.Transparent
+                            )
+                        )
+                    }
+                }
+            }
+        ) { innerPadding ->
+            if (showAdPopup) {
+                AdRemovalPopup(
+                    onDismiss = { showAdPopup = false },
+                    onUpgrade = { 
+                        showAdPopup = false
+                        screen = Screen.Paywall 
+                    }
+                )
+            }
+            
+            if (showUpdatePopup) {
+                NewVersionPopup(
+                    versionName = "v 2.1.3",
+                    onDismiss = { showUpdatePopup = false },
+                    onUpdate = { /* Open Play Store */ }
+                )
+            }
+
+            Surface(
+                modifier = Modifier.fillMaxSize().padding(innerPadding),
+                color = MaterialTheme.colorScheme.background
+            ) {
+                when (val current = screen) {
+                    is Screen.Splash -> {
+                        SplashScreen(onFinished = { 
+                            screen = if (isFirstRun) Screen.Language else Screen.FileList
+                        })
+                    }
+                    is Screen.Language -> {
+                        LanguageScreen(onFinished = { screen = Screen.Onboarding })
+                    }
+                    is Screen.Onboarding -> {
+                        OnboardingScreen(onFinished = { 
+                            lifecycleScope.launch { themePreferences.setFirstRunCompleted() }
+                            screen = Screen.FileList 
+                        })
+                    }
+                    is Screen.FileList -> {
+                        ReaderScreen(
+                            documents = documents,
+                            isScanning = isScanning,
+                            onOpenDocument = { doc ->
+                                fileListViewModel.markOpened(doc)
+                                screen = if (DocumentType.fromFileName(doc.fileName) == DocumentType.PDF) {
+                                    Screen.Editor(doc.path)
+                                } else {
+                                    Screen.DocumentViewer(doc.path)
+                                }
+                            },
+                            onRefresh = { fileListViewModel.triggerScan() },
+                            onSearchQuery = { fileListViewModel.setSearchQuery(it) },
+                            onOpenScanner = { screen = Screen.Scanner },
+                            onOpenSettings = { screen = Screen.Settings },
+                            onOpenMergeSplit = { screen = Screen.MergeSplit },
+                            onOpenTrash = { screen = Screen.TrashBin },
+                            onOpenAI = { screen = Screen.AiChat(null) },
+                            onDeleteDocument = { doc -> fileListViewModel.moveToTrash(doc) },
+                            onOpenPageManager = { doc -> screen = Screen.PageManager(doc.path) },
+                            onToggleFavorite = { doc -> fileListViewModel.toggleFavorite(doc) },
+                            favoriteCount = favoriteCount,
+                            isPremium = isPremium,
+                            onUpgrade = { screen = Screen.Paywall }
+                        )
+                    }
+                    is Screen.Recent -> {
+                        ReaderScreen(
+                            documents = documents.sortedByDescending { it.lastOpenedAt }.take(10),
+                            isScanning = isScanning,
+                            onOpenDocument = { doc ->
+                                fileListViewModel.markOpened(doc)
+                                screen = Screen.Editor(doc.path)
+                            },
+                            onRefresh = { fileListViewModel.triggerScan() },
+                            onSearchQuery = { fileListViewModel.setSearchQuery(it) },
+                            onOpenScanner = { screen = Screen.Scanner },
+                            onOpenSettings = { screen = Screen.Settings },
+                            onOpenMergeSplit = { screen = Screen.MergeSplit },
+                            onOpenTrash = { screen = Screen.TrashBin },
+                            onOpenAI = { screen = Screen.AiChat(null) },
+                            onDeleteDocument = { doc -> fileListViewModel.moveToTrash(doc) },
+                            onToggleFavorite = { doc -> fileListViewModel.toggleFavorite(doc) },
+                            favoriteCount = favoriteCount,
+                            isPremium = isPremium,
+                            onUpgrade = { screen = Screen.Paywall }
+                        )
+                    }
+                    is Screen.Bookmarks -> {
+                        ReaderScreen(
+                            documents = documents.filter { it.isFavorite },
+                            isScanning = isScanning,
+                            onOpenDocument = { doc ->
+                                fileListViewModel.markOpened(doc)
+                                screen = Screen.Editor(doc.path)
+                            },
+                            onRefresh = { fileListViewModel.triggerScan() },
+                            onSearchQuery = { fileListViewModel.setSearchQuery(it) },
+                            onOpenScanner = { screen = Screen.Scanner },
+                            onOpenSettings = { screen = Screen.Settings },
+                            onOpenMergeSplit = { screen = Screen.MergeSplit },
+                            onOpenTrash = { screen = Screen.TrashBin },
+                            onOpenAI = { screen = Screen.AiChat(null) },
+                            onDeleteDocument = { doc -> fileListViewModel.moveToTrash(doc) },
+                            onToggleFavorite = { doc -> fileListViewModel.toggleFavorite(doc) },
+                            favoriteCount = favoriteCount,
+                            isPremium = isPremium,
+                            onUpgrade = { screen = Screen.Paywall }
+                        )
+                    }
+                    is Screen.Tools -> {
+                        ToolsScreen(
+                            onBack = { screen = Screen.FileList },
+                            onOpenScanner = { screen = Screen.Scanner },
+                            onOpenMerge = { screen = Screen.MergeSplit },
+                            onOpenAI = { screen = Screen.AiChat(null) },
+                            onOpenImageToPdf = { screen = Screen.ImageToPdf },
+                            onOpenTextToPdf = { screen = Screen.TextToPdf },
+                            onOpenSignature = { screen = Screen.Signature },
+                            onOpenLock = { 
+                                checkBiometricAndNavigate(Screen.LockPdf) { screen = it }
+                            },
+                            onOpenUnlock = { 
+                                checkBiometricAndNavigate(Screen.UnlockPdf) { screen = it }
+                            },
+                            onOpenPrint = { /* TODO */ },
+                            onOpenTrash = { 
+                                checkBiometricAndNavigate(Screen.TrashBin) { screen = it }
+                            }
+                        )
+                    }
+                    is Screen.ImageToPdf -> {
+                        ImageToPdfScreen(
+                            onBack = { screen = Screen.Tools },
+                            onPdfCreated = { path ->
+                                fileListViewModel.triggerScan()
+                                screen = Screen.FileList
+                            }
+                        )
+                    }
+                    is Screen.TextToPdf -> {
+                        TextToPdfScreen(
+                            onBack = { screen = Screen.Tools },
+                            onPdfCreated = { path ->
+                                fileListViewModel.triggerScan()
+                                screen = Screen.FileList
+                            }
+                        )
+                    }
+                    is Screen.Signature -> {
+                        SignatureScreen(
+                            onBack = { screen = Screen.Tools },
+                            onSignatureSaved = { path ->
+                                // For now, just go back to tools or show a success toast
+                                screen = Screen.Tools
+                            }
+                        )
+                    }
+                    is Screen.LockPdf -> {
+                        PDFSecurityScreen(
+                            mode = SecurityMode.LOCK,
+                            onBack = { screen = Screen.Tools },
+                            onPdfProcessed = { path ->
+                                fileListViewModel.triggerScan()
+                                screen = Screen.FileList
+                            }
+                        )
+                    }
+                    is Screen.UnlockPdf -> {
+                        PDFSecurityScreen(
+                            mode = SecurityMode.UNLOCK,
+                            onBack = { screen = Screen.Tools },
+                            onPdfProcessed = { path ->
+                                fileListViewModel.triggerScan()
+                                screen = Screen.FileList
+                            }
+                        )
+                    }
                     is Screen.Reader -> {
                         PDFReaderScreen(
-                                documentPath = current.path,
-                                onBack = { screen = Screen.FileList }
-                            )
-                        }
-                        is Screen.Editor -> {
-                            PDFEditorScreen(
-                                documentPath = current.path,
-                                onBack = { screen = Screen.FileList }
-                            )
-                        }
-                        is Screen.PageManager -> {
-                            PageManagerScreen(
-                                documentPath = current.path,
-                                onBack = { screen = Screen.FileList }
-                            )
-                        }
-                        is Screen.MergeSplit -> {
-                            MergeSplitScreen(
-                                onBack = { screen = Screen.FileList }
-                            )
-                        }
-                        is Screen.TrashBin -> {
-                            TrashBinScreen(
-                                onBack = { screen = Screen.FileList },
-                                onRestored = { fileListViewModel.triggerScan() }
-                            )
-                        }
-                        is Screen.Scanner -> {
-                            PDFScannerScreen(
-                                onBack = { screen = Screen.FileList },
-                                onPdfCreated = { path ->
-                                    fileListViewModel.triggerScan()
-                                    screen = Screen.FileList
-                                }
-                            )
-                        }
-                        is Screen.Settings -> {
-                            SettingsScreen(
-                                viewModel = settingsViewModel,
-                                onBack = {
-                                    fileListViewModel.onPermissionResult(
+                            documentPath = current.path,
+                            onBack = { screen = Screen.Editor(current.path) },
+                            isPremium = isPremium,
+                            onUpgrade = { screen = Screen.Paywall }
+                        )
+                    }
+                    is Screen.DocumentViewer -> {
+                        DocumentViewerScreen(
+                            documentPath = current.path,
+                            onBack = { screen = Screen.FileList },
+                            isPremium = isPremium,
+                            onUpgrade = { screen = Screen.Paywall }
+                        )
+                    }
+                    is Screen.Editor -> {
+                        PDFEditorScreen(
+                            documentPath = current.path,
+                            onBack = { screen = Screen.FileList },
+                            isPremium = isPremium,
+                            onUpgrade = { screen = Screen.Paywall },
+                            onOpenReader = { screen = Screen.Reader(current.path) }
+                        )
+                    }
+                    is Screen.PageManager -> {
+                        PageManagerScreen(
+                            documentPath = current.path,
+                            onBack = { screen = Screen.FileList }
+                        )
+                    }
+                    is Screen.MergeSplit -> {
+                        MergeSplitScreen(
+                            onBack = { screen = Screen.FileList },
+                            isPremium = isPremium,
+                            onUpgrade = { screen = Screen.Paywall }
+                        )
+                    }
+                    is Screen.TrashBin -> {
+                        TrashBinScreen(
+                            onBack = { screen = Screen.FileList },
+                            onRestored = { fileListViewModel.triggerScan() }
+                        )
+                    }
+                    is Screen.Scanner -> {
+                        PDFScannerScreen(
+                            onBack = { screen = Screen.FileList },
+                            onPdfCreated = { path ->
+                                fileListViewModel.triggerScan()
+                                screen = Screen.FileList
+                            }
+                        )
+                    }
+                    is Screen.Settings -> {
+                        SettingsScreen(
+                            viewModel = settingsViewModel,
+                            onBack = {
+                                fileListViewModel.onPermissionResult(
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                                         Environment.isExternalStorageManager()
-                                    )
+                                    } else {
+                                        true
+                                    }
+                                )
+                                screen = Screen.FileList
+                            }
+                        )
+                    }
+                    is Screen.AiChat -> {
+                        AiChatScreen(
+                            documentPath = current.path,
+                            onBack = { screen = Screen.FileList }
+                        )
+                    }
+                    is Screen.Paywall -> {
+                        PaywallScreen(
+                            onBack = { screen = Screen.FileList },
+                            onSubscribeMonthly = {
+                                billingManager.launchPurchase(this@MainActivity, PremiumRepository.SUB_MONTHLY)
+                            },
+                            onSubscribeYearly = {
+                                billingManager.launchPurchase(this@MainActivity, PremiumRepository.SUB_YEARLY)
+                            },
+                            onStartTrial = {
+                                lifecycleScope.launch {
+                                    premiumRepository.startTrial()
+                                    trialStarted = true
                                     screen = Screen.FileList
                                 }
-                            )
-                        }
+                            },
+                            onRestore = { billingManager.restorePurchases() },
+                            trialAlreadyStarted = trialStarted
+                        )
                     }
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        billingManager.connect()
+    }
+
+    override fun onStop() {
+        billingManager.disconnect()
+        super.onStop()
     }
 
     private fun requestStoragePermission() {

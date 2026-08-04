@@ -1,15 +1,18 @@
 [versions]
-# ── Build ──
-agp = "8.5.2"
-kotlin = "2.0.21"
-ksp = "2.0.21-1.0.25"
+# ── Build (JDK 26 toolchain) ──
+# AGP 9.3 requires Gradle 9.5+ (we run 9.6.1) and JDK 17+; built-in Kotlin
+# and the new DSL are opted out in gradle.properties to keep the classic
+# kotlin-android + KSP plugin structure.
+agp = "9.3.1"
+kotlin = "2.3.10"
+ksp = "2.3.10"
 
 # ── AndroidX ──
 core-ktx = "1.13.1"
 lifecycle = "2.8.6"
 activity-compose = "1.9.3"
 navigation-compose = "2.8.3"
-room = "2.6.1"
+room = "2.7.2"
 
 # ── Compose ──
 compose-bom = "2024.10.01"
@@ -25,13 +28,40 @@ camerax = "1.4.1"
 
 # ── ML Kit ──
 mlkit-text = "16.0.1"
+mlkit-translate = "17.0.3"
+
+# ── AI & ML ──
+tensorflow-lite = "2.16.1"
+tensorflow-lite-support = "0.4.4"
+google-generative-ai = "0.9.0"
+
+# ── Document Generation ──
+itext = "5.5.13.3"
+
+# ── Image Processing ──
+opencv = "4.9.0"
+coil = "2.6.0"
+
+# ── Monetization ──
+billing = "7.1.1"
+ads = "23.3.0"
+
+# ── Security ──
+biometric = "1.2.0-alpha05"
+security-crypto = "1.1.0-alpha06"
+
+# ── Baseline Profiles & Benchmark ──
+profileinstaller = "1.4.1"
+benchmark-macro = "1.3.3"
 
 # ── Testing ──
 junit = "4.13.2"
 androidx-test-ext = "1.2.1"
 espresso = "3.6.1"
 mockk = "1.13.12"
-robolectric = "4.13"
+# 4.17-beta-2 is required for JDK 26 (4.16.1's ASM can't read class-file v70);
+# swap to stable 4.17.x when released.
+robolectric = "4.17-beta-2"
 
 [libraries]
 # ── Test ──
@@ -77,8 +107,39 @@ androidx-camerax-camera2 = { group = "androidx.camera", name = "camera-camera2",
 androidx-camerax-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
 androidx-camerax-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
 
+# ── AI & ML ──
+# tensorflow-lite-support 0.4.4 is split into a stub (`tensorflow-lite-support`) and the
+# real classes (`tensorflow-lite-support-api`); both declare the same namespace, which AGP 9
+# rejects at manifest merge. Depend on the -api artifact directly.
+# tensorflow-lite-gpu is intentionally absent: its 2.16.1 AAR references GpuDelegateFactory
+# (a separate -api artifact with the same namespace) which R8 cannot resolve — and the GPU
+# delegate is unused (CPU inference).
+tensorflow-lite = { group = "org.tensorflow", name = "tensorflow-lite", version.ref = "tensorflow-lite" }
+tensorflow-lite-support-api = { group = "org.tensorflow", name = "tensorflow-lite-support-api", version.ref = "tensorflow-lite-support" }
+google-generative-ai = { group = "com.google.ai.client.generativeai", name = "generativeai", version.ref = "google-generative-ai" }
+
+# ── Document Generation ──
+itext-pdf = { group = "com.itextpdf", name = "itextpdf", version.ref = "itext" }
+
+# ── Image Processing ──
+opencv-android = { group = "org.opencv", name = "opencv", version.ref = "opencv" }
+coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
+
 # ── ML Kit ──
 google-mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkit-text" }
+google-mlkit-translate = { group = "com.google.mlkit", name = "translate", version.ref = "mlkit-translate" }
+
+# ── Monetization ──
+android-billing-ktx = { group = "com.android.billingclient", name = "billing-ktx", version.ref = "billing" }
+google-play-services-ads = { group = "com.google.android.gms", name = "play-services-ads", version.ref = "ads" }
+
+# ── Security ──
+androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
+androidx-security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "security-crypto" }
+
+# ── Baseline Profiles ──
+androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
+androidx-benchmark-macro = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "benchmark-macro" }
 
 # ── Testing ──
 junit = { group = "junit", name = "junit", version.ref = "junit" }

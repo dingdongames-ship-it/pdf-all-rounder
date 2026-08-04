@@ -3,6 +3,7 @@ package com.pdfallrounder.app.data.indexer
 import android.os.Environment
 import android.os.FileObserver
 import com.pdfallrounder.app.data.repository.PDFRepository
+import com.pdfallrounder.app.domain.model.DocumentType
 import com.pdfallrounder.app.domain.model.PDFDocument
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,11 +65,12 @@ class PDFFileIndexer(
             Environment.getDataDirectory()
         )
         for (root in roots) {
-            val observer = object : FileObserver(root, CREATE or MOVED_TO or DELETE) {
+            // String-path constructor is available since API 1 (the File-based one is API 29+).
+            val observer = object : FileObserver(root.absolutePath, CREATE or MOVED_TO or DELETE) {
                 override fun onEvent(event: Int, path: String?) {
                     if (path == null) return
                     val file = File(root, path)
-                    if (event and (CREATE or MOVED_TO) != 0 && file.extension.equals("pdf", ignoreCase = true)) {
+                    if (event and (CREATE or MOVED_TO) != 0 && DocumentType.isSupportedExtension(file.extension)) {
                         scope.launch { addDocument(file) }
                     } else if (event and DELETE != 0) {
                         scope.launch { removeDocument(file.absolutePath) }
@@ -104,7 +106,7 @@ class PDFFileIndexer(
                 ) {
                     walkAndCollect(file, acc)
                 }
-            } else if (file.extension.equals("pdf", ignoreCase = true)) {
+            } else if (DocumentType.isSupportedExtension(file.extension)) {
                 acc.add(
                     PDFDocument(
                         path = file.absolutePath,

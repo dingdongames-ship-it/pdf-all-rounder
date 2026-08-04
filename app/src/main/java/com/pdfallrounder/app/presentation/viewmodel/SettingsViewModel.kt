@@ -42,6 +42,18 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     val readerBackground: StateFlow<ReaderBackground> = themePreferences.readerBackgroundFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, ReaderBackground.WHITE)
 
+    val keepScreenOn: StateFlow<Boolean> = themePreferences.keepScreenOnFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    val notificationsEnabled: StateFlow<Boolean> = themePreferences.notificationsEnabledFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    val securityQuestionEnabled: StateFlow<Boolean> = themePreferences.securityQuestionEnabledFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    val biometricLockEnabled: StateFlow<Boolean> = themePreferences.biometricLockEnabledFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
@@ -84,6 +96,22 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             themePreferences.setReaderBackground(background)
         }
+    }
+
+    fun setKeepScreenOn(enabled: Boolean) {
+        viewModelScope.launch { themePreferences.setKeepScreenOn(enabled) }
+    }
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch { themePreferences.setNotificationsEnabled(enabled) }
+    }
+
+    fun setSecurityQuestionEnabled(enabled: Boolean) {
+        viewModelScope.launch { themePreferences.setSecurityQuestionEnabled(enabled) }
+    }
+
+    fun setBiometricLockEnabled(enabled: Boolean) {
+        viewModelScope.launch { themePreferences.setBiometricLockEnabled(enabled) }
     }
 
     fun clearCache() {

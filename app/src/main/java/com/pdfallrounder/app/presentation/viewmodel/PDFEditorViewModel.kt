@@ -46,6 +46,9 @@ class PDFEditorViewModel : ViewModel() {
     private val _pageBitmap = MutableStateFlow<Bitmap?>(null)
     val pageBitmap: StateFlow<Bitmap?> = _pageBitmap.asStateFlow()
 
+    private val _currentPageSize = MutableStateFlow<Pair<Int, Int>>(Pair(0, 0))
+    val currentPageSize: StateFlow<Pair<Int, Int>> = _currentPageSize.asStateFlow()
+
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
@@ -111,9 +114,9 @@ class PDFEditorViewModel : ViewModel() {
 
             val result = withContext(Dispatchers.IO) {
                 // First apply any pending annotations
-                saveAnnotationsToDoc(docHandle)
+                val applied = saveAnnotationsToDoc(docHandle)
                 // Save — FPDF_SaveAsCopy automatically strips encryption
-                PDFBridge.nativeSaveCopy(docHandle, outputPath)
+                applied && PDFBridge.nativeSaveCopy(docHandle, outputPath)
             }
             if (result) {
                 _hasUnsavedChanges = false
@@ -225,6 +228,11 @@ class PDFEditorViewModel : ViewModel() {
     /** LRU thumbnail cache — keeps at most 20 rendered thumbnails. */
     private val thumbnailCache = object : LinkedHashMap<Int, Bitmap>(20, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Bitmap>): Boolean = size > 20
+    }
+
+    /** LRU Page Cache — keeps at most 5 full-res page bitmaps for instant flipping. */
+    private val pageBitmapCache = object : LinkedHashMap<Int, Bitmap>(5, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Bitmap>): Boolean = size > 5
     }
 
     /** Render thumbnails for all pages at ~100px wide. Call after document opens. */
@@ -366,8 +374,28 @@ class PDFEditorViewModel : ViewModel() {
             _isLoading.value = true
             renderCurrentPage()
             _isLoading.value = false
+            
+            // Predictive Pre-Rendering: render next and previous page into memory
+            preloadNeighboringPages(page)
         }
         refreshAnnotations()
+    }
+
+    private fun preloadNeighboringPages(centerPage: Int) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val neighbors = listOf(centerPage - 1, centerPage + 1)
+            for (p in neighbors) {
+                if (p in 0 until renderer.pageCount && !pageBitmapCache.containsKey(p)) {
+                    val size = renderer.getPageSize(p)
+                    if (size.first > 0) {
+                        val bmp = renderer.renderPage(p, size.first, size.second)
+                        if (bmp != null) {
+                            pageBitmapCache[p] = bmp
+                        }
+                    }
+                }
+            }
+        }
     }
 
     fun nextPage() = goToPage(_currentPage.value + 1)
@@ -474,94 +502,76 @@ class PDFEditorViewModel : ViewModel() {
      * Must be called from [Dispatchers.IO].
      * @return true if all annotations were applied successfully.
      */
-    private fun saveAnnotationsToDoc(docHandle: Long): Boolean {
+    private suspend fun saveAnnotationsToDoc(docHandle: Long): Boolean = withContext(Dispatchers.IO) {
         var success = true
         for ((pageIndex, annotations) in annotationsByPage) {
+            val pdfSize = renderer.getPageSize(pageIndex)
+            val pdfH = pdfSize.second.toFloat()
+            if (pdfH <= 0) {
+                android.util.Log.w("PDFEditorVM", "Skipping page $pageIndex due to invalid height")
+                continue
+            }
+
             for (annotation in annotations) {
-                when (annotation) {
+                val ok = when (annotation) {
                     is PDFAnnotation.PathStroke -> {
-                        val points = floatArrayOf(
-                            *annotation.points.flatMap {
-                                listOf(it.first, it.second)
-                            }.toFloatArray()
-                        )
-                        val inserted = PDFBridge.nativeInsertPathStroke(
-                            docHandle, pageIndex, points,
+                        // Flip each point's Y
+                        val flippedPoints = FloatArray(annotation.points.size * 2)
+                        annotation.points.forEachIndexed { i, (x, y) ->
+                            flippedPoints[i * 2] = x
+                            flippedPoints[i * 2 + 1] = pdfH - y
+                        }
+                        PDFBridge.nativeInsertPathStroke(
+                            docHandle, pageIndex, flippedPoints,
                             annotation.color, annotation.strokeWidthPx
                         )
-                        if (!inserted) {
-                            android.util.Log.w("PDFEditorVM",
-                                "Failed to insert path stroke on page $pageIndex")
-                            success = false
-                        }
                     }
                     is PDFAnnotation.Highlight -> {
-                        val inserted = PDFBridge.nativeInsertHighlight(
+                        PDFBridge.nativeInsertHighlight(
                             docHandle, pageIndex,
-                            annotation.rect.left, annotation.rect.top,
-                            annotation.rect.right, annotation.rect.bottom,
+                            annotation.rect.left, pdfH - annotation.rect.top,
+                            annotation.rect.right, pdfH - annotation.rect.bottom,
                             annotation.color
                         )
-                        if (!inserted) {
-                            android.util.Log.w("PDFEditorVM",
-                                "Failed to insert highlight on page $pageIndex")
-                            success = false
-                        }
                     }
                     is PDFAnnotation.TextBox -> {
-                        val inserted = PDFBridge.nativeInsertText(
+                        PDFBridge.nativeInsertText(
                             docHandle, pageIndex,
-                            annotation.text, annotation.x, annotation.y,
+                            annotation.text, annotation.x, pdfH - annotation.y,
                             annotation.fontSizePx, annotation.color
                         )
-                        if (!inserted) {
-                            android.util.Log.w("PDFEditorVM",
-                                "Failed to insert text on page $pageIndex")
-                            success = false
-                        }
                     }
                     is PDFAnnotation.Underline -> {
-                        val inserted = PDFBridge.nativeInsertUnderline(
+                        PDFBridge.nativeInsertUnderline(
                             docHandle, pageIndex,
-                            annotation.rect.left, annotation.rect.top,
-                            annotation.rect.right, annotation.rect.bottom,
+                            annotation.rect.left, pdfH - annotation.rect.top,
+                            annotation.rect.right, pdfH - annotation.rect.bottom,
                             annotation.color, annotation.strokeWidthPx
                         )
-                        if (!inserted) {
-                            android.util.Log.w("PDFEditorVM",
-                                "Failed to insert underline on page $pageIndex")
-                            success = false
-                        }
                     }
                     is PDFAnnotation.Strikethrough -> {
-                        val inserted = PDFBridge.nativeInsertStrikethrough(
+                        PDFBridge.nativeInsertStrikethrough(
                             docHandle, pageIndex,
-                            annotation.rect.left, annotation.rect.top,
-                            annotation.rect.right, annotation.rect.bottom,
+                            annotation.rect.left, pdfH - annotation.rect.top,
+                            annotation.rect.right, pdfH - annotation.rect.bottom,
                             annotation.color, annotation.strokeWidthPx
                         )
-                        if (!inserted) {
-                            android.util.Log.w("PDFEditorVM",
-                                "Failed to insert strikethrough on page $pageIndex")
-                            success = false
-                        }
                     }
                     is PDFAnnotation.Watermark -> {
-                        val inserted = PDFBridge.nativeInsertWatermark(
+                        PDFBridge.nativeInsertWatermark(
                             docHandle, pageIndex,
                             annotation.text, annotation.color,
                             annotation.fontSizePx
                         )
-                        if (!inserted) {
-                            android.util.Log.w("PDFEditorVM",
-                                "Failed to insert watermark on page $pageIndex")
-                            success = false
-                        }
                     }
+                }
+                if (!ok) {
+                    android.util.Log.w("PDFEditorVM", "Failed to insert annotation $annotation")
+                    success = false
                 }
             }
         }
-        return success
+        success
     }
 
     // ── Annotation Export / Import ──
@@ -653,8 +663,8 @@ class PDFEditorViewModel : ViewModel() {
             }
 
             val result = withContext(Dispatchers.IO) {
-                saveAnnotationsToDoc(docHandle)
-                PDFBridge.nativeSaveCopy(docHandle, outputPath)
+                val applied = saveAnnotationsToDoc(docHandle)
+                applied && PDFBridge.nativeSaveCopy(docHandle, outputPath)
             }
             if (result) {
                 _hasUnsavedChanges = false
@@ -675,9 +685,21 @@ class PDFEditorViewModel : ViewModel() {
     private suspend fun renderCurrentPage() {
         val page = _currentPage.value
         if (renderer.documentHandle == 0L) return
+
+        val cached = pageBitmapCache[page]
+        if (cached != null) {
+            _pageBitmap.value = cached
+            _currentPageSize.value = renderer.getPageSize(page)
+            return
+        }
+
         val size = renderer.getPageSize(page)
+        _currentPageSize.value = size
         if (size.first <= 0 || size.second <= 0) return
         val bitmap = renderer.renderPage(page, size.first, size.second)
+        if (bitmap != null) {
+            pageBitmapCache[page] = bitmap
+        }
         _pageBitmap.value = bitmap
     }
 

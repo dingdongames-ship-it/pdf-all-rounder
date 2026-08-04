@@ -1,5 +1,12 @@
 package com.pdfallrounder.app.presentation.ui.reader
 
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Translate
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -68,6 +75,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -104,6 +114,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pdfallrounder.app.presentation.viewmodel.PDFReaderViewModel
 import kotlinx.coroutines.launch
+import com.pdfallrounder.app.presentation.ui.ad.AdBanner
+import androidx.compose.material.icons.automirrored.filled.Toc
+import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.QueryStats
 
 /**
  * Full-screen PDF reader with page navigation, zoom controls, and text search.
@@ -114,6 +129,8 @@ fun PDFReaderScreen(
     documentPath: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    isPremium: Boolean = true,
+    onUpgrade: () -> Unit = {},
     viewModel: PDFReaderViewModel = viewModel()
 ) {
     val currentPage by viewModel.currentPage.collectAsState()
@@ -161,6 +178,8 @@ fun PDFReaderScreen(
     val extractedImages by viewModel.extractedImages.collectAsState()
     val isExtracting by viewModel.isExtracting.collectAsState()
     var showImageExtractionDialog by remember { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
 
     // Form field edit dialog (shown when user taps a form field)
     if (selectedFormField != null) {
@@ -315,205 +334,212 @@ fun PDFReaderScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = if (pageCount > 0) "Page ${currentPage + 1} of $pageCount" else "Reader",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
-                },
-                actions = {
-                    // Bookmark toggle
-                    IconButton(onClick = { viewModel.toggleBookmark() }) {
-                        Icon(
-                            imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                            contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark this page",
-                            tint = if (isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    // Bookmarks list
-                    IconButton(onClick = { showBookmarksDialog = true }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.List,
-                            contentDescription = "Show bookmarks"
-                        )
-                    }
-                    // Outline / TOC (only visible when outline items exist)
-                    if (outline.isNotEmpty()) {
-                        IconButton(onClick = { showOutlineDialog = true }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.List,
-                                contentDescription = "Table of Contents"
-                            )
-                        }
-                    }
-                    // Extract images from current page
-                    IconButton(onClick = {
-                        viewModel.extractImagesFromCurrentPage()
-                        showImageExtractionDialog = true
-                    }) {
-                        Icon(
-                            imageVector = Icons.Default.Description,
-                            contentDescription = "Extract images"
-                        )
-                    }
-                    // Metadata (visible when metadata is available)
-                    if (metadata != null) {
-                        IconButton(onClick = { showMetadataDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Default.Info,
-                                contentDescription = "Document info"
-                            )
-                        }
-                    }
-                    // Document statistics
-                    IconButton(onClick = {
-                        viewModel.computeStats()
-                        showStatsDialog = true
-                    }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.List,
-                            contentDescription = "Document statistics"
-                        )
-                    }
-                    // Toggle TTS
-                    IconButton(onClick = { viewModel.toggleSpeech() }) {
-                        Icon(
-                            imageVector = if (isSpeaking) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp,
-                            contentDescription = if (isSpeaking) "Stop reading" else "Read aloud",
-                            tint = if (isSpeaking) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    // Search current page
-                    IconButton(onClick = { viewModel.toggleSearch() }) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = if (isSearchActive) "Close search" else "Search in page"
-                        )
-                    }
-                    // Search all pages
-                    IconButton(onClick = { viewModel.openGlobalSearch() }) {
-                        Icon(
-                            imageVector = Icons.Default.Pageview,
-                            contentDescription = "Search all pages"
-                        )
-                    }
-                    // Text reflow mode
-                    IconButton(onClick = { viewModel.toggleReflow() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.TextSnippet,
-                            contentDescription = if (isReflowActive) "Exit reflow mode" else "Text reflow mode",
-                            tint = if (isReflowActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    // Thumbnails sidebar
-                    IconButton(onClick = { showThumbnailsPanel = !showThumbnailsPanel }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ViewSidebar,
-                            contentDescription = if (showThumbnailsPanel) "Hide thumbnails" else "Show thumbnails"
-                        )
-                    }
-                    // Share
-                    IconButton(onClick = { showShareSheet = true }) {
-                        Icon(
-                            imageVector = Icons.Default.Share,
-                            contentDescription = "Share"
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
-                )
-            )
-        },
-        bottomBar = {
-            // TTS mini-player (visible when speaking)
-            if (isSpeaking) {
-                TTSSpeedBar(
-                    speed = speechSpeed,
-                    onSpeedChange = { viewModel.setSpeechSpeed(it) },
-                    onStop = { viewModel.stopSpeaking() }
-                )
-            }
-
-            // Page navigation bar
-            Surface(
-                tonalElevation = 3.dp,
-                shadowElevation = 4.dp
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    // Zoom indicator
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        val zoomLevel = viewModel.zoom.collectAsState()
+            Column {
+                TopAppBar(
+                    title = {
                         Text(
-                            text = "${(zoomLevel.value * 100).toInt()}%",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = if (pageCount > 0) "P ${currentPage + 1}/$pageCount" else "Reader",
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1
                         )
-                    }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Previous page
-                        IconButton(
-                            onClick = { viewModel.previousPage() },
-                            enabled = currentPage > 0
-                        ) {
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { 
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onBack() 
+                        }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Previous page"
+                                contentDescription = "Back"
                             )
                         }
-
-                        // Page slider
-                        if (pageCount > 1) {
-                            Slider(
-                                value = (currentPage + 1).toFloat(),
-                                onValueChange = {
-                                    viewModel.goToPage(it.toInt() - 1)
-                                },
-                                valueRange = 1f..pageCount.coerceAtLeast(1).toFloat(),
-                                steps = 0,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 8.dp),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = MaterialTheme.colorScheme.primary,
-                                    activeTrackColor = MaterialTheme.colorScheme.primary
-                                )
-                            )
-                        }
-
-                        // Next page
-                        IconButton(
-                            onClick = { viewModel.nextPage() },
-                            enabled = currentPage < pageCount - 1
-                        ) {
+                    },
+                    actions = {
+                        // Bookmark toggle
+                        IconButton(onClick = { 
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            viewModel.toggleBookmark() 
+                        }) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = "Next page"
+                                imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark this page",
+                                tint = if (isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                             )
+                        }
+
+                        // Search current page
+                        IconButton(onClick = { viewModel.toggleSearch() }) {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = if (isSearchActive) "Close search" else "Search in page"
+                            )
+                        }
+
+                        Box {
+                            IconButton(onClick = { showMenu = true }) {
+                                Icon(Icons.Default.MoreVert, "More")
+                            }
+                            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                                // ... (Dropdown items)
+                                DropdownMenuItem(
+                                    text = { Text("Bookmarks") },
+                                    onClick = { showMenu = false; showBookmarksDialog = true },
+                                    leadingIcon = { Icon(Icons.Default.Bookmarks, null) }
+                                )
+                                if (outline.isNotEmpty()) {
+                                    DropdownMenuItem(
+                                        text = { Text("Table of Contents") },
+                                        onClick = { showMenu = false; showOutlineDialog = true },
+                                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.Toc, null) }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("Extract Images") },
+                                    onClick = { showMenu = false; viewModel.extractImagesFromCurrentPage(); showImageExtractionDialog = true },
+                                    leadingIcon = { Icon(Icons.Default.Image, null) }
+                                )
+                                if (metadata != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("Document Info") },
+                                        onClick = { showMenu = false; showMetadataDialog = true },
+                                        leadingIcon = { Icon(Icons.Default.Info, null) }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("Statistics") },
+                                    onClick = { showMenu = false; viewModel.computeStats(); showStatsDialog = true },
+                                    leadingIcon = { Icon(Icons.Default.QueryStats, null) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(if (isSpeaking) "Stop Reading" else "Read Aloud") },
+                                    onClick = { showMenu = false; viewModel.toggleSpeech() },
+                                    leadingIcon = { Icon(if (isSpeaking) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp, null) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Search All Pages") },
+                                    onClick = { showMenu = false; viewModel.openGlobalSearch() },
+                                    leadingIcon = { Icon(Icons.Default.Pageview, null) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(if (isReflowActive) "Exit Reflow" else "Text Reflow") },
+                                    onClick = { showMenu = false; viewModel.toggleReflow() },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.TextSnippet, null) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(if (showThumbnailsPanel) "Hide Thumbnails" else "Show Thumbnails") },
+                                    onClick = { showMenu = false; showThumbnailsPanel = !showThumbnailsPanel },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.ViewSidebar, null) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Share") },
+                                    onClick = { showMenu = false; showShareSheet = true },
+                                    leadingIcon = { Icon(Icons.Default.Share, null) }
+                                )
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface
+                    )
+                )
+                
+                // Suggestive AI - Smart Action Bar
+                SmartActionBar(
+                    documentText = viewModel.pageText.collectAsState().value,
+                    onSign = { /* TODO */ },
+                    onTranslate = { /* TODO */ },
+                    onAutoFill = { viewModel.autoFillForm() },
+                    isForm = hasFormFields
+                )
+            }
+        },
+        bottomBar = {
+            Column {
+                if (!isPremium) {
+                    Surface(tonalElevation = 8.dp) {
+                        AdBanner(Modifier.fillMaxWidth())
+                    }
+                }
+                // TTS mini-player (visible when speaking)
+                if (isSpeaking) {
+                    TTSSpeedBar(
+                        speed = speechSpeed,
+                        onSpeedChange = { viewModel.setSpeechSpeed(it) },
+                        onStop = { viewModel.stopSpeaking() }
+                    )
+                }
+
+                // Page navigation bar
+                Surface(
+                    tonalElevation = 3.dp,
+                    shadowElevation = 4.dp
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        // Zoom indicator
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            val zoomLevel = viewModel.zoom.collectAsState()
+                            Text(
+                                text = "${(zoomLevel.value * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // Previous page
+                            IconButton(
+                                onClick = { viewModel.previousPage() },
+                                enabled = currentPage > 0
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Previous page"
+                                )
+                            }
+
+                            // Page slider
+                            if (pageCount > 1) {
+                                Slider(
+                                    value = (currentPage + 1).toFloat(),
+                                    onValueChange = {
+                                        viewModel.goToPage(it.toInt() - 1)
+                                    },
+                                    valueRange = 1f..pageCount.coerceAtLeast(1).toFloat(),
+                                    steps = 0,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(horizontal = 8.dp),
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = MaterialTheme.colorScheme.primary,
+                                        activeTrackColor = MaterialTheme.colorScheme.primary
+                                    )
+                                )
+                            }
+
+                            // Next page
+                            IconButton(
+                                onClick = { viewModel.nextPage() },
+                                enabled = currentPage < pageCount - 1
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = "Next page"
+                                )
+                            }
                         }
                     }
                 }
@@ -694,6 +720,33 @@ fun PDFReaderScreen(
                             val pdfPath = viewModel.exportDocumentAsPdf()
                             if (pdfPath != null) {
                                 shareFile(context, pdfPath, "application/pdf")
+                            }
+                        }
+                    },
+                    onExportWord = {
+                        // PDF → Word conversion is a premium feature
+                        if (!isPremium) {
+                            showShareSheet = false
+                            onUpgrade()
+                        } else {
+                            showShareSheet = false
+                            shareScope.launch {
+                                val wordPath = viewModel.exportDocumentAsWord()
+                                if (wordPath != null) {
+                                    shareFile(
+                                        context, wordPath,
+                                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    onExportText = {
+                        showShareSheet = false
+                        shareScope.launch {
+                            val textPath = viewModel.exportDocumentAsText()
+                            if (textPath != null) {
+                                shareFile(context, textPath, "text/plain")
                             }
                         }
                     },
@@ -1037,6 +1090,8 @@ private fun ShareExportDialog(
     onPrint: () -> Unit = {},
     onExportPng: () -> Unit,
     onExportPdf: () -> Unit,
+    onExportWord: () -> Unit = {},
+    onExportText: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     AlertDialog(
@@ -1105,6 +1160,46 @@ private fun ShareExportDialog(
                         Column {
                             Text("Full Document as PDF", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                             Text("Share the complete document", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onExportWord),
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Description, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text("Export as Word (.docx)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text("Convert the document text to an editable Word file", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onExportText),
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Description, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text("Export as Text (.txt)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text("Save the document text as a plain-text file", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -1639,6 +1734,67 @@ private fun StatRow(label: String, value: String) {
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium
         )
+    }
+}
+
+@Composable
+private fun SmartActionBar(
+    documentText: String,
+    onSign: () -> Unit,
+    onTranslate: () -> Unit,
+    onAutoFill: () -> Unit,
+    isForm: Boolean
+) {
+    // Detect document type/context from text
+    val isContract = documentText.contains("contract", ignoreCase = true) || 
+                     documentText.contains("agreement", ignoreCase = true)
+    
+    val needsTranslation = documentText.any { it.code in 0x00A1..0xFFFF } // Simplistic check
+
+    if (!isContract && !needsTranslation && !isForm) return
+
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+            Text("Suggestions:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (isContract) {
+                    item {
+                        SuggestionChip(
+                            onClick = onSign,
+                            label = { Text("Sign Document") },
+                            icon = { Icon(Icons.Default.Create, null, Modifier.size(14.dp)) }
+                        )
+                    }
+                }
+                if (needsTranslation) {
+                    item {
+                        SuggestionChip(
+                            onClick = onTranslate,
+                            label = { Text("Translate") },
+                            icon = { Icon(Icons.Default.Translate, null, Modifier.size(14.dp)) }
+                        )
+                    }
+                }
+                if (isForm) {
+                    item {
+                        SuggestionChip(
+                            onClick = onAutoFill,
+                            label = { Text("AI Auto-Fill") },
+                            icon = { Icon(Icons.Default.AutoAwesome, null, Modifier.size(14.dp)) }
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

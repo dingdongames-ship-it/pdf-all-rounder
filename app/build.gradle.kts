@@ -1,3 +1,6 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,9 +8,32 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// JVM toolchain lock — JDK 17 (minimum required by AGP 8.5+)
+// ── Release signing — keys live in app/keystore.properties (gitignored) ──
+val keystorePropertiesFile = rootProject.file("app/keystore.properties")
+val keystoreProperties = Properties()
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
+}
+
+// Optional Gemini API key — read from local.properties or env, never committed.
+// Used by the AI chat feature; when absent the assistant degrades to offline mode.
+fun geminiApiKey(): String {
+    val props = Properties()
+    val localProps = rootProject.file("local.properties")
+    if (localProps.exists()) {
+        localProps.inputStream().use { props.load(it) }
+    }
+    return props.getProperty("GEMINI_API_KEY")
+        ?: System.getenv("GEMINI_API_KEY")
+        ?: ""
+}
+
+// JVM toolchain — JDK 26 (installed from the extracted OpenJDK 26 folder)
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(26)
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_21)
+    }
 }
 
 android {
@@ -23,17 +49,36 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
+        // Gemini API key (optional, from local.properties / env). Empty in CI.
+        buildConfigField("String", "GEMINI_API_KEY", "\"${geminiApiKey()}\"")
+
         // NDK ABI filtering — keeps APK lean
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
     }
 
+    // Pin the installed NDK r26.1 — AGP 9.x defaults to NDK r28c which is
+    // not installed on this machine (avoids an automatic ~600MB download).
+    ndkVersion = "26.1.10909125"
+
     // App Bundle — final output is .aab
     bundle {
         language { enableSplit = true }
         density { enableSplit = true }
         abi { enableSplit = true }
+    }
+
+    // Must be declared before buildTypes — buildTypes references it lazily by name
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -52,16 +97,16 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // Sign with the project keystore when available (falls back to unsigned in CI)
+            if (keystorePropertiesFile.exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = "17"
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
 
     buildFeatures {
@@ -128,8 +173,35 @@ dependencies {
     implementation(libs.androidx.camerax.lifecycle)
     implementation(libs.androidx.camerax.view)
 
-    // ── ML Kit (Document scanning / OCR) ──
+    // ── TFLite (CPU inference; the GPU delegate artifact is a stub that references a
+    //    separate -api namespace and is not used — dropped to keep R8 + manifest clean) ──
+    implementation(libs.tensorflow.lite)
+    implementation(libs.tensorflow.lite.support.api)
+
+    // ── Gemini AI ──
+    implementation(libs.google.generative.ai)
+
+    // ── iText ──
+    implementation(libs.itext.pdf)
+
+    // ── OpenCV (Manual integration often required, but using the lib for now) ──
+    implementation(libs.opencv.android)
+    implementation(libs.coil.compose)
+
+    // ── ML Kit (Document scanning / OCR + on-device translation) ──
     implementation(libs.google.mlkit.text.recognition)
+    implementation(libs.google.mlkit.translate)
+
+    // ── Monetization (subscriptions + ads) ──
+    implementation(libs.android.billing.ktx)
+    implementation(libs.google.play.services.ads)
+
+    // ── Security ──
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.security.crypto)
+
+    // ── Performance (Baseline Profiles) ──
+    implementation(libs.androidx.profileinstaller)
 
     // ── Testing ──
     testImplementation(libs.junit)

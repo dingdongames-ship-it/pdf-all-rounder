@@ -1,64 +1,41 @@
 package com.pdfallrounder.app.presentation.ui.reader
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AddAPhoto
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Create
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberSwipeToDismissBoxState
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
+import androidx.compose.material.icons.automirrored.filled.Article
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.TextSnippet
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pdfallrounder.app.domain.model.DocumentType
 import com.pdfallrounder.app.domain.model.PDFDocument
+import com.pdfallrounder.app.presentation.ui.ad.AdBanner
+import com.pdfallrounder.app.presentation.ui.components.GlassmorphicCard
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -75,334 +52,581 @@ fun ReaderScreen(
     onOpenSettings: () -> Unit = {},
     onOpenMergeSplit: () -> Unit = {},
     onOpenTrash: () -> Unit = {},
+    onOpenAI: () -> Unit = {},
     onDeleteDocument: (PDFDocument) -> Unit = {},
     onOpenPageManager: (PDFDocument) -> Unit = {},
     onToggleFavorite: (PDFDocument) -> Unit = {},
     favoriteCount: Int = 0,
+    isPremium: Boolean = true,
+    onUpgrade: () -> Unit = {},
+    onOpenImageToPdf: () -> Unit = {},
+    onOpenTextToPdf: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
+    var categoryFilter by remember { mutableStateOf<DocumentType?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var showFabSheet by remember { mutableStateOf(false) }
+
+    val filtered = documents.filter { doc ->
+        val matchesCategory = categoryFilter == null || DocumentType.fromFileName(doc.fileName) == categoryFilter
+        val matchesSearch = doc.fileName.contains(searchQuery, ignoreCase = true)
+        matchesCategory && matchesSearch
+    }
+
     Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            if (!isPremium) {
+                Surface(tonalElevation = 8.dp) {
+                    AdBanner(Modifier.fillMaxWidth())
+                }
+            }
+        },
         topBar = {
             TopAppBar(
-                title = { Text("PDF All Rounder") },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "All PDF ",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                        )
+                        Text(
+                            "Reader",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 22.sp
+                            )
+                        )
+                    }
+                },
                 actions = {
-                    IconButton(onClick = onOpenScanner) {
-                        Icon(Icons.Default.AddAPhoto, contentDescription = "Scan")
+                    IconButton(onClick = onUpgrade) {
+                        Icon(Icons.Default.WorkspacePremium, "Premium", tint = Color(0xFFFFB300))
                     }
-                    IconButton(onClick = onOpenMergeSplit) {
-                        Icon(Icons.Default.Add, contentDescription = "Merge / Split")
+                    IconButton(onClick = { /* TODO: Search */ }) {
+                        Icon(Icons.Default.Search, "Search")
                     }
-                    IconButton(onClick = onOpenTrash) {
-                        Icon(Icons.Default.Delete, contentDescription = "Recycle Bin")
+                    IconButton(onClick = { /* TODO: Sort */ }) {
+                        Icon(Icons.AutoMirrored.Filled.List, "Sort")
+                    }
+                    IconButton(onClick = { /* TODO: Multi-select */ }) {
+                        Icon(Icons.Default.Checklist, "Select")
                     }
                     IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings")
+                        Icon(Icons.Default.Settings, "Settings")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    containerColor = MaterialTheme.colorScheme.surface
                 )
             )
         },
-        modifier = modifier
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-            // Scan indicator
-            if (isScanning) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Scanning for PDF files...",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            // Empty state
-            if (documents.isEmpty() && !isScanning) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "No PDFs found",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Grant storage access to scan for documents",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            // Document list
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { 
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    showFabSheet = true 
+                },
+                containerColor = Color(0xFFD32F2F),
+                contentColor = Color.White,
+                shape = CircleShape
             ) {
-                // Favorites section header
-                if (favoriteCount > 0) {
-                    item {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Default.Star,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = Color(0xFFFFB300)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Favorites ($favoriteCount)",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFFFB300)
-                            )
+                Icon(Icons.Default.Add, "Actions")
+            }
+        }
+    ) { padding ->
+        Box(Modifier.fillMaxSize()) {
+            if (showFabSheet) {
+                ModalBottomSheet(
+                    onDismissRequest = { showFabSheet = false },
+                    sheetState = rememberModalBottomSheetState(),
+                    containerColor = Color.White,
+                    dragHandle = null
+                ) {
+                    ActionSheetContent(
+                        onOpenScanner = {
+                            showFabSheet = false
+                            onOpenScanner()
+                        },
+                        onOpenImageToPdf = {
+                            showFabSheet = false
+                            onOpenImageToPdf()
+                        },
+                        onOpenTextToPdf = {
+                            showFabSheet = false
+                            onOpenTextToPdf()
                         }
-                    }
-                    val favoriteDocs = documents.filter { it.isFavorite }
-                    items(favoriteDocs, key = { "fav_${it.id}" }) { doc ->
-                        SwipeableDocumentCard(
-                            document = doc,
-                            onClick = { onOpenDocument(doc) },
-                            onDelete = { onDeleteDocument(doc) },
-                            onOpenPageManager = { onOpenPageManager(doc) },
-                            onToggleFavorite = { onToggleFavorite(doc) }
-                        )
-                    }
-                    item {
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                    }
-                }
-
-                // All documents
-                item {
-                    Text(
-                        text = if (favoriteCount > 0) "All Documents" else "Recent Documents",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
-                    )
-                }
-                items(documents, key = { it.id }) { doc ->
-                    SwipeableDocumentCard(
-                        document = doc,
-                        onClick = { onOpenDocument(doc) },
-                        onDelete = { onDeleteDocument(doc) },
-                        onOpenPageManager = { onOpenPageManager(doc) },
-                        onToggleFavorite = { onToggleFavorite(doc) }
                     )
                 }
             }
-        }
-    }
-}
+            // Subtle dynamic background (colors hoisted out of the DrawScope so the
+            // @ReadOnlyComposable MaterialTheme reads happen in composable context)
+            val bgPrimary = MaterialTheme.colorScheme.primary.copy(alpha = 0.05f)
+            val bgSecondary = MaterialTheme.colorScheme.secondary.copy(alpha = 0.05f)
+            Canvas(Modifier.fillMaxSize()) {
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(bgPrimary, bgSecondary)
+                    )
+                )
+            }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
-@Composable
-private fun SwipeableDocumentCard(
-    document: PDFDocument,
-    onClick: () -> Unit,
-    onDelete: () -> Unit,
-    onOpenPageManager: () -> Unit = {},
-    onToggleFavorite: () -> Unit = {},
-    modifier: Modifier = Modifier
-) {
-    var showMenu by remember { mutableStateOf(false) }
-    var showInfoDialog by remember { mutableStateOf(false) }
-
-    val dismissState = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            if (value == SwipeToDismissBoxValue.EndToStart) {
-                onDelete()
-                true
-            } else false
-        }
-    )
-
-    SwipeToDismissBox(
-        state = dismissState,
-        backgroundContent = {
-            Box(
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFFD32F2F))
-                    .padding(horizontal = 20.dp),
-                contentAlignment = Alignment.CenterEnd
+                    .padding(padding),
+                contentPadding = PaddingValues(bottom = 80.dp)
             ) {
-                Icon(Icons.Default.Delete, contentDescription = "Delete",
-                    tint = Color.White, modifier = Modifier.size(28.dp))
-            }
-        },
-        enableDismissFromStartToEnd = false,
-        enableDismissFromEndToStart = true,
-        modifier = modifier
-    ) {
-        Box {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .combinedClickable(
-                        onClick = onClick,
-                        onLongClick = { showMenu = true }
-                    ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.Description, contentDescription = null,
-                        modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(text = document.fileName,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(2.dp))
-                        Text(text = buildSubtitle(document),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        // Star favorite toggle
-                    IconButton(
-                        onClick = onToggleFavorite,
-                        modifier = Modifier.size(24.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (document.isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
-                            contentDescription = if (document.isFavorite) "Remove from favorites" else "Add to favorites",
-                            tint = if (document.isFavorite) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
+                // ── Search & Quick Tools ──
+                item {
+                    Column(Modifier.padding(16.dp)) {
+                        SearchBar(
+                            query = searchQuery,
+                            onQueryChange = {
+                                searchQuery = it
+                                onSearchQuery(it)
+                            }
+                        )
+                        
+                        Spacer(Modifier.height(24.dp))
+                        
+                        QuickToolsRow(
+                            onOpenMerge = onOpenMergeSplit,
+                            onOpenAI = onOpenAI,
+                            onOpenTrash = onOpenTrash
                         )
                     }
+                }
 
-                    // Reading progress
-                        if (document.pageCount > 1 && document.lastPage > 0) {
-                            Spacer(Modifier.height(4.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                LinearProgressIndicator(
-                                    progress = { (document.lastPage + 1).toFloat() / document.pageCount },
-                                    modifier = Modifier
-                                        .width(80.dp)
-                                        .height(4.dp),
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
-                                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = "Page ${document.lastPage + 1}/ ${document.pageCount}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+                // ── Category Filters ──
+                item {
+                    CategoryFilterRow(
+                        selectedCategory = categoryFilter,
+                        onCategorySelected = { categoryFilter = it }
+                    )
+                }
+
+                // ── Scan Status ──
+                if (isScanning) {
+                    item {
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth().height(2.dp),
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
-            }
 
-            // Long-press context menu
-            DropdownMenu(
-                expanded = showMenu,
-                onDismissRequest = { showMenu = false }
-            ) {
-                DropdownMenuItem(
-                    text = { Text("Page Manager") },
-                    onClick = { showMenu = false; onOpenPageManager() },
-                    leadingIcon = { Icon(Icons.Default.Create, contentDescription = null) }
-                )
-                DropdownMenuItem(
-                    text = { Text("Delete") },
-                    onClick = { showMenu = false; onDelete() },
-                    leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) }
-                )
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text("Info") },
-                    onClick = { showMenu = false; showInfoDialog = true },
-                    leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) }
-                )
-            }
-
-            // Info dialog
-            if (showInfoDialog) {
-                val sb = java.lang.StringBuilder()
-                sb.appendLine("Path: ${document.path}")
-                sb.appendLine("Size: ${formatFileSize(document.fileSizeBytes)}")
-                sb.appendLine("Pages: ${document.pageCount}")
-                sb.appendLine("Last opened: ${
-                    java.text.SimpleDateFormat("MMM dd, yyyy HH:mm", java.util.Locale.getDefault())
-                        .format(java.util.Date(document.lastOpenedAt))
-                }")
-
-                AlertDialog(
-                    onDismissRequest = { showInfoDialog = false },
-                    title = { Text(document.fileName, fontWeight = FontWeight.Bold) },
-                    text = { Text(sb.toString(), style = MaterialTheme.typography.bodyMedium) },
-                    confirmButton = {
-                        TextButton(onClick = { showInfoDialog = false }) {
-                            Text("Close")
-                        }
+                // ── Document Sections ──
+                val favoriteDocs = filtered.filter { it.isFavorite }
+                if (favoriteDocs.isNotEmpty() && searchQuery.isEmpty()) {
+                    item {
+                        SectionHeader("Favorites", Icons.Default.Star, Color(0xFFFFB300))
                     }
-                )
+                    items(favoriteDocs, key = { "fav_${it.id}" }) { doc ->
+                        DocumentItem(
+                            doc = doc,
+                            onOpen = { onOpenDocument(doc) },
+                            onToggleFavorite = { onToggleFavorite(doc) },
+                            onDelete = { onDeleteDocument(doc) }
+                        )
+                    }
+                }
+
+                item {
+                    SectionHeader(
+                        title = if (searchQuery.isNotEmpty()) "Search Results" else "All Documents",
+                        icon = Icons.Default.Inventory,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                if (filtered.isEmpty() && !isScanning) {
+                    item {
+                        EmptyState(onRefresh = onRefresh)
+                    }
+                } else {
+                    items(filtered, key = { it.id }) { doc ->
+                        DocumentItem(
+                            doc = doc,
+                            onOpen = { onOpenDocument(doc) },
+                            onToggleFavorite = { onToggleFavorite(doc) },
+                            onDelete = { onDeleteDocument(doc) }
+                        )
+                    }
+                }
             }
         }
     }
 }
 
-private fun formatFileSize(bytes: Long): String {
-    return when {
-        bytes < 1024 -> "$bytes B"
-        bytes < 1024 * 1024 -> "${bytes / 1024} KB"
-        bytes < 1024 * 1024 * 1024 -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
-        else -> "%.1f GB".format(bytes / (1024.0 * 1024.0 * 1024.0))
+@Composable
+private fun SearchBar(query: String, onQueryChange: (String) -> Unit) {
+    GlassmorphicCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 24.dp,
+        blurRadius = 15.dp
+    ) {
+        TextField(
+            value = query,
+            onValueChange = onQueryChange,
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Search PDF, Word, Excel...", color = Color.Gray) },
+            leadingIcon = { Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.primary) },
+            trailingIcon = if (query.isNotEmpty()) {
+                { IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Default.Close, null) } }
+            } else null,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                disabledContainerColor = Color.Transparent,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent
+            ),
+            singleLine = true
+        )
+    }
+}
+
+@Composable
+private fun QuickToolsRow(
+    onOpenMerge: () -> Unit,
+    onOpenAI: () -> Unit,
+    onOpenTrash: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        ToolCard(
+            title = "AI Summary",
+            icon = Icons.Default.AutoAwesome,
+            color = Color(0xFF673AB7),
+            modifier = Modifier.weight(1.2f),
+            onClick = onOpenAI
+        )
+        ToolCard(
+            title = "Merge",
+            icon = Icons.Filled.MergeType,
+            color = Color(0xFF2196F3),
+            modifier = Modifier.weight(1f),
+            onClick = onOpenMerge
+        )
+        ToolCard(
+            title = "Trash",
+            icon = Icons.Default.DeleteSweep,
+            color = Color(0xFFF44336),
+            modifier = Modifier.weight(1f),
+            onClick = onOpenTrash
+        )
+    }
+}
+
+@Composable
+private fun ToolCard(
+    title: String,
+    icon: ImageVector,
+    color: Color,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier
+            .height(100.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        color = color.copy(alpha = 0.15f),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.3f))
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(12.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(icon, null, tint = color, modifier = Modifier.size(28.dp))
+            Spacer(Modifier.height(8.dp))
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = color)
+        }
+    }
+}
+
+@Composable
+private fun CategoryFilterRow(
+    selectedCategory: DocumentType?,
+    onCategorySelected: (DocumentType?) -> Unit
+) {
+    ScrollableTabRow(
+        selectedTabIndex = when (selectedCategory) {
+            null -> 0
+            DocumentType.PDF -> 1
+            DocumentType.WORD -> 2
+            DocumentType.EXCEL -> 3
+            DocumentType.POWERPOINT -> 4
+            else -> 0
+        },
+        containerColor = Color.White,
+        contentColor = Color.Red,
+        edgePadding = 16.dp,
+        divider = {},
+        indicator = { tabPositions ->
+            TabRowDefaults.SecondaryIndicator(
+                modifier = Modifier.tabIndicatorOffset(tabPositions[when (selectedCategory) {
+                    null -> 0
+                    DocumentType.PDF -> 1
+                    DocumentType.WORD -> 2
+                    DocumentType.EXCEL -> 3
+                    DocumentType.POWERPOINT -> 4
+                    else -> 0
+                }]),
+                color = Color.Red,
+                height = 3.dp
+            )
+        }
+    ) {
+        val categories = listOf("All", "PDF", "Word", "Excel", "PPT")
+        categories.forEachIndexed { index, title ->
+            val type = when (index) {
+                1 -> DocumentType.PDF
+                2 -> DocumentType.WORD
+                3 -> DocumentType.EXCEL
+                4 -> DocumentType.POWERPOINT
+                else -> null
+            }
+            Tab(
+                selected = selectedCategory == type,
+                onClick = { onCategorySelected(type) },
+                text = {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (selectedCategory == type) FontWeight.Bold else FontWeight.Normal,
+                        color = if (selectedCategory == type) Color.Red else Color.Gray
+                    )
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String, icon: ImageVector, color: Color) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+@Composable
+private fun DocumentItem(
+    doc: PDFDocument,
+    onOpen: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clickable(onClick = onOpen),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Preview / Icon Placeholder
+            Surface(
+                modifier = Modifier.size(50.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        documentTypeIcon(DocumentType.fromFileName(doc.fileName)),
+                        null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
+
+            Spacer(Modifier.width(16.dp))
+
+            Column(Modifier.weight(1f)) {
+                Text(
+                    doc.fileName,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = buildSubtitle(doc),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                
+                if (doc.pageCount > 1 && doc.lastPage > 0) {
+                    Spacer(Modifier.height(6.dp))
+                    LinearProgressIndicator(
+                        progress = { (doc.lastPage + 1).toFloat() / doc.pageCount },
+                        modifier = Modifier.width(100.dp).height(3.dp).clip(CircleShape),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+
+            IconButton(onClick = onToggleFavorite) {
+                Icon(
+                    if (doc.isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
+                    null,
+                    tint = if (doc.isFavorite) Color(0xFFFFB300) else Color.Gray
+                )
+            }
+
+            IconButton(onClick = { /* TODO: File Menu */ }) {
+                Icon(Icons.Default.MoreVert, null, tint = Color.Gray)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyState(onRefresh: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 100.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(Icons.Default.Inbox, null, Modifier.size(80.dp), tint = Color.LightGray)
+        Spacer(Modifier.height(16.dp))
+        Text("No Documents Found", fontWeight = FontWeight.Bold, color = Color.Gray)
+        TextButton(onClick = onRefresh) { Text("Try Scanning Again") }
+    }
+}
+
+@Composable
+private fun ActionSheetContent(
+    onOpenScanner: () -> Unit,
+    onOpenImageToPdf: () -> Unit,
+    onOpenTextToPdf: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(24.dp)
+    ) {
+        Text("Manage", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SheetActionCard(Icons.Default.UploadFile, "Import files", Color(0xFFE3F2FD), Color(0xFF1E88E5), Modifier.weight(1f))
+            SheetActionCard(Icons.Default.PictureAsPdf, "Create PDF", Color(0xFFFBE9E7), Color(0xFFD32F2F), Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(12.dp))
+        SheetActionCard(Icons.Default.CreateNewFolder, "Create folder", Color(0xFFFFF8E1), Color(0xFFFBC02D), Modifier.fillMaxWidth())
+
+        Spacer(Modifier.height(32.dp))
+
+        Text("Create files", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(16.dp))
+        
+        val gridItems = listOf(
+            Triple(Icons.Default.Image, "Image to PDF", onOpenImageToPdf),
+            Triple(Icons.Default.DocumentScanner, "Scan to PDF", onOpenScanner),
+            Triple(Icons.AutoMirrored.Filled.Article, "Word to PDF", {}),
+            Triple(Icons.AutoMirrored.Filled.TextSnippet, "PDF to Word", {}),
+            Triple(Icons.Default.PhotoLibrary, "PDF to Long Image", {}),
+            Triple(Icons.Default.Photo, "PDF to Image", {})
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            for (i in gridItems.indices step 4) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    for (j in 0 until 4) {
+                        val index = i + j
+                        if (index < gridItems.size) {
+                            val item = gridItems[index]
+                            Box(modifier = Modifier.weight(1f)) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.clickable { item.third() }
+                                ) {
+                                    Surface(
+                                        modifier = Modifier.size(56.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = Color(0xFFF5F5F5)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(item.first, null, tint = Color(0xFFDD202A), modifier = Modifier.size(28.dp))
+                                        }
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        item.second,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        textAlign = TextAlign.Center,
+                                        lineHeight = 12.sp
+                                    )
+                                }
+                            }
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+        
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun SheetActionCard(
+    icon: ImageVector,
+    title: String,
+    bgColor: Color,
+    iconColor: Color,
+    modifier: Modifier
+) {
+    Surface(
+        modifier = modifier.height(56.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = bgColor,
+        border = BorderStroke(1.dp, iconColor.copy(alpha = 0.1f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, null, tint = iconColor, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+        }
+    }
+}
+
+private fun documentTypeIcon(type: DocumentType): ImageVector {
+    return when (type) {
+        DocumentType.PDF -> Icons.Filled.PictureAsPdf
+        DocumentType.WORD -> Icons.AutoMirrored.Filled.Article
+        DocumentType.EXCEL -> Icons.Filled.TableChart
+        DocumentType.POWERPOINT -> Icons.Filled.BarChart
+        DocumentType.TEXT -> Icons.AutoMirrored.Filled.Notes
+        DocumentType.OTHER -> Icons.AutoMirrored.Filled.List
     }
 }
 
 private fun buildSubtitle(doc: PDFDocument): String {
     val sizeKb = doc.fileSizeBytes / 1024
-    val sizeStr = if (sizeKb > 1024) {
-        "%.1f MB".format(sizeKb / 1024.0)
-    } else {
-        "$sizeKb KB"
-    }
-    val dateStr = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
-        .format(Date(doc.lastOpenedAt))
-    val pages = if (doc.pageCount > 0) "${doc.pageCount} pages" else "—"
-    return "$sizeStr · $pages · $dateStr"
+    val sizeStr = if (sizeKb > 1024) "%.1f MB".format(sizeKb / 1024.0) else "$sizeKb KB"
+    val dateStr = SimpleDateFormat("MMM dd", Locale.getDefault()).format(Date(doc.lastOpenedAt))
+    return "$sizeStr • $dateStr"
 }

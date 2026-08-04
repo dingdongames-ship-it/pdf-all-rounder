@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.viewmodel
 
+import com.google.ai.client.generativeai.GenerativeModel
+import com.pdfallrounder.app.BuildConfig
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -153,6 +155,11 @@ class PDFReaderViewModel : ViewModel() {
     /** LRU thumbnail cache — keeps at most 20 rendered thumbnails. */
     private val thumbnailCache = object : LinkedHashMap<Int, Bitmap>(20, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Bitmap>): Boolean = size > 20
+    }
+
+    /** LRU Page Cache — keeps at most 5 full-res page bitmaps for instant flipping. */
+    private val pageBitmapCache = object : LinkedHashMap<Int, Bitmap>(5, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Bitmap>): Boolean = size > 5
     }
 
     /** Render thumbnails for all pages at ~100px wide. Call after document opens. */
@@ -312,6 +319,31 @@ class PDFReaderViewModel : ViewModel() {
             loadPageText()
             refreshReflowIfActive()
             loadFormFields()
+            
+            // Extra-Mile: Predictive pre-loading of adjacent pages
+            preloadNeighboringPages(page)
+        }
+    }
+
+    private fun preloadNeighboringPages(centerPage: Int) {
+        viewModelScope.launch(Dispatchers.IO) {
+            // Predictive Pre-Rendering: render next and previous page into memory
+            val neighbors = listOf(centerPage - 1, centerPage + 1)
+            for (p in neighbors) {
+                if (p in 0 until renderer.pageCount && !pageBitmapCache.containsKey(p)) {
+                    val size = renderer.getPageSize(p)
+                    if (size.first > 0) {
+                        val scale = _zoom.value
+                        val w = (size.first * scale).toInt().coerceAtLeast(1)
+                        val h = (size.second * scale).toInt().coerceAtLeast(1)
+                        
+                        val bmp = renderer.renderPage(p, w, h)
+                        if (bmp != null) {
+                            pageBitmapCache[p] = bmp
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -348,7 +380,8 @@ class PDFReaderViewModel : ViewModel() {
 
         viewModelScope.launch {
             val (results, rects) = withContext(Dispatchers.IO) {
-                val tp = getOrLoadTextPage(_currentPage.value)
+                val pageIdx = _currentPage.value
+                val tp = getOrLoadTextPage(pageIdx)
                 if (tp == 0L) return@withContext Pair(emptyList<Pair<Int, Int>>(), emptyList<android.graphics.RectF>())
 
                 val raw = PDFBridge.nativeSearchText(tp, query)
@@ -359,15 +392,29 @@ class PDFReaderViewModel : ViewModel() {
                 } ?: emptyList()
 
                 // Load bounding boxes for all results
-                // FPDFText_GetCharBox returns PDF Y-up coords (origin bottom-left).
-                // Android Canvas is Y-down (origin top-left) — flip Y to match.
-                val pageH = _pageBitmap.value?.height ?: 0
-                val rects = if (pairs.isNotEmpty() && pageH > 0) {
+                // PDFium returns PDF Point coordinates (Y-up, origin bottom-left).
+                // We must scale these to the current rendered bitmap pixels and flip Y.
+                val bitmap = _pageBitmap.value
+                val pdfSize = renderer.getPageSize(pageIdx)
+                
+                val rects = if (pairs.isNotEmpty() && bitmap != null && pdfSize.first > 0) {
                     val floats = PDFBridge.nativeGetSearchRects(tp, raw)
+                    val scaleX = bitmap.width.toFloat() / pdfSize.first
+                    val scaleY = bitmap.height.toFloat() / pdfSize.second
+                    val pdfH = pdfSize.second.toFloat()
+
                     (0 until floats.size step 4).map { i ->
                         val l = floats[i]; val t = floats[i + 1]
                         val r = floats[i + 2]; val b = floats[i + 3]
-                        android.graphics.RectF(l, pageH - t, r, pageH - b)
+                        
+                        // Flip Y and scale to bitmap pixels
+                        // PDF t (top) is higher than b (bottom), so (pdfH - t) is smaller than (pdfH - b)
+                        android.graphics.RectF(
+                            l * scaleX,
+                            (pdfH - t) * scaleY,
+                            r * scaleX,
+                            (pdfH - b) * scaleY
+                        )
                     }
                 } else emptyList()
 
@@ -511,6 +558,47 @@ class PDFReaderViewModel : ViewModel() {
 
     private val _hasFormFields = MutableStateFlow(false)
     val hasFormFields: StateFlow<Boolean> = _hasFormFields.asStateFlow()
+
+    private val _isAiFillingForm = MutableStateFlow(false)
+    val isAiFillingForm: StateFlow<Boolean> = _isAiFillingForm.asStateFlow()
+
+    private val generativeModel by lazy {
+        if (BuildConfig.GEMINI_API_KEY.isNotBlank()) {
+            GenerativeModel(modelName = "gemini-1.5-flash", apiKey = BuildConfig.GEMINI_API_KEY)
+        } else null
+    }
+
+    /** Use Gemini to suggest values for form fields on the current page. */
+    fun autoFillForm() {
+        val fields = _formFields.value
+        if (fields.isEmpty() || generativeModel == null) return
+
+        viewModelScope.launch {
+            _isAiFillingForm.value = true
+            try {
+                val fieldInfo = fields.joinToString("\n") { "${it.name} (${it.type})" }
+                val prompt = "Based on common document patterns, suggest values for these PDF form fields. " +
+                        "Return a JSON object where keys are field names and values are the suggested text. " +
+                        "Fields:\n$fieldInfo"
+
+                val response = generativeModel?.generateContent(prompt)
+                val jsonStr = response?.text?.substringAfter("```json")?.substringBefore("```")?.trim()
+                
+                if (jsonStr != null) {
+                    val json = org.json.JSONObject(jsonStr)
+                    fields.forEach { field ->
+                        if (json.has(field.name)) {
+                            setFormFieldValue(field, json.getString(field.name))
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("PDFReaderVM", "AI Auto-fill failed: ${e.message}")
+            } finally {
+                _isAiFillingForm.value = false
+            }
+        }
+    }
 
     /** Load form fields for the current page. Call after document opens and on page change. */
     private fun loadFormFields() {
@@ -982,6 +1070,51 @@ class PDFReaderViewModel : ViewModel() {
         if (success) outFile.absolutePath else null
     }
 
+    /** Extract the full document text via PDFium (used by Word/Text export). */
+    private suspend fun extractFullDocumentText(): String = withContext(Dispatchers.IO) {
+        val handle = renderer.documentHandle
+        if (handle == 0L) return@withContext ""
+        val sb = StringBuilder()
+        for (page in 0 until renderer.pageCount) {
+            val tp = PDFBridge.nativeLoadTextPage(handle, page)
+            if (tp != 0L) {
+                try {
+                    sb.append(PDFBridge.nativeGetPageText(tp)).append('\n')
+                } finally {
+                    PDFBridge.nativeCloseTextPage(tp)
+                }
+            }
+        }
+        sb.toString()
+    }
+
+    /** Export the full document as a .docx (text-based conversion). Returns the file path or null. */
+    suspend fun exportDocumentAsWord(): String? = withContext(Dispatchers.IO) {
+        val text = extractFullDocumentText()
+        if (text.isBlank()) return@withContext null
+        val base = java.io.File(currentDocumentPath).nameWithoutExtension.ifBlank { "document" }
+        val outFile = java.io.File(
+            com.pdfallrounder.app.PDFAllRounderApp.instance.cacheDir,
+            "${base}_${System.currentTimeMillis()}.docx"
+        )
+        if (com.pdfallrounder.app.data.document.WordExportUtil.exportDocx(text, outFile)) {
+            outFile.absolutePath
+        } else null
+    }
+
+    /** Export the full document text as a .txt file. Returns the file path or null. */
+    suspend fun exportDocumentAsText(): String? = withContext(Dispatchers.IO) {
+        val text = extractFullDocumentText()
+        if (text.isBlank()) return@withContext null
+        val base = java.io.File(currentDocumentPath).nameWithoutExtension.ifBlank { "document" }
+        val outFile = java.io.File(
+            com.pdfallrounder.app.PDFAllRounderApp.instance.cacheDir,
+            "${base}_${System.currentTimeMillis()}.txt"
+        )
+        outFile.writeText(text)
+        outFile.absolutePath
+    }
+
     // ── Text Reflow Mode ──
 
     private val _isReflowActive = MutableStateFlow(false)
@@ -1091,16 +1224,20 @@ class PDFReaderViewModel : ViewModel() {
 
     // ── Text-to-Speech ──
 
-    private val ttsEngine: TTSEngine by lazy {
-        TTSEngine(PDFAllRounderApp.instance).apply {
-            onUtteranceCompleted = {
-                // Auto-advance to next page when current page finishes
-                if (_pageCount.value > 0 && _currentPage.value < _pageCount.value - 1) {
-                    nextPageAndSpeak()
-                } else {
-                    _isSpeaking.value = false
+    private val ttsEngine: TTSEngine? by lazy {
+        if (PDFAllRounderApp.isReady) {
+            TTSEngine(PDFAllRounderApp.instance).apply {
+                onUtteranceCompleted = {
+                    // Auto-advance to next page when current page finishes
+                    if (_pageCount.value > 0 && _currentPage.value < _pageCount.value - 1) {
+                        nextPageAndSpeak()
+                    } else {
+                        _isSpeaking.value = false
+                    }
                 }
             }
+        } else {
+            null  // App not initialised (e.g. unit tests) — TTS unavailable
         }
     }
 
@@ -1115,7 +1252,7 @@ class PDFReaderViewModel : ViewModel() {
         val text = _pageText.value
         if (text.isBlank()) return
         _isSpeaking.value = true
-        ttsEngine.speak(text)
+        ttsEngine?.speak(text)
     }
 
     /** Go to next page and automatically speak its text after loading. */
@@ -1133,7 +1270,7 @@ class PDFReaderViewModel : ViewModel() {
 
     /** Stop any ongoing speech. */
     fun stopSpeaking() {
-        ttsEngine.stop()
+        ttsEngine?.stop()
         _isSpeaking.value = false
     }
 
@@ -1149,7 +1286,7 @@ class PDFReaderViewModel : ViewModel() {
     /** Set the speech rate (0.5–2.0). */
     fun setSpeechSpeed(rate: Float) {
         _speechSpeed.value = rate.coerceIn(0.5f, 2.0f)
-        ttsEngine.setSpeed(rate)
+        ttsEngine?.setSpeed(rate)
     }
 
     // ── Lifecycle ──
@@ -1157,9 +1294,11 @@ class PDFReaderViewModel : ViewModel() {
     override fun onCleared() {
         super.onCleared()
         // Close all cached text pages
-        textPageHandles.values.forEach { PDFBridge.nativeCloseTextPage(it) }
-        textPageHandles.clear()
-        ttsEngine.shutdown()
+        synchronized(textPageHandles) {
+            textPageHandles.values.forEach { PDFBridge.nativeCloseTextPage(it) }
+            textPageHandles.clear()
+        }
+        ttsEngine?.shutdown()
         viewModelScope.launch {
             renderer.releaseAllPages()
             renderer.close()
@@ -1172,16 +1311,25 @@ class PDFReaderViewModel : ViewModel() {
         widthPx: Int = 0,
         heightPx: Int = 0
     ) {
+        val page = _currentPage.value
+        val cached = pageBitmapCache[page]
+        if (cached != null) {
+            _pageBitmap.value = cached
+            return
+        }
+
         _isLoading.value = true
         try {
-            val page = _currentPage.value
             val size = renderer.getPageSize(page)
             val scale = _zoom.value
-            val w = if (widthPx > 0) widthPx else (size.first * scale).toInt()
-            val h = if (heightPx > 0) heightPx else (size.second * scale).toInt()
-            if (w <= 0 || h <= 0) return
-
+            // Ensure width and height are at least 1 to avoid crash
+            val w = if (widthPx > 0) widthPx else (size.first * scale).toInt().coerceAtLeast(1)
+            val h = if (heightPx > 0) heightPx else (size.second * scale).toInt().coerceAtLeast(1)
+            
             val bitmap = renderer.renderPage(page, w, h)
+            if (bitmap != null) {
+                pageBitmapCache[page] = bitmap
+            }
             _pageBitmap.value = bitmap
         } catch (e: Exception) {
             _error.value = e.message
@@ -1200,8 +1348,10 @@ class PDFReaderViewModel : ViewModel() {
     }
 
     private fun getOrLoadTextPage(pageIndex: Int): Long {
-        return textPageHandles.getOrPut(pageIndex) {
-            PDFBridge.nativeLoadTextPage(renderer.documentHandle, pageIndex)
+        return synchronized(textPageHandles) {
+            textPageHandles.getOrPut(pageIndex) {
+                PDFBridge.nativeLoadTextPage(renderer.documentHandle, pageIndex)
+            }
         }
     }
 }

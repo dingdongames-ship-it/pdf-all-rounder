@@ -3,533 +3,242 @@ package com.pdfallrounder.app.presentation.ui.settings
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.provider.Settings
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.BrightnessHigh
-import androidx.compose.material.icons.filled.BrightnessLow
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.ChromeReaderMode
+import androidx.compose.material.icons.automirrored.filled.Help
+import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.pdfallrounder.app.data.local.preferences.ReaderBackground
-import com.pdfallrounder.app.data.local.preferences.ThemeMode
+import androidx.compose.ui.unit.sp
 import com.pdfallrounder.app.presentation.viewmodel.SettingsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    onBack: () -> Unit
 ) {
-    val state by viewModel.uiState.collectAsState()
-    val context = LocalContext.current
+    val scrollState = rememberScrollState()
+    
+    val keepScreenOn by viewModel.keepScreenOn.collectAsState()
+    val notificationsEnabled by viewModel.notificationsEnabled.collectAsState()
+    val securityQuestionEnabled by viewModel.securityQuestionEnabled.collectAsState()
+    val biometricLockEnabled by viewModel.biometricLockEnabled.collectAsState()
+    val themeMode by viewModel.themeMode.collectAsState()
+    val uiState by viewModel.uiState.collectAsState()
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Settings") },
+                title = { Text("Settings", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
-                        )
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                }
             )
-        },
-        modifier = modifier
+        }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .verticalScroll(scrollState)
         ) {
-            // ── Theme / Appearance ──
-            SectionHeader(icon = Icons.Default.Star, title = "Appearance")
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    val currentTheme by viewModel.themeMode.collectAsState()
+            // ── Premium Banner ──
+            PremiumBanner(onUpgrade = { /* TODO */ })
 
-                    ThemeOptionRow(
-                        icon = Icons.Default.BrightnessHigh,
-                        label = "Follow system",
-                        description = "Adapt to your device's light/dark setting",
-                        selected = currentTheme == ThemeMode.SYSTEM,
-                        onClick = { viewModel.setThemeMode(ThemeMode.SYSTEM) }
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    ThemeOptionRow(
-                        icon = Icons.Default.BrightnessHigh,
-                        label = "Light",
-                        description = "Always use light background",
-                        selected = currentTheme == ThemeMode.LIGHT,
-                        onClick = { viewModel.setThemeMode(ThemeMode.LIGHT) }
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    ThemeOptionRow(
-                        icon = Icons.Default.BrightnessLow,
-                        label = "Dark",
-                        description = "Always use dark background",
-                        selected = currentTheme == ThemeMode.DARK,
-                        onClick = { viewModel.setThemeMode(ThemeMode.DARK) }
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    ThemeOptionRow(
-                        icon = Icons.Default.BrightnessLow,
-                        label = "AMOLED Black",
-                        description = "True black (#000) — saves battery on OLED displays",
-                        selected = currentTheme == ThemeMode.AMOLED,
-                        onClick = { viewModel.setThemeMode(ThemeMode.AMOLED) }
-                    )
-                }
+            Spacer(Modifier.height(8.dp))
+
+            // ── Main Settings Group 1 ──
+            SettingsGroup {
+                SettingsItem(Icons.Default.Folder, "File manager", onClick = {})
+                SettingsItem(Icons.Default.Delete, "Recycle bin", onClick = {})
+                SettingsSwitchItem(Icons.Default.StayCurrentPortrait, "Keep screen on", keepScreenOn, onCheckedChange = { viewModel.setKeepScreenOn(it) })
+                SettingsItem(Icons.Default.DocumentScanner, "Scan settings", onClick = {})
+                SettingsItem(Icons.Default.Share, "Share app", onClick = {})
             }
 
-            // ── Reader Background ──
-            SectionHeader(icon = Icons.Default.LightMode, title = "Reader Theme")
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    val currentBg by viewModel.readerBackground.collectAsState()
-
-                    ReaderBgOptionRow(
-                        label = "White",
-                        description = "Pure white background",
-                        selected = currentBg == ReaderBackground.WHITE,
-                        onClick = { viewModel.setReaderBackground(ReaderBackground.WHITE) }
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    ReaderBgOptionRow(
-                        label = "Sepia",
-                        description = "Warm paper tone for comfortable reading",
-                        selected = currentBg == ReaderBackground.SEPIA,
-                        onClick = { viewModel.setReaderBackground(ReaderBackground.SEPIA) }
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    ReaderBgOptionRow(
-                        label = "Dark",
-                        description = "Dark background for low-light reading",
-                        selected = currentBg == ReaderBackground.DARK,
-                        onClick = { viewModel.setReaderBackground(ReaderBackground.DARK) }
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    ReaderBgOptionRow(
-                        label = "AMOLED Black",
-                        description = "Pure black (#000) — maximum battery savings",
-                        selected = currentBg == ReaderBackground.AMOLED,
-                        onClick = { viewModel.setReaderBackground(ReaderBackground.AMOLED) }
-                    )
-                }
+            // ── Main Settings Group 2 ──
+            SettingsGroup {
+                SettingsSwitchItem(Icons.Default.Fingerprint, "Biometric lock", biometricLockEnabled, "Require fingerprint for locked files", onCheckedChange = { viewModel.setBiometricLockEnabled(it) })
+                SettingsSwitchItem(Icons.Default.Lock, "Security question", securityQuestionEnabled, "Help reset your password", onCheckedChange = { viewModel.setSecurityQuestionEnabled(it) })
+                SettingsSelectorItem(Icons.Default.Palette, "Theme", themeMode.name.lowercase().replaceFirstChar { it.uppercase() }, onClick = {})
+                SettingsSelectorItem(Icons.Default.Language, "Language options", "English", onClick = {})
+                SettingsSelectorItem(Icons.AutoMirrored.Filled.ChromeReaderMode, "Default reader", "", onClick = {})
+                SettingsSwitchItem(Icons.Default.Notifications, "Notifications", notificationsEnabled, onCheckedChange = { viewModel.setNotificationsEnabled(it) })
             }
 
-            // ── Reader Brightness ──
-            SectionHeader(icon = Icons.Default.LightMode, title = "Reader Brightness")
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.BrightnessLow,
-                            contentDescription = "Dimmest",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Slider(
-                            value = state.readerBrightness,
-                            onValueChange = { viewModel.setReaderBrightness(it) },
-                            valueRange = 0.1f..1.0f,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 8.dp),
-                            colors = SliderDefaults.colors(
-                                thumbColor = MaterialTheme.colorScheme.primary,
-                                activeTrackColor = MaterialTheme.colorScheme.primary
-                            )
-                        )
-                        Icon(
-                            Icons.Default.BrightnessHigh,
-                            contentDescription = "Brightest",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Text(
-                        text = "${(state.readerBrightness * 100).toInt()}%",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Adjust the screen brightness when viewing PDF documents. This does not affect your device's system brightness.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+            // ── Support & Info Group ──
+            SettingsGroup {
+                SettingsItem(Icons.AutoMirrored.Filled.Send, "Join us on Telegram", onClick = {})
+                SettingsItem(Icons.Default.EditNote, "Request more features", onClick = {})
+                SettingsItem(Icons.AutoMirrored.Filled.Help, "FAQ", onClick = {})
+                SettingsItem(Icons.Default.Star, "Rate us", onClick = {})
+                SettingsItem(Icons.AutoMirrored.Filled.Chat, "Feedback or suggestion", onClick = {})
+                SettingsItem(Icons.Default.RocketLaunch, "New version detected", showNewBadge = true, onClick = {})
+                SettingsItem(Icons.Default.Shield, "Privacy Policy", onClick = {})
+                SettingsItem(Icons.AutoMirrored.Filled.Notes, "Terms of Use", onClick = {})
             }
 
-            // ── Storage Permission ──
-            SectionHeader(icon = Icons.Default.Storage, title = "Storage Access")
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Full storage access",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = if (state.storagePermissionGranted)
-                                    "Granted — PDF files can be scanned"
-                                else
-                                    "Not granted — allow to browse PDF files",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    if (!state.storagePermissionGranted) {
-                        Button(
-                            onClick = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                    val intent = Intent(
-                                        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                        Uri.parse("package:${context.packageName}")
-                                    )
-                                    context.startActivity(intent)
-                                }
-                            }
-                        ) {
-                            Text("Grant Permission")
-                        }
-                    }
-                }
+            // ── Version Info ──
+            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    "Version: ${uiState.appVersion}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.Gray
+                )
             }
-
-            // ── Cache ──
-            SectionHeader(icon = Icons.Default.Build, title = "Cache")
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "App cache",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = viewModel.formatBytes(state.cacheSizeBytes),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (state.isClearingCache) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                        } else if (state.cacheSizeBytes > 0) {
-                            Button(
-                                onClick = { viewModel.clearCache() },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                                    contentColor = MaterialTheme.colorScheme.onErrorContainer
-                                )
-                            ) {
-                                Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Clear")
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ── Device Storage ──
-            if (state.totalStorageFreeBytes > 0) {
-                SectionHeader(icon = Icons.Default.Storage, title = "Device Storage")
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "Free space",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = viewModel.formatFreeSpace(state.totalStorageFreeBytes),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-
-            // ── App Info ──
-            SectionHeader(icon = Icons.Default.Info, title = "About")
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    InfoRow(label = "App version", value = state.appVersion)
-                    InfoRow(label = "PDFium engine", value = state.pdfiumVersion)
-                    InfoRow(label = "Target SDK", value = "${
-                        android.os.Build.VERSION.SDK_INT
-                    } (Android ${android.os.Build.VERSION.RELEASE})")
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                    Text(
-                        text = "PDF All Rounder — Free and open-source PDF reader, editor, and scanner.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(32.dp))
         }
     }
 }
 
 @Composable
-private fun SectionHeader(icon: ImageVector, title: String) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(start = 4.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
-}
-
-@Composable
-private fun InfoRow(label: String, value: String) {
-    Row(
+fun PremiumBanner(onUpgrade: () -> Unit) {
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+            .padding(16.dp),
+        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium
-        )
-    }
-}
-
-@Composable
-private fun ReaderBgOptionRow(
-    label: String,
-    description: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 6.dp, horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = when (label) {
-                "Sepia" -> Icons.Default.LightMode
-                "Dark" -> Icons.Default.BrightnessLow
-                else -> Icons.Default.BrightnessHigh
-            },
-            contentDescription = null,
-            modifier = Modifier.size(22.dp),
-            tint = if (selected) MaterialTheme.colorScheme.primary
-                   else MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-            )
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        Row(
+            modifier = Modifier
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(Color(0xFFFDD835), Color(0xFFFFB300))
+                    )
+                )
+                .padding(16.dp)
+                .fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text("Unlock Premium", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Color(0xFF5D4037))
+                Text("Remove all ads", fontSize = 12.sp, color = Color(0xFF5D4037).copy(alpha = 0.8f))
+            }
+            Button(
+                onClick = onUpgrade,
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                shape = RoundedCornerShape(20.dp),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp)
+            ) {
+                Text("Go", color = Color.Black, fontWeight = FontWeight.Bold)
+            }
         }
-        Spacer(modifier = Modifier.width(8.dp))
-        RadioButton(
-            selected = selected,
-            onClick = onClick,
-            colors = RadioButtonDefaults.colors(
-                selectedColor = MaterialTheme.colorScheme.primary
-            )
-        )
     }
 }
 
 @Composable
-private fun ThemeOptionRow(
+fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+    ) {
+        Column(content = content)
+    }
+}
+
+@Composable
+fun SettingsItem(
     icon: ImageVector,
-    label: String,
-    description: String,
-    selected: Boolean,
+    title: String,
+    showNewBadge: Boolean = false,
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 6.dp, horizontal = 4.dp),
+            .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(22.dp),
-            tint = if (selected) MaterialTheme.colorScheme.primary
-                   else MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-            )
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        Icon(icon, null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.width(16.dp))
+        Text(title, modifier = Modifier.weight(1f), fontSize = 15.sp)
+        if (showNewBadge) {
+            Surface(
+                color = Color.Red,
+                shape = RoundedCornerShape(4.dp),
+                modifier = Modifier.padding(end = 8.dp)
+            ) {
+                Text("NEW", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
+            }
         }
-        Spacer(modifier = Modifier.width(8.dp))
-        RadioButton(
-            selected = selected,
-            onClick = onClick,
-            colors = RadioButtonDefaults.colors(
-                selectedColor = MaterialTheme.colorScheme.primary
-            )
+    }
+}
+
+@Composable
+fun SettingsSwitchItem(
+    icon: ImageVector,
+    title: String,
+    checked: Boolean,
+    subtitle: String? = null,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp)
+            if (subtitle != null) {
+                Text(subtitle, fontSize = 12.sp, color = Color.Gray)
+            }
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(checkedThumbColor = Color.Red, checkedTrackColor = Color.Red.copy(alpha = 0.3f))
         )
+    }
+}
+
+@Composable
+fun SettingsSelectorItem(
+    icon: ImageVector,
+    title: String,
+    selectedValue: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.width(16.dp))
+        Text(title, modifier = Modifier.weight(1f), fontSize = 15.sp)
+        Text(selectedValue, fontSize = 14.sp, color = Color.Gray)
+        Icon(Icons.Default.ArrowDropDown, null, tint = Color.Gray)
     }
 }

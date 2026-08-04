@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pdfallrounder.app.PDFAllRounderApp
+import com.pdfallrounder.app.data.document.SafePath
 import com.pdfallrounder.app.data.repository.PDFRepository
 import com.pdfallrounder.app.domain.model.PDFDocument
 import com.pdfallrounder.app.native.PDFBridge
@@ -83,9 +84,19 @@ class MergeSplitViewModel(application: Application) : AndroidViewModel(applicati
     fun mergeDocuments() {
         val state = _uiState.value
         val paths = state.selectedDocPaths.toList()
-        val outputPath = state.mergeOutputPath
-        if (paths.size < 2 || outputPath.isBlank()) {
+        val rawOutputPath = state.mergeOutputPath
+        if (paths.size < 2 || rawOutputPath.isBlank()) {
             _uiState.value = state.copy(mergeResult = "Select at least 2 documents and an output path")
+            return
+        }
+
+        // Rule 3 hardening: normalize the output path so it cannot escape
+        // the intended directory via "../" or illegal filename characters.
+        val parent = java.io.File(rawOutputPath).parent
+        val name = java.io.File(rawOutputPath).name
+        val outputPath = SafePath.joinOutputPath(parent ?: "", name)
+        if (outputPath.isBlank()) {
+            _uiState.value = state.copy(mergeResult = "Invalid output path")
             return
         }
 
@@ -152,13 +163,16 @@ class MergeSplitViewModel(application: Application) : AndroidViewModel(applicati
     /** Generate split output filenames based on source file name and directory. */
     fun generateSplitOutputs(outputDir: String, baseName: String) {
         val state = _uiState.value
+        // Rule 3 hardening: sanitize the user-typed directory and source
+        // base name so generated paths cannot traverse outside the folder.
+        val cleanBase = SafePath.sanitizeFileName(baseName).ifBlank { "output" }
         val outputs = state.splitOutputs.mapIndexed { i, out ->
             val ext = ".pdf"
             val fileName = if (out.range.startPage == out.range.endPage)
-                "${baseName}_page_${out.range.startPage + 1}$ext"
+                "${cleanBase}_page_${out.range.startPage + 1}$ext"
             else
-                "${baseName}_pages_${out.range.startPage + 1}_to_${out.range.endPage + 1}$ext"
-            out.copy(outputPath = "$outputDir/$fileName")
+                "${cleanBase}_pages_${out.range.startPage + 1}_to_${out.range.endPage + 1}$ext"
+            out.copy(outputPath = SafePath.joinOutputPath(outputDir, fileName))
         }
         _uiState.value = state.copy(splitOutputs = outputs)
     }

@@ -1,6 +1,7 @@
 package com.pdfallrounder.app.data.local.preferences
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -48,8 +49,36 @@ class ThemePreferences(private val context: Context) {
     private val themeModeKey = intPreferencesKey("theme_mode")
     private val readerBrightnessKey = floatPreferencesKey("reader_brightness")
     private val readerBackgroundKey = intPreferencesKey("reader_background")
+    private val firstRunKey = booleanPreferencesKey("first_run")
+    private val keepScreenOnKey = booleanPreferencesKey("keep_screen_on")
+    private val notificationsEnabledKey = booleanPreferencesKey("notifications_enabled")
+    private val securityQuestionEnabledKey = booleanPreferencesKey("security_question_enabled")
+    private val biometricLockEnabledKey = booleanPreferencesKey("biometric_lock_enabled")
 
-    /** Observe the current theme mode as a reactive Flow. */
+    /** Whether this is the first time the app is being launched. */
+    val isFirstRunFlow: Flow<Boolean> = context.themeStore.data.map { prefs ->
+        prefs[firstRunKey] ?: true
+    }
+
+    /** Whether to keep the device screen on during PDF reading. */
+    val keepScreenOnFlow: Flow<Boolean> = context.themeStore.data.map { prefs ->
+        prefs[keepScreenOnKey] ?: false
+    }
+
+    /** Whether push notifications are enabled. */
+    val notificationsEnabledFlow: Flow<Boolean> = context.themeStore.data.map { prefs ->
+        prefs[notificationsEnabledKey] ?: true
+    }
+
+    /** Whether the security question is enabled for password recovery. */
+    val securityQuestionEnabledFlow: Flow<Boolean> = context.themeStore.data.map { prefs ->
+        prefs[securityQuestionEnabledKey] ?: false
+    }
+
+    /** Whether biometric authentication is required for sensitive actions. */
+    val biometricLockEnabledFlow: Flow<Boolean> = context.themeStore.data.map { prefs ->
+        prefs[biometricLockEnabledKey] ?: false
+    }
     val themeModeFlow: Flow<ThemeMode> = context.themeStore.data.map { prefs ->
         ThemeMode.fromValue(prefs[themeModeKey] ?: ThemeMode.SYSTEM.value)
     }
@@ -82,6 +111,29 @@ class ThemePreferences(private val context: Context) {
     suspend fun setReaderBackground(background: ReaderBackground) {
         context.themeStore.edit { prefs ->
             prefs[readerBackgroundKey] = background.value
+        }
+    }
+
+    suspend fun setKeepScreenOn(enabled: Boolean) {
+        context.themeStore.edit { it[keepScreenOnKey] = enabled }
+    }
+
+    suspend fun setNotificationsEnabled(enabled: Boolean) {
+        context.themeStore.edit { it[notificationsEnabledKey] = enabled }
+    }
+
+    suspend fun setSecurityQuestionEnabled(enabled: Boolean) {
+        context.themeStore.edit { it[securityQuestionEnabledKey] = enabled }
+    }
+
+    suspend fun setBiometricLockEnabled(enabled: Boolean) {
+        context.themeStore.edit { it[biometricLockEnabledKey] = enabled }
+    }
+
+    /** Mark that the app has been launched at least once. */
+    suspend fun setFirstRunCompleted() {
+        context.themeStore.edit { prefs ->
+            prefs[firstRunKey] = false
         }
     }
 }

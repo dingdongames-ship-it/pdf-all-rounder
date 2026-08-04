@@ -51,11 +51,58 @@ class AnnotationOverlay @JvmOverloads constructor(
     /** Current tool mode — determines how touch is interpreted. */
     var toolMode: ToolMode = ToolMode.NONE
 
-    // ── In-progress gesture ──
+    // ── PDF Dimensions ──
 
-    private val currentPoints = mutableListOf<Pair<Float, Float>>()
+    private var pdfWidth: Float = 0f
+    private var pdfHeight: Float = 0f
+
+    /**
+     * Set the PDF page size in points. Used to calculate scaling between
+     * screen pixels and PDF coordinate space.
+     */
+    fun setPdfPageSize(width: Float, height: Float) {
+        pdfWidth = width
+        pdfHeight = height
+        updateMatrices()
+        invalidate()
+    }
+
+    private val pixelsToPointsMatrix = android.graphics.Matrix()
+    private val pointsToPixelsMatrix = android.graphics.Matrix()
+
+    private fun updateMatrices() {
+        if (pdfWidth <= 0 || pdfHeight <= 0 || width <= 0 || height <= 0) return
+
+        // Calculate scale to fit width (matching PDFView's resetView)
+        val scale = width.toFloat() / pdfWidth
+        val scaledHeight = pdfHeight * scale
+        val offsetY = maxOf(0f, (height - scaledHeight) / 2f)
+
+        // pointsToPixels: scale then translate
+        pointsToPixelsMatrix.reset()
+        pointsToPixelsMatrix.postScale(scale, scale)
+        pointsToPixelsMatrix.postTranslate(0f, offsetY)
+
+        // pixelsToPoints: translate then scale (inverse)
+        pointsToPixelsMatrix.invert(pixelsToPointsMatrix)
+    }
+
+    private fun pixelToPoint(x: Float, y: Float): Pair<Float, Float> {
+        val pts = floatArrayOf(x, y)
+        pixelsToPointsMatrix.mapPoints(pts)
+        return Pair(pts[0], pts[1])
+    }
+
+    private fun pixelRectToPointRect(rect: RectF): RectF {
+        val out = RectF(rect)
+        pixelsToPointsMatrix.mapRect(out)
+        return out
+    }
     private var highlightStart = Pair(0f, 0f)
     private var currentHighlightRect = RectF()
+
+    // ── In-progress gesture ──
+    private val currentPoints = mutableListOf<Pair<Float, Float>>()
 
     // ── Paints ──
 
@@ -110,22 +157,23 @@ class AnnotationOverlay @JvmOverloads constructor(
 
         val x = event.x
         val y = event.y
+        val (ptX, ptY) = pixelToPoint(x, y)
 
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
                 when (toolMode) {
                     ToolMode.DRAW -> {
                         currentPoints.clear()
-                        currentPoints.add(Pair(x, y))
+                        currentPoints.add(Pair(ptX, ptY))
                     }
                     ToolMode.HIGHLIGHT,
                     ToolMode.UNDERLINE,
                     ToolMode.STRIKETHROUGH -> {
-                        highlightStart = Pair(x, y)
-                        currentHighlightRect.set(x, y, x, y)
+                        highlightStart = Pair(ptX, ptY)
+                        currentHighlightRect.set(ptX, ptY, ptX, ptY)
                     }
                     ToolMode.TEXT -> {
-                        // Single tap places a text box — callback handled on UP
+                        // Position handled on UP
                     }
                     else -> {}
                 }
@@ -135,17 +183,17 @@ class AnnotationOverlay @JvmOverloads constructor(
             MotionEvent.ACTION_MOVE -> {
                 when (toolMode) {
                     ToolMode.DRAW -> {
-                        currentPoints.add(Pair(x, y))
+                        currentPoints.add(Pair(ptX, ptY))
                         invalidate()
                     }
                     ToolMode.HIGHLIGHT,
                     ToolMode.UNDERLINE,
                     ToolMode.STRIKETHROUGH -> {
                         currentHighlightRect.set(
-                            minOf(highlightStart.first, x),
-                            minOf(highlightStart.second, y),
-                            maxOf(highlightStart.first, x),
-                            maxOf(highlightStart.second, y)
+                            minOf(highlightStart.first, ptX),
+                            minOf(highlightStart.second, ptY),
+                            maxOf(highlightStart.first, ptX),
+                            maxOf(highlightStart.second, ptY)
                         )
                         invalidate()
                     }
@@ -164,28 +212,29 @@ class AnnotationOverlay @JvmOverloads constructor(
                         invalidate()
                     }
                     ToolMode.HIGHLIGHT -> {
-                        if (currentHighlightRect.width() > 10f && currentHighlightRect.height() > 10f) {
-                            onHighlightCompleted?.invoke(currentHighlightRect)
+                        // Threshold in points (~10pt)
+                        if (currentHighlightRect.width() > 5f && currentHighlightRect.height() > 5f) {
+                            onHighlightCompleted?.invoke(RectF(currentHighlightRect))
                         }
                         currentHighlightRect.setEmpty()
                         invalidate()
                     }
                     ToolMode.UNDERLINE -> {
-                        if (currentHighlightRect.width() > 10f && currentHighlightRect.height() > 10f) {
-                            onUnderlineCompleted?.invoke(currentHighlightRect)
+                        if (currentHighlightRect.width() > 5f && currentHighlightRect.height() > 5f) {
+                            onUnderlineCompleted?.invoke(RectF(currentHighlightRect))
                         }
                         currentHighlightRect.setEmpty()
                         invalidate()
                     }
                     ToolMode.STRIKETHROUGH -> {
-                        if (currentHighlightRect.width() > 10f && currentHighlightRect.height() > 10f) {
-                            onStrikethroughCompleted?.invoke(currentHighlightRect)
+                        if (currentHighlightRect.width() > 5f && currentHighlightRect.height() > 5f) {
+                            onStrikethroughCompleted?.invoke(RectF(currentHighlightRect))
                         }
                         currentHighlightRect.setEmpty()
                         invalidate()
                     }
                     ToolMode.TEXT -> {
-                        onTextPlaced?.invoke(Pair(x, y))
+                        onTextPlaced?.invoke(Pair(ptX, ptY))
                     }
                     else -> {}
                 }
@@ -199,6 +248,9 @@ class AnnotationOverlay @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+
+        canvas.save()
+        canvas.concat(pointsToPixelsMatrix)
 
         // Draw completed annotations
         for (ann in annotations) {
@@ -222,13 +274,13 @@ class AnnotationOverlay @JvmOverloads constructor(
                 is PDFAnnotation.Underline -> {
                     strokePaint.color = ann.color
                     strokePaint.strokeWidth = ann.strokeWidthPx
-                    val y = ann.rect.bottom - 2f  // line just below the text
+                    val y = ann.rect.bottom - 1f  // line just below the text (in PDF points)
                     canvas.drawLine(ann.rect.left, y, ann.rect.right, y, strokePaint)
                 }
                 is PDFAnnotation.Strikethrough -> {
                     strokePaint.color = ann.color
                     strokePaint.strokeWidth = ann.strokeWidthPx
-                    val y = (ann.rect.top + ann.rect.bottom) / 2f  // through the middle
+                    val y = (ann.rect.top + ann.rect.bottom) / 2f
                     canvas.drawLine(ann.rect.left, y, ann.rect.right, y, strokePaint)
                 }
                 is PDFAnnotation.Watermark -> {
@@ -236,19 +288,18 @@ class AnnotationOverlay @JvmOverloads constructor(
                     textPaint.color = ann.color
                     textPaint.textSize = ann.fontSizePx
                     val alpha = (ann.color shr 24) and 0xFF
-                    textPaint.alpha = if (alpha > 0x80) alpha else 0x40 // cap visibility
+                    textPaint.alpha = if (alpha > 0x80) alpha else 0x40 
                     canvas.save()
-                    val cx = width / 2f
-                    val cy = height / 2f
+                    val cx = pdfWidth / 2f
+                    val cy = pdfHeight / 2f
                     canvas.rotate(ann.rotationDegrees, cx, cy)
-                    // Measure text for centering
                     val textWidth = textPaint.measureText(ann.text)
                     canvas.drawText(ann.text, cx - textWidth / 2f, cy, textPaint)
                     canvas.restore()
-                    textPaint.alpha = 255  // restore
+                    textPaint.alpha = 255
                 }
-            }  // close when
-        }  // close for
+            }
+        }
 
         // Draw in-progress stroke
         if (currentPoints.size > 1 && toolMode == ToolMode.DRAW) {
@@ -269,18 +320,25 @@ class AnnotationOverlay @JvmOverloads constructor(
                 }
                 ToolMode.UNDERLINE -> {
                     strokePaint.color = 0xFFFF0000.toInt()
-                    strokePaint.strokeWidth = 3f
-                    val y = currentHighlightRect.bottom - 2f
+                    strokePaint.strokeWidth = 2f
+                    val y = currentHighlightRect.bottom - 1f
                     canvas.drawLine(currentHighlightRect.left, y, currentHighlightRect.right, y, strokePaint)
                 }
                 ToolMode.STRIKETHROUGH -> {
                     strokePaint.color = 0xFFFF0000.toInt()
-                    strokePaint.strokeWidth = 3f
+                    strokePaint.strokeWidth = 2f
                     val y = (currentHighlightRect.top + currentHighlightRect.bottom) / 2f
                     canvas.drawLine(currentHighlightRect.left, y, currentHighlightRect.right, y, strokePaint)
                 }
                 else -> {}
             }
         }
+
+        canvas.restore()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        updateMatrices()
     }
 }

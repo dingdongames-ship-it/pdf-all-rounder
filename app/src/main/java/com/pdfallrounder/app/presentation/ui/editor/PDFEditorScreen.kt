@@ -25,9 +25,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ChromeReaderMode
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -87,6 +91,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pdfallrounder.app.presentation.ui.ad.AdBanner
 import com.pdfallrounder.app.presentation.ui.reader.PDFView
 import com.pdfallrounder.app.presentation.viewmodel.PDFEditorViewModel
 
@@ -100,6 +105,9 @@ fun PDFEditorScreen(
     documentPath: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    isPremium: Boolean = true,
+    onUpgrade: () -> Unit = {},
+    onOpenReader: () -> Unit = {},
     viewModel: PDFEditorViewModel = viewModel()
 ) {
     val currentPage by viewModel.currentPage.collectAsState()
@@ -110,6 +118,7 @@ fun PDFEditorScreen(
     val annotations by viewModel.currentPageAnnotations.collectAsState()
     val strokeColor by viewModel.strokeColor.collectAsState()
     val strokeWidth by viewModel.strokeWidth.collectAsState()
+    val pageSize by viewModel.currentPageSize.collectAsState()
 
     var pendingTextPosition by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     var textInputDialogText by remember { mutableStateOf("") }
@@ -120,6 +129,7 @@ fun PDFEditorScreen(
     var showAnnotationsDialog by remember { mutableStateOf(false) }
     var showWatermarkDialog by remember { mutableStateOf(false) }
     var importExportMessage by remember { mutableStateOf<String?>(null) }
+    var showMenu by remember { mutableStateOf(false) }
 
     val autoSaveRestoreAvailable by viewModel.autoSaveRestoreAvailable.collectAsState()
     val thumbnails by viewModel.thumbnails.collectAsState()
@@ -188,8 +198,9 @@ fun PDFEditorScreen(
             TopAppBar(
                 title = {
                     Text(
-                        if (pageCount > 0) "Page ${currentPage + 1} of $pageCount" else "Editor",
-                        style = MaterialTheme.typography.titleMedium
+                        if (pageCount > 0) "P ${currentPage + 1}/$pageCount" else "Editor",
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1
                     )
                 },
                 navigationIcon = {
@@ -201,37 +212,51 @@ fun PDFEditorScreen(
                     IconButton(onClick = { viewModel.undo() }) {
                         Icon(Icons.AutoMirrored.Filled.Undo, "Undo")
                     }
-                    IconButton(onClick = { viewModel.clearPage() }) {
-                        Icon(Icons.Default.Clear, "Clear page")
-                    }
-                    // Toggle page thumbnails sidebar
-                    IconButton(onClick = { showThumbnailsPanel = !showThumbnailsPanel }) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ViewSidebar,
-                            contentDescription = if (showThumbnailsPanel) "Hide thumbnails" else "Show thumbnails"
-                        )
-                    }
-                    // Statistics
                     IconButton(onClick = {
-                        showStatisticsDialog = true
-                        viewModel.computeStatistics()
+                        if (isPremium) showSaveDialog = true else onUpgrade()
                     }) {
-                        Icon(
-                            Icons.Default.Pageview,
-                            contentDescription = "Document statistics"
-                        )
-                    }
-                    // Annotations export/import
-                    IconButton(onClick = { showAnnotationsDialog = true }) {
-                        Icon(Icons.AutoMirrored.Filled.List, "Annotations")
-                    }
-                    IconButton(onClick = {
-                        showWatermarkDialog = true
-                    }) {
-                        Icon(Icons.Default.Description, "Watermark")
-                    }
-                    IconButton(onClick = { showSaveDialog = true }) {
                         Icon(Icons.Default.Save, "Save")
+                    }
+                    
+                    Box {
+                        IconButton(onClick = { showMenu = true }) {
+                            Icon(Icons.Default.MoreVert, "More")
+                        }
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Read Mode") },
+                                onClick = { showMenu = false; onOpenReader() },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.ChromeReaderMode, null) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Clear Page") },
+                                onClick = { showMenu = false; viewModel.clearPage() },
+                                leadingIcon = { Icon(Icons.Default.Clear, null) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (showThumbnailsPanel) "Hide Thumbnails" else "Show Thumbnails") },
+                                onClick = { showMenu = false; showThumbnailsPanel = !showThumbnailsPanel },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.ViewSidebar, null) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Statistics") },
+                                onClick = { showMenu = false; showStatisticsDialog = true; viewModel.computeStatistics() },
+                                leadingIcon = { Icon(Icons.Default.Pageview, null) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Annotations") },
+                                onClick = { showMenu = false; showAnnotationsDialog = true },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, null) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Watermark") },
+                                onClick = { showMenu = false; if (isPremium) showWatermarkDialog = true else onUpgrade() },
+                                leadingIcon = { Icon(Icons.Default.Description, null) }
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -240,19 +265,29 @@ fun PDFEditorScreen(
             )
         },
         bottomBar = {
-            EditorBottomBar(
-                toolMode = toolMode,
-                strokeColor = strokeColor,
-                strokeWidth = strokeWidth,
-                currentPage = currentPage,
-                pageCount = pageCount,
-                onSetToolMode = { viewModel.setToolMode(it) },
-                onSetStrokeColor = { viewModel.setStrokeColor(it) },
-                onSetStrokeWidth = { viewModel.setStrokeWidth(it) },
-                onPreviousPage = { viewModel.previousPage() },
-                onNextPage = { viewModel.nextPage() },
-                onRequestSignature = { showSignatureDialog = true }
-            )
+            Column {
+                if (!isPremium) {
+                    Surface(tonalElevation = 8.dp) {
+                        AdBanner(Modifier.fillMaxWidth())
+                    }
+                }
+                EditorBottomBar(
+                    toolMode = toolMode,
+                    strokeColor = strokeColor,
+                    strokeWidth = strokeWidth,
+                    currentPage = currentPage,
+                    pageCount = pageCount,
+                    onSetToolMode = { viewModel.setToolMode(it) },
+                    onSetStrokeColor = { viewModel.setStrokeColor(it) },
+                    onSetStrokeWidth = { viewModel.setStrokeWidth(it) },
+                    onPreviousPage = { viewModel.previousPage() },
+                    onNextPage = { viewModel.nextPage() },
+                    onRequestSignature = {
+                        // Signing is a premium feature
+                        if (isPremium) showSignatureDialog = true else onUpgrade()
+                    }
+                )
+            }
         },
         modifier = modifier
     ) { padding ->
@@ -286,6 +321,7 @@ fun PDFEditorScreen(
                     pageBmp != null -> {
                         PDFPageWithAnnotations(
                             bitmap = pageBmp,
+                            pdfPageSize = pageSize,
                             annotations = annotations,
                             toolMode = toolMode,
                             onStrokeCompleted = { pts ->
@@ -630,6 +666,7 @@ fun PDFEditorScreen(
 @Composable
 private fun PDFPageWithAnnotations(
     bitmap: Bitmap,
+    pdfPageSize: Pair<Int, Int>,
     annotations: List<com.pdfallrounder.app.domain.model.PDFAnnotation>,
     toolMode: AnnotationOverlay.ToolMode,
     onStrokeCompleted: (List<Pair<Float, Float>>) -> Unit,
@@ -654,6 +691,7 @@ private fun PDFPageWithAnnotations(
                 val overlay = AnnotationOverlay(ctx).apply {
                     this.annotations = annotations
                     this.toolMode = toolMode
+                    this.setPdfPageSize(pdfPageSize.first.toFloat(), pdfPageSize.second.toFloat())
                     this.onStrokeCompleted = { pts -> onStrokeCompleted(pts) }
                     this.onHighlightCompleted = { rect -> onHighlightCompleted(rect) }
                     this.onUnderlineCompleted = { rect -> onUnderlineCompleted(rect) }
@@ -674,6 +712,7 @@ private fun PDFPageWithAnnotations(
             val overlay = frameLayout.getChildAt(1) as AnnotationOverlay
             overlay.annotations = annotations
             overlay.toolMode = toolMode
+            overlay.setPdfPageSize(pdfPageSize.first.toFloat(), pdfPageSize.second.toFloat())
             overlay.onStrokeCompleted = { pts -> onStrokeCompleted(pts) }
             overlay.onHighlightCompleted = { rect -> onHighlightCompleted(rect) }
             overlay.onTextPlaced = { pos -> onTextPlaced(pos) }

@@ -14,9 +14,16 @@ local.properties
 /app/build
 /app/release
 *.keystore
+*.jks
+keystore.properties
 !gradle/wrapper/gradle-wrapper.jar
 
 # Decompiled reference APK
 New folder/
 *.apk_Decompiler.com.zip
 *.apk_Decompiler.com/
+
+# Dev artifacts & local tooling
+smoke_*.png
+.build-tools/
+.freebuff/

@@ -34,6 +34,12 @@ for entry in "${ABI_ASSETS[@]}"; do
     # Verify the .so is in place (before deleting the archive)
     if [ -f "$OUT_DIR/$abi/libpdfium.so" ]; then
         echo "     ✅ libpdfium.so ($(du -h "$OUT_DIR/$abi/libpdfium.so" | cut -f1))"
+        # AGP packages native libs from src/main/jniLibs/<ABI>/ — the CMake
+        # IMPORTED copy is linked but never shipped, so mirror it there too.
+        JNI_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../main/jniLibs/$abi"
+        mkdir -p "$JNI_DIR"
+        cp "$OUT_DIR/$abi/libpdfium.so" "$JNI_DIR/libpdfium.so"
+        echo "     📦 mirrored to jniLibs/$abi/libpdfium.so"
     else
         echo "     ⚠️  libpdfium.so not found — listing archive contents:"
         tar -tzf /tmp/pdfium-$abi.tgz 2>/dev/null || true

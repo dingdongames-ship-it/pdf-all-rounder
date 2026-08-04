@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Rule 3 hardening: the app only talks to AdMob (HTTPS) and on-device
+    ML Kit model downloads (HTTPS). Cleartext is disabled app-wide so no
+    document data or metadata can ever transit an unencrypted channel.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

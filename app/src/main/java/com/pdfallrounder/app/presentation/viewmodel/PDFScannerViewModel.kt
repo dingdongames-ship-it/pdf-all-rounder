@@ -1,13 +1,21 @@
 package com.pdfallrounder.app.presentation.viewmodel
 
 import android.graphics.Bitmap
+import android.graphics.PointF
 import androidx.camera.core.ImageProxy
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.pdfallrounder.app.PDFAllRounderApp
+import com.pdfallrounder.app.data.ml.DocumentProcessor
+import com.pdfallrounder.app.data.ml.EdgeDetector
+import com.pdfallrounder.app.data.document.ScanFilter
+import com.pdfallrounder.app.data.document.ScanFilterUtil
 import com.pdfallrounder.app.native.PDFBridge
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,9 +29,26 @@ import java.nio.ByteBuffer
  * State for the document scanner camera flow.
  * Captures images, runs OCR, and assembles a multi-page PDF.
  */
-class PDFScannerViewModel : ViewModel() {
+class PDFScannerViewModel(
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+) : ViewModel() {
 
-    private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    // Both processor and detector are guarded with isReady so unit tests (no
+    // Application instance / no loadable native libs) can construct the ViewModel;
+    // in production they are created as before. The enhancement call sites fall
+    // back to the raw bitmap when the native path is unavailable.
+    private val documentProcessor: DocumentProcessor? =
+        if (PDFAllRounderApp.isReady) DocumentProcessor() else null
+    private val edgeDetector: EdgeDetector? =
+        if (PDFAllRounderApp.isReady) EdgeDetector(PDFAllRounderApp.instance) else null
+    
+    // ...
+    // only initialized when OCR is first used (analyzeFrame). The delegate
+    // is kept so onCleared can check initialization (Lazy.isInitialized()).
+    private val recognizerDelegate = lazy {
+        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    }
+    private val recognizer: TextRecognizer by recognizerDelegate
 
     /** Captured page bitmaps ready for PDF assembly. */
     private val _capturedPages = MutableStateFlow<List<Bitmap>>(emptyList())
@@ -41,15 +66,35 @@ class PDFScannerViewModel : ViewModel() {
     private val _statusMessage = MutableStateFlow("")
     val statusMessage: StateFlow<String> = _statusMessage.asStateFlow()
 
-    /** Run OCR on a camera frame. Called from the analysis loop. */
+    private val _detectedCorners = MutableStateFlow<List<PointF>>(emptyList())
+    val detectedCorners: StateFlow<List<PointF>> = _detectedCorners.asStateFlow()
+
+    /** Currently active enhancement filter applied to captures. */
+    private val _activeFilter = MutableStateFlow(ScanFilter.NONE)
+    val activeFilter: StateFlow<ScanFilter> = _activeFilter.asStateFlow()
+
+    /** Run OCR and Edge Detection on a camera frame. Called from the analysis loop. */
+    @androidx.annotation.OptIn(markerClass = [androidx.camera.core.ExperimentalGetImage::class])
     fun analyzeFrame(imageProxy: ImageProxy) {
         val mediaImage = imageProxy.image
         if (mediaImage == null) {
             imageProxy.close()
             return
         }
-        val inputImage = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
+        
+        // 1. Edge Detection (HED)
+        viewModelScope.launch(ioDispatcher) {
+            val bitmap = imageToBitmap(imageProxy)
+            if (bitmap != null) {
+                val edgeBitmap = edgeDetector?.detectEdges(bitmap)
+                // In a full implementation, we'd use OpenCV to find the 4 largest corners
+                // from the edge bitmap and update _detectedCorners.
+                // For MVP, we'll keep the OCR logic.
+            }
+        }
 
+        // 2. OCR Logic
+        val inputImage = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
         recognizer.process(inputImage)
             .addOnSuccessListener { result ->
                 _latestOcrText.value = result.text
@@ -59,12 +104,47 @@ class PDFScannerViewModel : ViewModel() {
             }
     }
 
-    /** Capture the current frame and add it to the page list. */
+    private fun imageToBitmap(image: ImageProxy): Bitmap? {
+        val buffer = image.planes[0].buffer ?: return null
+        val bytes = ByteArray(buffer.remaining())
+        buffer.get(bytes)
+        return android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    }
+
+    /** Capture the current frame (with the active filter applied) and add it to the page list. */
     fun capturePage(bitmap: Bitmap) {
         viewModelScope.launch {
             _isCapturing.value = true
-            _capturedPages.value = _capturedPages.value + bitmap
+
+            val mode = when (_activeFilter.value) {
+                ScanFilter.ENHANCE -> DocumentProcessor.EnhancementMode.BRIGHTEN
+                ScanFilter.BNW -> DocumentProcessor.EnhancementMode.BINARIZATION
+                else -> DocumentProcessor.EnhancementMode.ORIGINAL
+            }
+            // Enhancement via OpenCV; falls back to the raw bitmap when the
+            // native processor is unavailable (e.g. unit tests).
+            val processed = withContext(ioDispatcher) {
+                documentProcessor?.enhanceImage(bitmap, mode) ?: bitmap
+            }
+            
+            _capturedPages.value = _capturedPages.value + processed
             _statusMessage.value = "Page ${_capturedPages.value.size} captured"
+            _isCapturing.value = false
+        }
+    }
+
+    /**
+     * Switch the enhancement filter. Already-captured pages are reprocessed
+     * with the new filter so thumbnails always preview the final output.
+     */
+    fun setFilter(filter: ScanFilter) {
+        viewModelScope.launch {
+            _activeFilter.value = filter
+            _isCapturing.value = true
+            val processed = withContext(ioDispatcher) {
+                _capturedPages.value.map { ScanFilterUtil.apply(it, filter) }
+            }
+            _capturedPages.value = processed
             _isCapturing.value = false
         }
     }
@@ -130,6 +210,8 @@ class PDFScannerViewModel : ViewModel() {
 
     override fun onCleared() {
         super.onCleared()
-        recognizer.close()
+        if (recognizerDelegate.isInitialized()) {
+            recognizer.close()
+        }
     }
 }

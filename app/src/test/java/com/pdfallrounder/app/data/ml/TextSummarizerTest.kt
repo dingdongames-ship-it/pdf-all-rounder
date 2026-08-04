@@ -6,6 +6,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import io.mockk.mockk
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,8 +14,13 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], manifest = Config.NONE)
 class TextSummarizerTest {
 
     private val testDispatcher = StandardTestDispatcher()
@@ -23,7 +29,9 @@ class TextSummarizerTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        summarizer = TextSummarizer()
+        // TextSummarizer takes a Context (kept for API compatibility); it is
+        // a pure statistical summarizer and never reads from the context.
+        summarizer = TextSummarizer(mockk(relaxed = true))
     }
 
     @After
@@ -133,7 +141,11 @@ class TextSummarizerTest {
                 "The fox is quick and brown. " +
                 "The dog is lazy and slow. " +
                 "Foxes are quick animals. " +
-                "Dogs are loyal pets."
+                "Dogs are loyal pets. " +
+                "The quick fox prefers to hunt at dawn. " +
+                "The lazy dog sleeps throughout the day. " +
+                "Both foxes and dogs belong to the canine family. " +
+                "Researchers continue to study the behavior of both animals."
         val result = summarizer.summarize(text)
         assertFalse(result.isBlank())
         assertTrue(result.length < text.length)

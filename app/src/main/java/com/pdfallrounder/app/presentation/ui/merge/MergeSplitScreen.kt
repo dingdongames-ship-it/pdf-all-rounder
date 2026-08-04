@@ -66,6 +66,8 @@ import java.io.File
 fun MergeSplitScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    isPremium: Boolean = true,
+    onUpgrade: () -> Unit = {},
     viewModel: MergeSplitViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -110,8 +112,8 @@ fun MergeSplitScreen(
 
             // Content
             when (state.activeTab) {
-                MergeSplitTab.MERGE -> MergeTab(state, documents, viewModel)
-                MergeSplitTab.SPLIT -> SplitTab(state, viewModel)
+                MergeSplitTab.MERGE -> MergeTab(state, documents, viewModel, isPremium, onUpgrade)
+                MergeSplitTab.SPLIT -> SplitTab(state, viewModel, isPremium, onUpgrade)
             }
         }
     }
@@ -125,7 +127,9 @@ fun MergeSplitScreen(
 private fun MergeTab(
     state: com.pdfallrounder.app.presentation.viewmodel.MergeSplitUiState,
     documents: List<PDFDocument>,
-    viewModel: MergeSplitViewModel
+    viewModel: MergeSplitViewModel,
+    isPremium: Boolean,
+    onUpgrade: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
 
@@ -235,9 +239,9 @@ private fun MergeTab(
 
         Spacer(Modifier.height(8.dp))
 
-        // Merge button
+        // Merge button — premium feature
         Button(
-            onClick = { viewModel.mergeDocuments() },
+            onClick = { if (isPremium) viewModel.mergeDocuments() else onUpgrade() },
             modifier = Modifier.fillMaxWidth(),
             enabled = state.selectedDocPaths.size >= 2 && state.mergeOutputPath.isNotBlank() && !state.isMerging,
             shape = RoundedCornerShape(8.dp)
@@ -280,7 +284,9 @@ private fun MergeTab(
 @Composable
 private fun SplitTab(
     state: com.pdfallrounder.app.presentation.viewmodel.MergeSplitUiState,
-    viewModel: MergeSplitViewModel
+    viewModel: MergeSplitViewModel,
+    isPremium: Boolean,
+    onUpgrade: () -> Unit
 ) {
     var outputDir by remember { mutableStateOf("") }
 
@@ -367,9 +373,9 @@ private fun SplitTab(
             }
         }
 
-        // Split button
+        // Split button — premium feature
         Button(
-            onClick = { viewModel.splitDocument() },
+            onClick = { if (isPremium) viewModel.splitDocument() else onUpgrade() },
             modifier = Modifier.fillMaxWidth(),
             enabled = state.splitSourcePath.isNotBlank() && state.splitOutputs.isNotEmpty()
                     && state.splitOutputs.all { it.outputPath.isNotBlank() } && !state.isSplitting,

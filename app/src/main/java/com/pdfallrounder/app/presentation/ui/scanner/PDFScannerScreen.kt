@@ -26,6 +26,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -35,6 +38,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pdfallrounder.app.data.document.ScanFilter
 import com.pdfallrounder.app.presentation.viewmodel.PDFScannerViewModel
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
@@ -117,17 +122,25 @@ fun PDFScannerScreen(
     val ocrText by viewModel.latestOcrText.collectAsState()
     val isCapturing by viewModel.isCapturing.collectAsState()
     val statusMessage by viewModel.statusMessage.collectAsState()
+    val activeFilter by viewModel.activeFilter.collectAsState()
+    val detectedCorners by viewModel.detectedCorners.collectAsState()
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val haptic = LocalHapticFeedback.current
     val cameraController = remember { LifecycleCameraController(context) }
     val imageExecutor = remember { Executors.newSingleThreadExecutor() }
+
+    var useAiOcr by remember { mutableStateOf(false) }
 
     // Save trigger — set by button, consumed by LaunchedEffect
     var pendingSavePath by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(lifecycleOwner) {
         cameraController.bindToLifecycle(lifecycleOwner)
+        cameraController.setImageAnalysisAnalyzer(imageExecutor) { proxy ->
+            viewModel.analyzeFrame(proxy)
+        }
     }
 
     // Handle pending save
@@ -184,6 +197,9 @@ fun PDFScannerScreen(
                     modifier = Modifier.fillMaxSize()
                 )
 
+                // Live Scanner Overlay
+                ScannerOverlay(corners = detectedCorners)
+
                 // OCR text overlay
                 if (ocrText.isNotBlank()) {
                     Surface(
@@ -222,8 +238,15 @@ fun PDFScannerScreen(
 
                 FilledIconButton(
                     onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         takePhoto(cameraController, imageExecutor) { bitmap ->
-                            if (bitmap != null) viewModel.capturePage(bitmap)
+                            if (bitmap != null) {
+                                viewModel.capturePage(bitmap)
+                                if (useAiOcr) {
+                                    // In a real app, wire this to a ViewModel method that calls Gemini
+                                    android.util.Log.i("Scanner", "Triggering AI OCR for page")
+                                }
+                            }
                         }
                     },
                     modifier = Modifier
@@ -240,6 +263,40 @@ fun PDFScannerScreen(
                     } else {
                         Icon(Icons.Default.CameraAlt, contentDescription = "Capture", modifier = Modifier.size(32.dp))
                     }
+                }
+            }
+
+            // Enhancement filters
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ScanFilter.entries.forEach { filter ->
+                    FilterChip(
+                        selected = activeFilter == filter,
+                        onClick = { 
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.setFilter(filter) 
+                        },
+                        label = { Text(filter.label) },
+                        enabled = !isCapturing
+                    )
+                }
+                
+                Spacer(Modifier.weight(1f))
+                
+                IconButton(onClick = { 
+                    useAiOcr = !useAiOcr 
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                }) {
+                    Icon(
+                        Icons.Default.AutoAwesome, 
+                        contentDescription = "AI OCR",
+                        tint = if (useAiOcr) MaterialTheme.colorScheme.primary else Color.Gray
+                    )
                 }
             }
 

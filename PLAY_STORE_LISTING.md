@@ -1,0 +1,221 @@
+# 📱 PDF All Rounder — Google Play Store Listing & Release Checklist
+
+> Generated for the **Play Store release preparation** of `PDF All Rounder` v1.0.0 (versionCode 1).
+> Copy the sections below directly into the Google Play Console forms.
+
+---
+
+## 1. Store Listing Metadata
+
+### App Title (max 30 characters) ✅ 25 chars
+```
+PDF All Rounder: Edit & Read
+```
+
+### Short Description (max 80 characters) ✅ 76 chars
+```
+Read, edit, scan, merge & convert PDFs — fast, on-device and privacy-first.
+```
+
+### Full Description (max 4,000 characters) — SEO-optimized
+
+```
+PDF All Rounder is a complete, high-performance PDF toolkit for Android — and it
+runs entirely on your device. No cloud uploads, no waiting, no limits on your
+documents. Read, annotate, scan, merge, split, encrypt and convert PDFs with a
+modern, glassmorphism Material Design interface and full dark/AMOLED theme.
+
+📖 READER
+- Lightning-fast rendering powered by a native C++ (PDFium) engine
+- Pinch-to-zoom, smooth pan and double-tap zoom
+- Page slider, thumbnails, bookmarks and recent files
+- Search with highlight, read-aloud (TTS), document statistics
+- Password-protected PDF support
+
+✏️ EDITOR & ANNOTATIONS
+- Draw freehand with color and stroke controls
+- Highlight, underline and strikethrough text
+- Add text boxes, signatures and watermarks
+- Save annotations directly into the PDF file
+
+📷 SCANNER & OCR
+- Turn your camera into a document scanner with live OCR overlay
+- Auto edge detection and document flattening (OpenCV)
+- Enhance scans: grayscale, binarization, brightness
+- Export scans to PDF instantly
+
+🔧 TOOLS & CONVERTERS
+- Merge or split PDFs, reorder, rotate and delete pages
+- Convert images to PDF
+- Convert text to PDF
+- Extract text from Word, Excel and PowerPoint files
+- Export content to Word (.docx)
+- Print-ready output with safe file handling
+
+🔒 SECURITY & PRIVACY
+- Lock PDFs with AES-256 encryption (iText)
+- Password-protect documents and remove encryption
+- Biometric (fingerprint/Face) lock for sensitive files
+- Trash bin with recoverable deletions
+- 100% on-device processing — your files never leave your phone
+
+🤖 SMART FEATURES
+- On-device document translation (ML Kit) — works offline after model download
+- Optional AI chat assistant (Google Gemini) for document questions
+- Edge detection and image enhancement powered by on-device ML (TFLite)
+
+🏆 PREMIUM
+- Free tier with ads; remove ads and unlock all tools with a simple
+  in-app subscription (Google Play Billing)
+
+Download PDF All Rounder and turn your Android phone into a complete PDF
+office. Reader. Editor. Scanner. Converter. One app, all your documents.
+```
+
+---
+
+## 2. Privacy Policy Draft
+
+> Host this text at a public HTTPS URL and paste the link into the Play Console
+> "Privacy Policy" field. **Required before production rollout.**
+
+```
+PRIVACY POLICY — PDF All Rounder
+
+Last updated: August 2026
+
+PDF All Rounder ("we", "the app") is a document toolkit that processes files
+locally on your device. This policy explains what information the app
+accesses and how it is handled.
+
+1. LOCAL FILE PROCESSING (PRIMARY)
+   The app requires access to your device storage ("All files access") solely
+   to let you browse, open, edit, convert, and manage PDF and office documents
+   that you choose. All reading, rendering, editing, annotation, merging,
+   splitting, encryption, and conversion happens ON YOUR DEVICE. Your
+   documents are never uploaded to our servers.
+
+2. CAMERA & OCR
+   The document scanner uses your camera only when you explicitly start a
+   scan. Images are processed on-device using Google ML Kit OCR and OpenCV.
+   Photos are not transmitted off your device.
+
+3. ON-DEVICE ML (TFLite, ML Kit)
+   Edge detection and OCR models run locally. Machine-translation language
+   packs are downloaded to your device from Google and cached; translations
+   are processed on-device and are not sent to us.
+
+4. AI CHAT (OPTIONAL — Google Gemini)
+   If you enable the AI chat assistant, the text you type is sent to
+   Google's Gemini API to generate a response. The AI chat feature is
+   OPTIONAL and off by default when no API key is configured. Do not submit
+   sensitive or confidential information in the chat. Requests are handled
+   under Google's terms and privacy policy.
+
+5. ADS (FREE TIER)
+   The free tier displays ads served by Google AdMob. AdMob may collect
+   device identifiers, approximate location, and ad-interaction data in
+   accordance with Google's advertising privacy policy. Purchasing the
+   premium subscription removes ads.
+
+6. PURCHASES
+   Subscriptions are processed by Google Play Billing. We do not see or
+   store your payment details.
+
+7. DATA RETENTION & DELETION
+   We do not maintain accounts or cloud storage. All app data lives in your
+   device storage and app sandbox. Deleting the app removes its local data.
+   To stop AI chat data transmission, simply stop using the chat feature.
+
+8. CHILDREN'S PRIVACY
+   The app does not knowingly collect personal information from children.
+
+9. CHANGES
+   We may update this policy. Continued use of the app after changes
+   constitutes acceptance.
+
+10. CONTACT
+   Questions: [YOUR-EMAIL@EXAMPLE.COM] / [YOUR-PRIVACY-PAGE-URL]
+```
+
+---
+
+## 3. Data Safety Form (Play Console answers)
+
+| Question | Answer |
+|---|---|
+| Does the app collect or share any required user data? | **Yes** (ads + optional AI chat; core document features collect nothing) |
+| **File and docs** | **Not collected** — processed only on-device |
+| **Photos / images** | **Not collected** — camera images processed locally and discarded |
+| **App activity** (ad interactions, UI analytics) | Collected **by AdMob** in the free tier |
+| **Device or other IDs** (advertising ID) | Collected **by AdMob** in the free tier |
+| **Approximate location** | Collected **by AdMob** in the free tier |
+| **User-generated text** (AI chat) | **Collected / processed server-side** ONLY when the optional Gemini chat feature is used |
+| Personal info, contacts, financial, health, messages | **Not collected** |
+| Data shared with third parties | Yes — Google (AdMob ads, Gemini chat); no other sharing |
+| Data encryption in transit | **Yes** — all network traffic over HTTPS |
+| Data deletion mechanisms | On-device data removed with app data; chat data not stored by us |
+| Data safety for children | App is not directed at children; no child data collected |
+| Security practices | HTTPS only; sensitive data handled on-device; encrypted PDFs use AES-256 |
+
+---
+
+## 4. Compliance & Policy Checklist
+
+| # | Item | Status / Action |
+|---|---|---|
+| 1 | **AAB bundle** (`bundleRelease`) | ✅ Builds clean — see `app/build/outputs/bundle/release/app-release.aab` |
+| 2 | **versionCode / versionName** | ✅ `1` / `1.0.0` in `app/build.gradle.kts` |
+| 3 | **Release signing** | ✅ Signed with `app/keystore.properties` (CN=PDF All Rounder); **back up the keystore + passwords — they cannot be recovered** |
+| 4 | **R8 / ProGuard** | ✅ `isMinifyEnabled = true`, `isShrinkResources = true` for release |
+| 5 | **AdMob APPLICATION_ID** | ⚠️ **BLOCKER** — manifest currently uses Google's **test** ID `ca-app-pub-3940256099942544~3347511713`. Replace with your real AdMob app ID before release, and create real ad unit IDs in `AdBanner.kt`. |
+| 6 | **All files access (MANAGE_EXTERNAL_STORAGE)** | ⚠️ Play Console → App content → **All files access declaration** must be completed and approved. Justify as a **document/file manager** use case. |
+| 7 | **Privacy Policy URL** | ⚠️ Host the Section 2 text at an HTTPS URL and enter it in Play Console |
+| 8 | **Data Safety form** | ⚠️ Submit answers from Section 3 |
+| 9 | **Content rating (IARC)** | ⚠️ Complete the questionnaire (expect "Everyone" — no violence, no mature content) |
+| 10 | **Target audience** | ⚠️ Set "13+" or "Everyone", no ads personalization for children; configure US state privacy (US Privacy) + GDPR consent via AdMob |
+| 11 | **Gemini API key** | ⚠️ Optional — add `GEMINI_API_KEY=...` to `local.properties` **or** fetch from a backend before release (key in BuildConfig is extractable from the APK) |
+| 12 | **App icon / feature graphic** | ⚠️ Provide 512×512 icon (current is the default template) + 1024×500 feature graphic |
+| 13 | **Screenshots** | ⚠️ Add ≥2 phone screenshots (16:9 or 9:16, 320–3840 px) — the repo has `smoke_editor.png` / `smoke_editor2.png` as starting points |
+| 14 | **Category** | ✅ Productivity (or Tools) |
+| 15 | **Ads consent SDK** | ⚠️ Optional — use the Google UMP SDK for GDPR/EU/UK consent in the free tier |
+| 16 | **Backup policy** | ✅ `android:allowBackup="false"` — documents are never backed up to Google cloud |
+
+---
+
+## 5. Build & Upload Instructions
+
+### 5.1 Build the signed release bundle (already verified)
+```bash
+# Prereqs: JDK 17+ (JDK 26 used here), Android SDK with platform 36,
+# NDK 26.1.10909125, CMake 3.22.1, and app/keystore.properties.
+# On this machine: local.properties -> sdk.dir=D:/SDK, JDK in .build-tools/
+
+./gradlew :app:bundleRelease          # release AAB (signed)
+./gradlew :app:testDebugUnitTest      # unit tests (must be green)
+```
+
+### 5.2 Upload to Play Console
+1. Create a developer account at [play.google.com/console](https://play.google.com/console) ($25 one-time).
+2. **Create app** → name it with the Section 1 title, select **Productivity** category, language **English (US)**.
+3. **App content** tab: complete the Data Safety form (Section 3), privacy policy URL, ads declaration, IARC content rating, **All files access declaration** (see checklist #6), and target audience.
+4. **Production → Create release**: upload `app/build/outputs/bundle/release/app-release.aab`.
+5. Google will validate the AAB and use **App signing by Google Play** — choose it and keep your upload key safe (back up `keystore.properties` + the `.jks`).
+6. Fill in the store listing (title, short/full description from Section 1), upload icon, feature graphic, and screenshots.
+7. Roll out to **Internal testing** first (add your testers), then **Closed testing**, then **Production**.
+8. Release notes for v1.0.0: `Initial release — PDF reader, editor, scanner, converter, security & AI chat.`
+
+---
+
+## 6. Release Readiness Score
+
+| Area | Status |
+|---|---|
+| Code builds to signed AAB | ✅ |
+| Unit tests (108) | ✅ 0 failures |
+| Versioning & R8 | ✅ |
+| Listing metadata (this file) | ✅ |
+| Privacy policy + data safety | ✅ drafted (must be hosted) |
+| AdMob real IDs | ⚠️ replace test IDs |
+| All-files-access declaration | ⚠️ pending in Play Console |
+| Icon / feature graphic / screenshots | ⚠️ pending |

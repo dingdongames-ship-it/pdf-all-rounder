@@ -45,7 +45,7 @@ Left menu → **Grow → Store presence → Store listing**
 - [ ] **Phone screenshots:** all 5 from `store-assets/screenshots/`
 - [ ] **Category:** Productivity → Tools
 - [ ] **Tags:** PDF, Document, Scanner, OCR
-- [ ] **Contact email:** your email
+- [ ] **Contact email:** `digdongames@gmail.com`
 - [ ] **Privacy policy URL:** your hosted `docs/index.html` URL
 - [ ] **Website:** optional (GitHub Pages URL)
 

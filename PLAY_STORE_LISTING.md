@@ -135,7 +135,7 @@ accesses and how it is handled.
    constitutes acceptance.
 
 10. CONTACT
-   Questions: 134392622+nizamshaha@users.noreply.github.com / [YOUR-PRIVACY-PAGE-URL]
+   Questions: digdongames@gmail.com / [YOUR-PRIVACY-PAGE-URL]
 ```
 
 ---

@@ -16,9 +16,23 @@ package com.pdfallrounder.app.presentation.ui.ad
  */
 object AdIds {
 
-    /** Google's official test banner ad unit. */
+    /** Google's official test banner ad unit — safe for development builds. */
     const val TEST_BANNER_AD_UNIT = "ca-app-pub-3940256099942544/6300978111"
 
-    /** Production banner ad unit — TODO: replace with your real ID before release. */
-    const val BANNER_AD_UNIT = TEST_BANNER_AD_UNIT
+    /**
+     * ⚠️ YOUR REAL PRODUCTION BANNER AD UNIT.
+     * Paste it from AdMob console -> App -> Ad units -> Banner.
+     * Format: ca-app-pub-XXXXXXXXXXXXXXXX/YYYYYYYYYY
+     * Leave empty ("") to keep using the TEST unit in development.
+     */
+    const val PRODUCTION_BANNER_AD_UNIT = ""
+
+    /**
+     * The ad unit actually served: falls back to the Google test unit until
+     * [PRODUCTION_BANNER_AD_UNIT] is filled in. The production swap is exactly
+     * ONE paste here + the manifest APPLICATION_ID below.
+     * (Plain `val` — ifEmpty() is not a compile-time constant.)
+     */
+    val BANNER_AD_UNIT: String =
+        PRODUCTION_BANNER_AD_UNIT.ifEmpty { TEST_BANNER_AD_UNIT }
 }

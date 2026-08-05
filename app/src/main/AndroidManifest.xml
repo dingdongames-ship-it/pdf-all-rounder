@@ -34,7 +34,11 @@
         android:theme="@style/Theme.PDFAllRounder"
         tools:targetApi="36">
 
-        <!-- AdMob — replace with your real app ID before production release -->
+        <!-- AdMob APPLICATION_ID — ⚠️ GO-LIVE SWAP POINT #1 of 2.
+             Currently Google's TEST app ID so dev builds render ads safely.
+             Before production, replace with YOUR real app ID from
+             AdMob console -> App settings -> App ID (format ca-app-pub-...~...).
+             Swap point #2 is PRODUCTION_BANNER_AD_UNIT in AdIds.kt. -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-3940256099942544~3347511713" />

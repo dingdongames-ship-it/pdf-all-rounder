@@ -1,0 +1,228 @@
+================================================================================
+PDF ALL ROUNDER — COMPLETE PROJECT PROGRESS BRIEF (FOR LLM HANDOVER)
+Generated: 2026-08-05 | Branch: master | Working tree: CLEAN | 23 commits
+================================================================================
+
+PURPOSE OF THIS FILE
+--------------------
+This file gives any AI assistant (or human) the complete, verified state of the
+"PDF All Rounder" Android project from project start to today: what exists, what
+was built, what was fixed, what was verified, and exactly what remains (and who
+must do it). Everything below was verified against the repository on 2026-08-05,
+not assumed. Rule: READ files before editing; never invent APIs or dependencies;
+run the verification loop (assembleDebug + testDebugUnitTest) before declaring a
+task complete.
+
+--------------------------------------------------------------------------------
+1. PROJECT IDENTITY
+--------------------------------------------------------------------------------
+- App name:      PDF All Rounder: Edit & Read
+- Application ID: com.pdfallrounder.app (immutable — cannot change after publish)
+- Version:       versionCode = 1, versionName = "1.0.0"
+- SDK levels:    minSdk = 24, targetSdk = 36, compileSdk = 36
+- Architecture:  MVVM + Jetpack Compose (Material 3, glassmorphism, AMOLED dark)
+- Native core:   Custom C++ JNI bridge to PDFium (libpdf_all_rounder_native)
+- ML/AI:         Google Gemini (cloud chat), TFLite (on-device edge detection),
+                 ML Kit (on-device OCR + translation)
+- Storage:       Room + Flow (document indexing), Coil (images)
+- Security:      iText 5.5.13 AES-256 PDF encryption, BiometricHelper
+                 (fingerprint/face gate), trash-bin recovery
+- Monetization:  Freemium — AdMob (free tier) + Google Play Billing (premium)
+- Build system:  Gradle 9.6.1, AGP 9.3.1, Kotlin 2.3.10, version catalog in
+                 gradle/libs.versions.toml, R8 full mode + resource shrinking
+- Native toolchain: NDK 28.0.13004108 (pinned — REQUIRED, not auto-downloaded),
+                 CMake 3.22.1, jvmToolchain(26) (JDK 21 works as launcher; Gradle
+                 auto-provisions JDK 26 via foojay)
+- Modules:       :app (main), :benchmark (baseline profiles / startup benchmarks)
+- Tracked files: 379 | Unit test files: 8 | Screen state machine: 15+ screens
+
+FEATURE SURFACE (all implemented and wired):
+- Reader: PDFium native rendering, pinch-zoom/pan, page slider/thumbnails,
+  bookmarks, search-with-highlight (in-screen SearchBar), TTS read-aloud,
+  statistics, password-protected PDF support, print (PrintManager), save-as-image
+- Editor/Annotations: draw, highlight, underline, strikethrough, text boxes,
+  signatures (SignatureScreen), watermarks, auto-save, annotation import/export
+- Scanner & OCR: CameraX scan with edge detection (OpenCV/HED TFLite), ML Kit OCR
+  overlay, enhance (grayscale/binarize/brightness), scan-to-PDF export
+- Tools/Converters: merge & split (MergeSplitScreen), reorder/rotate/delete pages,
+  image-to-PDF, text-to-PDF, Word/Excel/PPT text extraction + preview,
+  PDF-to-Word export, Trash bin
+- Security: AES-256 lock/unlock, biometric gate (incl. trash-bin restore), trash
+  recovery
+- Smart features: TranslationManager (ML Kit), AI Auto-Fill chip (Gemini) in
+  SmartActionBar, in-app Gemini chat (optional, off by default), document
+  summarization (TextSummarizer)
+- Monetization: AdMob banner (AdIds.kt centralizes IDs), PaywallScreen wired
+- Enhancement batch (committed d602157): Baseline Profiles (baseline-prof.txt +
+  :benchmark:generateBaselineProfile), InAppReviewManager (Play review-ktx),
+  biometric gate on trash restore, N+2 page preload, haptics across signature/
+  reorder/split-merge flows
+
+--------------------------------------------------------------------------------
+2. BUILD ENVIRONMENT (verified, see SETUP.md)
+--------------------------------------------------------------------------------
+- JDK 21.0.12.8-hotspot at C:\Program Files\Microsoft\jdk-21.0.12.8-hotspot
+  (JAVA_HOME set permanently via setx). Gradle auto-provisions JDK 26 toolchain.
+- Android SDK at C:\Users\nizam\AppData\Local\Android\Sdk
+  (local.properties -> sdk.dir=C\:/Users/nizam/AppData/Local/Android/Sdk)
+- NDK 28.0.13004108 + CMake 3.22.1 must be pre-installed (SDK Manager).
+- Windows + Git Bash. Gradle command pattern that works from any shell:
+    JAVA_HOME="/c/Program Files/Microsoft/jdk-21.0.12.8-hotspot" ./gradlew <task>
+- Release signing: app/release-keystore.jks (alias pdfallrounder, valid to Dec
+  2053) + gitignored app/keystore.properties. Signing applies only if
+  keystore.properties exists.
+
+--------------------------------------------------------------------------------
+3. VERIFICATION GATES (all passed on the committed tree)
+--------------------------------------------------------------------------------
+- assembleDebug            : BUILD SUCCESSFUL
+- testDebugUnitTest        : 108/108 tests, 0 failures, 0 errors (force-rerun)
+- lintDebug                : 0 errors
+- bundleRelease            : signed AAB (META-INF/PDFALLRO.RSA present)
+- 16 KB page-size          : all native .so LOAD segments aligned at 0x4000
+                             (arm64-v8a verified inside final AAB)
+- Artifact: app/build/outputs/bundle/release/app-release.aab (~94.7 MB, signed)
+
+--------------------------------------------------------------------------------
+4. TIMELINE — ALL 23 COMMITS (newest first)
+--------------------------------------------------------------------------------
+7460726 docs: add tester recruitment kit for the 14-day closed test
+7cff5a9 docs: add Play testing-track checklist (internal + closed, 14-day gate)
+fcc2fee docs: correct developer contact email to dingdonggames@gmail.com
+c95b715 docs: correct developer contact email to dingdonggames@gmail.com
+4be2fb7 docs: use real developer contact (digdongames@gmail.com) in privacy policy
+b3e259e ci: fix GitHub Actions workflow to match project reality
+0d92ff4 docs: add Play App Signing + API fingerprint steps to release checklist
+793805b fix: remove dead UI buttons + wire Settings premium; add closed-testing docs
+f586e31 refactor: make AdMob production ID swap a single-paste operation
+0f42d63 docs: add Play Console submission walkthrough + finalize privacy contact
+4a6c2eb docs: add SETUP.md with verified build environment
+c774783 feat: 16 KB page-size compliance + native resource fixes
+bae9bf2 fix: request READ_EXTERNAL_STORAGE at runtime on API 24-29
+6ec107d fix: resolve lint errors and real code warnings from smoke test
+d8bfd8f perf: fix main-thread I/O, bitmap recycling & font lookup hot path
+d602157 feat: baseline profiles, in-app review, biometric trash gate & N+2 preload
+c89b9a4 docs: add standalone privacy policy page for GitHub Pages hosting
+66013e4 docs: update application class KDoc documentation
+97bdee7 feat: Play Store assets + centralized AdMob IDs
+4e30130 docs: add Google Play Store listing & release checklist
+889ef08 chore: untrack .freebuff client database from git
+3f2ceb3 perf: shrink release APK 47% — per-ABI release filters, drop unused model
+6872c5c feat: feature suite & stability — AI chat, security, converters, monetization
+e286df3 feat: project completion — build, theming, native fixes & APK assembly
+NOTE: commits 4be2fb7 -> fcc2fee -> c95b715 are the email-correction chain
+(digdongames was a typo; final correct contact is dingdonggames@gmail.com).
+
+--------------------------------------------------------------------------------
+5. WHAT IS COMPLETE (code-side — everything possible in code)
+--------------------------------------------------------------------------------
+[ ] 16 KB page-size compliance (NDK r28 + OpenCV 4.11 + LiteRT/TFLite 2.1.6 +
+    aligned libc++_shared) — committed c774783
+[ ] Dead-UI sweep: removed unimplemented toolbar icons (Search/Sort/Multi-select),
+    dead SmartActionBar Sign/Translate chips, dead Tools "Print PDF" card;
+    wired Settings premium banner -> Paywall and Split PDF -> MergeSplitScreen
+[ ] CI: .github/workflows/build.yml rewritten for reality — triggers on master,
+    NDK 28 pin, testDebugUnitTest, chmod +x, keystore.properties written from
+    secrets so the release AAB genuinely signs (secrets hoisted to job-level env)
+[ ] Play Store assets: store-assets/app-icon-512.png, feature-graphic-1024x500.png,
+    screenshots/screenshot-{1..5}.jpg (1080x1920, 9:16)
+[ ] Docs: README.md, SETUP.md (verified env), PLAY_STORE_LISTING.md (title/short/
+    full description, privacy draft, data-safety answers), PLAY_CONSOLE_WALKTHROUGH.md
+    (10-step submission), PLAY_TESTING_CHECKLIST.md (internal + closed testing +
+    paste-ready All Files Access justification), TESTER_RECRUITMENT.md (4
+    recruitment templates + onboarding), docs/index.html (standalone privacy
+    policy page for GitHub Pages), PROJECT_HANDOVER_SPEC.txt (architecture)
+[ ] Release signing verified end-to-end (keystore + signed AAB)
+[ ] 108/108 unit tests green, lint clean, signed AAB 16 KB-aligned
+
+--------------------------------------------------------------------------------
+6. WHAT REMAINS — ALL USER-SIDE (needs credentials/actions I cannot perform)
+--------------------------------------------------------------------------------
+1. CREATE GITHUB REPO + PUSH (blocks privacy-policy hosting)
+   - No remote configured. Attempted push to
+     https://github.com/nizamshaha/pdf-all-rounder -> HTTP 404 (repo not created).
+   - Action: github.com -> New repository -> name "pdf-all-rounder", PUBLIC,
+     do NOT add README/.gitignore/license (all exist).
+   - Then: git remote add origin <url> && git push -u origin master (23 commits)
+2. ENABLE GITHUB PAGES for privacy policy
+   - Repo -> Settings -> Pages -> Deploy from a branch -> master /docs
+   - Policy URL becomes https://<user>.github.io/pdf-all-rounder/
+   - Contact email in policy: dingdonggames@gmail.com (corrected; placeholder
+     [YOUR-PRIVACY-PAGE-URL] still needs the live URL)
+3. PLAY CONSOLE (account EXISTS: dingdonggames@gmail.com)
+   - Create app "PDF All Rounder: Edit & Read" (English US, App, Free)
+   - Internal testing: upload app-release.aab, self-verify on phone
+   - Closed testing: opt into Play App Signing (local keystore = Upload Key),
+     recruit >=12 opted-in testers, hold 14 consecutive days (streak resets if
+     count drops below 12), push 2-3 updates during window
+   - Apply for Production access (3-part questionnaire, review <=7 days)
+   - Forms: Data Safety, IARC rating (expect Everyone), Target audience,
+     All Files Access declaration (justification in PLAY_TESTING_CHECKLIST.md),
+     Advertising ID declaration
+4. ADMOB GO-LIVE (optional before first upload, required before ad-serving)
+   - Swap #1: AdIds.kt -> PRODUCTION_BANNER_AD_UNIT (currently "")
+   - Swap #2: AndroidManifest.xml -> com.google.android.gms.ads.APPLICATION_ID
+     (currently Google test ID ca-app-pub-3940256099942544~3347511713)
+   Both marked with "GO-LIVE SWAP POINT" comments.
+5. GEMINI FINGERPRINT (only if shipping AI chat with a live key)
+   - Play Console -> App integrity -> Play app signing -> copy App Signing Key
+     SHA-1 -> restrict key in Google AI Studio (package com.pdfallrounder.app)
+   - Local upload-key fingerprints for reference:
+     SHA-1   : 0F:DB:FB:3B:2B:4D:AC:A2:4C:8E:53:77:AF:A5:12:09:E9:62:15:43
+     SHA-256 : 72:4C:B6:EF:78:EA:C9:D1:2A:12:54:5B:17:7E:FE:0C:41:78:07:1A:73:
+               C7:28:C2:59:CB:D9:F4:82:A2:77:DC
+6. KNOWN ROADMAP GAPS (documented, deliberately not implemented yet):
+   - Compose UI tests: deps wired (ui-test-junit4, Espresso, test-ext-junit) but
+     zero androidTest files exist; need emulator/device to validate
+   - Adaptive layouts: no WindowSizeClass usage (phone-first; tablet/foldable
+     polish is a v1.1 candidate)
+   - ~10 Tools grid cards still show {} handlers (several map to features that
+     exist elsewhere; product decision pending)
+   - Screenshots best practice: replace branded composites with fresh captures
+
+--------------------------------------------------------------------------------
+7. KEY FILE MAP
+--------------------------------------------------------------------------------
+- app/src/main/AndroidManifest.xml        permissions + AdMob APPLICATION_ID
+- app/build.gradle.kts                    SDK levels, NDK pin, signing, R8
+- app/src/main/java/com/pdfallrounder/app/
+    PDFAllRounderApp.kt                   Application class
+    native/PDFBridge.kt, NativeLibLoader  JNI (all native calls on Dispatchers.IO)
+    data/                                 Room, indexer, export/import, ML
+    domain/                               use cases / models
+    presentation/                         MainActivity + screens + viewmodels
+      ui/ad/AdIds.kt, AdBanner.kt         AdMob (GO-LIVE SWAP POINT here)
+      ui/settings/SettingsScreen.kt       premium banner -> Paywall
+      ui/tools/ToolsScreen.kt             tools grid
+      ui/reader/ReaderScreen.kt + PDFReaderScreen.kt
+      ui/tools/SignatureScreen.kt         signatures
+- benchmark/src/main/.../BaselineProfileGenerator.kt, StartupBenchmark.kt
+- app/src/main/baselineProfiles/baseline-prof.txt
+- .github/workflows/build.yml            CI (fixed 2026-08-05)
+- docs/index.html                        privacy policy (host me!)
+- store-assets/                          icon + feature graphic + 5 screenshots
+- *.md docs                              see section 5 for the full list
+- PROJECT_HANDOVER_SPEC.txt              original architecture knowledge base
+
+--------------------------------------------------------------------------------
+8. CRITICAL RULES FOR ANY FUTURE LLM/AGENT WORKING ON THIS REPO
+--------------------------------------------------------------------------------
+1. ZERO HALLUCINATION: verify class names/signatures in actual files before
+   writing code; never invent APIs or dependencies.
+2. READ BEFORE WRITE: inspect build.gradle.kts, CMakeLists.txt, manifest first.
+3. NATIVE SAFETY: free FPDF_DOCUMENT/PAGE/BITMAP in try-finally/RAII; recycle
+   Android bitmaps after OCR/render; synchronize native caches.
+4. CONCURRENCY: no file I/O, PDF rendering, or ML on Dispatchers.Main — use
+   Dispatchers.IO / Dispatchers.Default.
+5. VERIFICATION LOOP: after ANY code change run
+     ./gradlew :app:assembleDebug
+     ./gradlew :app:testDebugUnitTest
+   (add JAVA_HOME="/c/Program Files/Microsoft/jdk-21.0.12.8-hotspot" on Windows
+   shells). Do not mark complete until green.
+6. GIT: do not commit unless asked; never stage unrelated files; branch is
+   "master"; no remote yet; .freebuff/ and .build-tools/ are gitignored.
+7. The signed AAB must keep the SAME keystore for future updates (never
+   regenerate release-keystore.jks).
+================================================================================
+END OF BRIEF — hand this file to any LLM to continue work with full context.
+================================================================================

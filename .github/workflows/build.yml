@@ -2,9 +2,9 @@ name: Build PDF All Rounder
 
 on:
   push:
-    branches: [main, develop]
+    branches: [master]
   pull_request:
-    branches: [main]
+    branches: [master]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -13,11 +13,22 @@ concurrency:
 env:
   JAVA_TOOL_OPTIONS: -Xmx6g
   GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true
+  # Project pins NDK 28.0.13004108 in app/build.gradle.kts (required for
+  # 16 KB page-size compliance) — keep in sync if the pin changes.
+  NDK_VERSION: 28.0.13004108
 
 jobs:
   build:
     name: Build AAB Release
     runs-on: ubuntu-latest
+
+    # Secrets are hoisted to job-level env so the step `if:` below can
+    # reference them reliably (step-level env is not guaranteed in `if`).
+    env:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_STORE_PASSWORD: ${{ secrets.KEYSTORE_STORE_PASSWORD }}
+      KEYSTORE_KEY_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
+      KEYSTORE_KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
 
     steps:
       - name: Checkout
@@ -38,28 +49,28 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ env.ANDROID_HOME }}/ndk
-          key: ${{ runner.os }}-ndk-v2
+          key: ${{ runner.os }}-ndk-${{ env.NDK_VERSION }}
 
       - name: Install Android SDK & NDK
         uses: android-actions/setup-android@v3
         with:
           cmdline-tools-version: 11076708
-          ndk-version: 26.1.10909125
+          ndk-version: ${{ env.NDK_VERSION }}
           cmake-version: 3.22.1
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build Release AAB
-        run: ./gradlew :app:bundleRelease --no-daemon --stacktrace
-
-      - name: Sign Release AAB (if keystore available)
+      - name: Restore release keystore (if secret provided)
         if: ${{ env.KEYSTORE_BASE64 != '' }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > /tmp/keystore.jks
-          cp /tmp/keystore.jks app/release-keystore.jks
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          echo "$KEYSTORE_BASE64" | base64 -d > app/release-keystore.jks
+          printf 'storeFile=app/release-keystore.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$KEYSTORE_STORE_PASSWORD" "$KEYSTORE_KEY_ALIAS" "$KEYSTORE_KEY_PASSWORD" \
+            > app/keystore.properties
+
+      - name: Build Release AAB
+        run: ./gradlew :app:bundleRelease --no-daemon --stacktrace
 
       - name: Upload AAB Artifact
         uses: actions/upload-artifact@v4
@@ -81,9 +92,12 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           cmdline-tools-version: 11076708
+          ndk-version: ${{ env.NDK_VERSION }}
           cmake-version: 3.22.1
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
       - name: Run Lint
-        run: ./gradlew :app:lintRelease --no-daemon
+        run: ./gradlew :app:lintDebug --no-daemon
 
   test:
     name: Unit Tests
@@ -98,6 +112,9 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           cmdline-tools-version: 11076708
+          ndk-version: ${{ env.NDK_VERSION }}
           cmake-version: 3.22.1
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
       - name: Run Unit Tests
-        run: ./gradlew :app:testReleaseUnitTest --no-daemon
+        run: ./gradlew :app:testDebugUnitTest --no-daemon

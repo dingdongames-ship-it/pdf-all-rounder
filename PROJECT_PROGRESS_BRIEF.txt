@@ -1,6 +1,6 @@
 ================================================================================
 PDF ALL ROUNDER — COMPLETE PROJECT PROGRESS BRIEF (FOR LLM HANDOVER)
-Generated: 2026-08-05 | Branch: master | Working tree: CLEAN | 23 commits
+Generated: 2026-08-05 | Branch: main (renamed from master) | Working tree: CLEAN | 25 commits
 ================================================================================
 
 PURPOSE OF THIS FILE
@@ -220,7 +220,8 @@ NOTE: commits 4be2fb7 -> fcc2fee -> c95b715 are the email-correction chain
    (add JAVA_HOME="/c/Program Files/Microsoft/jdk-21.0.12.8-hotspot" on Windows
    shells). Do not mark complete until green.
 6. GIT: do not commit unless asked; never stage unrelated files; branch is
-   "master"; no remote yet; .freebuff/ and .build-tools/ are gitignored.
+   "main"; remote origin = https://github.com/dingdonggames-ship-it/pdf-all-rounder.git;
+   .freebuff/ and .build-tools/ are gitignored.
 7. The signed AAB must keep the SAME keystore for future updates (never
    regenerate release-keystore.jks).
 ================================================================================

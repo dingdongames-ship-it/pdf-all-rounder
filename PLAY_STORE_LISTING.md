@@ -135,7 +135,7 @@ accesses and how it is handled.
    constitutes acceptance.
 
 10. CONTACT
-   Questions: dingdonggames@gmail.com / [YOUR-PRIVACY-PAGE-URL]
+   Questions: dingdonggames@gmail.com / https://dingdongames-ship-it.github.io/pdf-all-rounder/
 ```
 
 ---

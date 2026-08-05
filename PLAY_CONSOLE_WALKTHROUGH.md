@@ -4,6 +4,9 @@
 > Tick boxes as you complete each step. All copy text lives in `PLAY_STORE_LISTING.md`;
 > all graphics live in `store-assets/`.
 
+> 📋 For the **Internal → Closed testing track** (exact tester steps, opt-in flow,
+> paste-ready All Files Access justification), see **`PLAY_TESTING_CHECKLIST.md`**.
+
 **Artifacts (all verified):**
 - AAB: `app/build/outputs/bundle/release/app-release.aab` (94.6 MB, signed)
 - Icon: `store-assets/app-icon-512.png` (512×512)

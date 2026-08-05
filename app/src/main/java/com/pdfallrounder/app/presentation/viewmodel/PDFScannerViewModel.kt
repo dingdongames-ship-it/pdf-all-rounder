@@ -141,10 +141,17 @@ class PDFScannerViewModel(
         viewModelScope.launch {
             _activeFilter.value = filter
             _isCapturing.value = true
+            val previous = _capturedPages.value
             val processed = withContext(ioDispatcher) {
-                _capturedPages.value.map { ScanFilterUtil.apply(it, filter) }
+                previous.map { ScanFilterUtil.apply(it, filter) }
             }
             _capturedPages.value = processed
+            // Recycle only bitmaps that were actually replaced — the NONE filter
+            // keeps the same instances, and recycling a bitmap still in the new
+            // list would orphan it and crash the next Compose draw.
+            val kept = processed.toSet()
+            previous.filterNot { it in kept }
+                .forEach { if (!it.isRecycled) it.recycle() }
             _isCapturing.value = false
         }
     }
@@ -153,8 +160,11 @@ class PDFScannerViewModel(
     fun removePage(index: Int) {
         val current = _capturedPages.value.toMutableList()
         if (index in current.indices) {
-            current.removeAt(index)
+            val removed = current.removeAt(index)
             _capturedPages.value = current
+            // No longer in state — safe to release the pixel buffer immediately
+            // (the old list is dropped by the collector synchronously on Main).
+            if (!removed.isRecycled) removed.recycle()
         }
     }
 
@@ -204,12 +214,17 @@ class PDFScannerViewModel(
 
     /** Clear all captured pages. */
     fun clearPages() {
+        val old = _capturedPages.value
         _capturedPages.value = emptyList()
+        old.forEach { if (!it.isRecycled) it.recycle() }
         _statusMessage.value = ""
     }
 
     override fun onCleared() {
         super.onCleared()
+        // Recycle any remaining captured pages — safe at teardown because no
+        // Compose frame is drawing once the scanner screen is destroyed.
+        _capturedPages.value.forEach { if (!it.isRecycled) it.recycle() }
         if (recognizerDelegate.isInitialized()) {
             recognizer.close()
         }

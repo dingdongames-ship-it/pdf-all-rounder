@@ -753,10 +753,13 @@ class PDFEditorViewModel : ViewModel() {
         }
     }
 
+    /** Delete the auto-save temp file off the main thread. */
     private fun deleteAutoSaveFile() {
-        if (autoSaveFilePath.isNotEmpty()) {
-            File(autoSaveFilePath).delete()
-            autoSaveFilePath = ""
+        if (autoSaveFilePath.isEmpty()) return
+        val path = autoSaveFilePath
+        autoSaveFilePath = ""
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { File(path).delete() }
         }
     }
 

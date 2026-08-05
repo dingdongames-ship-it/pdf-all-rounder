@@ -1043,40 +1043,43 @@ Java_com_pdfallrounder_app_native_PDFBridge_nativeGetPageFonts(
     std::vector<std::string> flat;
     int objCount = FPDFPage_CountObjects(page.get());
 
-    for (int i = 0; i < objCount; i++) {
-        FPDF_PAGEOBJECT obj = FPDFPage_GetObject(page.get(), i);
-        if (!obj) continue;
-
-        int type = FPDFPageObj_GetType(obj);
-        if (type != FPDF_PAGEOBJ_TEXT) continue;
-
-        // Get font name via the text object's text page
-        FPDF_TEXTPAGE textPage = FPDFText_LoadPage(page.get());
-        if (!textPage) continue;
-
-        // Get font size using FPDFText_GetFontSize
-        // We use char-level font info from the text page
+    // Load the page's text page ONCE — it covers every text object on the page.
+    // (Previously this was loaded and closed inside the per-object loop, which
+    // caused O(objects) load/close churn on pages with many text objects.)
+    FPDF_TEXTPAGE textPage = FPDFText_LoadPage(page.get());
+    if (textPage) {
         int charCount = FPDFText_CountChars(textPage);
-        std::string lastFontName;
-        double lastFontSize = 0.0;
 
-        for (int c = 0; c < charCount; c++) {
-            unsigned long nameLen = FPDFText_GetFontInfo(textPage, c, nullptr, 0, nullptr);
-            if (nameLen > 0) {
-                std::vector<char> fontName(nameLen + 1, 0);
-                FPDFText_GetFontInfo(textPage, c, fontName.data(),
-                                     static_cast<unsigned long>(fontName.size()), nullptr);
-                std::string currentFont(fontName.data());
-                double currentSize = FPDFText_GetFontSize(textPage, c);
+        for (int i = 0; i < objCount; i++) {
+            FPDF_PAGEOBJECT obj = FPDFPage_GetObject(page.get(), i);
+            if (!obj) continue;
 
-                if (currentFont != lastFontName ||
-                    std::abs(currentSize - lastFontSize) > 0.5) {
-                    flat.push_back(currentFont);
-                    char szBuf[16];
-                    snprintf(szBuf, sizeof(szBuf), "%.1f", currentSize);
-                    flat.push_back(std::string(szBuf));
-                    lastFontName = currentFont;
-                    lastFontSize = currentSize;
+            int type = FPDFPageObj_GetType(obj);
+            if (type != FPDF_PAGEOBJ_TEXT) continue;
+
+            // Get font size using FPDFText_GetFontSize
+            // We use char-level font info from the text page
+            std::string lastFontName;
+            double lastFontSize = 0.0;
+
+            for (int c = 0; c < charCount; c++) {
+                unsigned long nameLen = FPDFText_GetFontInfo(textPage, c, nullptr, 0, nullptr);
+                if (nameLen > 0) {
+                    std::vector<char> fontName(nameLen + 1, 0);
+                    FPDFText_GetFontInfo(textPage, c, fontName.data(),
+                                         static_cast<unsigned long>(fontName.size()), nullptr);
+                    std::string currentFont(fontName.data());
+                    double currentSize = FPDFText_GetFontSize(textPage, c);
+
+                    if (currentFont != lastFontName ||
+                        std::abs(currentSize - lastFontSize) > 0.5) {
+                        flat.push_back(currentFont);
+                        char szBuf[16];
+                        snprintf(szBuf, sizeof(szBuf), "%.1f", currentSize);
+                        flat.push_back(std::string(szBuf));
+                        lastFontName = currentFont;
+                        lastFontSize = currentSize;
+                    }
                 }
             }
         }

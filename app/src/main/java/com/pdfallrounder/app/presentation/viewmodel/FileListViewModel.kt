@@ -9,6 +9,7 @@ import com.pdfallrounder.app.data.local.db.TrashEntity
 import com.pdfallrounder.app.data.repository.PDFRepository
 import com.pdfallrounder.app.domain.model.PDFDocument
 import com.pdfallrounder.app.presentation.permission.StoragePermissionHelper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class FileListViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -109,14 +111,14 @@ class FileListViewModel(application: Application) : AndroidViewModel(application
     /** Move a document to the recycle bin (moves file to .trash, removes from index). */
     fun moveToTrash(document: PDFDocument) {
         viewModelScope.launch {
-            val ctx = getApplication<Application>()
-            val trashDir = java.io.File(ctx.filesDir, ".trash")
-            trashDir.mkdirs()
-
-            val original = java.io.File(document.path)
+            val trashDir = java.io.File(getApplication<Application>().filesDir, ".trash")
             val trashFile = java.io.File(trashDir, "${System.currentTimeMillis()}_${document.fileName}")
 
-            val moved = original.renameTo(trashFile)
+            // File I/O happens on the IO dispatcher — never on the main thread.
+            val moved = withContext(Dispatchers.IO) {
+                trashDir.mkdirs()
+                java.io.File(document.path).renameTo(trashFile)
+            }
             if (moved) {
                 repository.addToTrash(
                     TrashEntity(
@@ -138,8 +140,10 @@ class FileListViewModel(application: Application) : AndroidViewModel(application
     private fun purgeExpiredTrash() {
         viewModelScope.launch {
             val expired = repository.getExpiredTrash()
-            for (entry in expired) {
-                java.io.File(entry.trashPath).delete()
+            withContext(Dispatchers.IO) {
+                for (entry in expired) {
+                    java.io.File(entry.trashPath).delete()
+                }
             }
             repository.purgeExpiredTrash()
         }

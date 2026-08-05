@@ -1,10 +1,6 @@
 package com.pdfallrounder.app
 
 import android.app.Application
-import androidx.profileinstaller.ProfileVerifier
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
 import com.pdfallrounder.app.data.local.db.PDFDatabase
 
 import com.pdfallrounder.app.native.NativeLibLoader

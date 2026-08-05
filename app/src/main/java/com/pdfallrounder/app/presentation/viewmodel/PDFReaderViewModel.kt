@@ -152,14 +152,29 @@ class PDFReaderViewModel : ViewModel() {
     private val _thumbnails = MutableStateFlow<List<Bitmap?>>(emptyList())
     val thumbnails: StateFlow<List<Bitmap?>> = _thumbnails.asStateFlow()
 
-    /** LRU thumbnail cache — keeps at most 20 rendered thumbnails. */
+    /**
+     * LRU thumbnail cache — keeps at most 20 rendered thumbnails.
+     * Thumbnails are also referenced by the [_thumbnails] state list, so they
+     * are recycled only at teardown (see [onCleared]) — never on eviction,
+     * to avoid recycling a bitmap that Compose is still drawing.
+     */
     private val thumbnailCache = object : LinkedHashMap<Int, Bitmap>(20, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Bitmap>): Boolean = size > 20
     }
 
-    /** LRU Page Cache — keeps at most 5 full-res page bitmaps for instant flipping. */
+    /**
+     * LRU Page Cache — keeps at most 5 full-res page bitmaps for instant flipping.
+     * The currently displayed page is always the most-recently-used entry, so the
+     * evicted (eldest) page is never the one on screen — safe to recycle here.
+     */
     private val pageBitmapCache = object : LinkedHashMap<Int, Bitmap>(5, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Bitmap>): Boolean = size > 5
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Bitmap>): Boolean {
+            if (size > 5) {
+                eldest.value.recycle()
+                return true
+            }
+            return false
+        }
     }
 
     /** Render thumbnails for all pages at ~100px wide. Call after document opens. */
@@ -750,7 +765,11 @@ class PDFReaderViewModel : ViewModel() {
 
     /** Clear extracted images. */
     fun clearExtractedImages() {
+        val old = _extractedImages.value
         _extractedImages.value = emptyList()
+        // Release the full-res embedded-image pixel buffers now that they are
+        // no longer in state (old list is dropped synchronously on Main).
+        old.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
     }
 
     /** Save an extracted image to the gallery or cache. Returns the saved file path. */
@@ -1298,6 +1317,15 @@ class PDFReaderViewModel : ViewModel() {
             textPageHandles.values.forEach { PDFBridge.nativeCloseTextPage(it) }
             textPageHandles.clear()
         }
+        // Recycle all bitmap caches — safe here because no Compose frame is
+        // drawing once the ViewModel (and its screen) is destroyed.
+        synchronized(pageBitmapCache) {
+            pageBitmapCache.values.forEach { it.recycle() }
+            pageBitmapCache.clear()
+        }
+        thumbnailCache.values.forEach { it.recycle() }
+        thumbnailCache.clear()
+        _extractedImages.value.forEach { it.bitmap.recycle() }
         ttsEngine?.shutdown()
         viewModelScope.launch {
             renderer.releaseAllPages()

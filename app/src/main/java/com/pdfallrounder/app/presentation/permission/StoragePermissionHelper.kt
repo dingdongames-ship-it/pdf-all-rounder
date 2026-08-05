@@ -25,10 +25,21 @@ object StoragePermissionHelper {
         }
     }
 
-    /** Build an intent that opens the system "All files access" settings page. */
+    /**
+     * Build an intent that opens the system "All files access" settings page on
+     * API 30+; on older versions (which lack that page) fall back to the app's
+     * application-info settings screen.
+     */
     fun createSettingsIntent(context: Context): Intent {
-        return Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-            data = android.net.Uri.parse("package:${context.packageName}")
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                data = android.net.Uri.parse("package:${context.packageName}")
+            }
+        } else {
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:${context.packageName}")
+            )
         }
     }
 }

@@ -103,6 +103,9 @@ class AnnotationOverlay @JvmOverloads constructor(
 
     // ── In-progress gesture ──
     private val currentPoints = mutableListOf<Pair<Float, Float>>()
+    // Reused across draw calls (rewound before each stroke) to avoid
+    // per-frame object allocations during onDraw.
+    private val strokePath = android.graphics.Path()
 
     // ── Paints ──
 
@@ -303,12 +306,11 @@ class AnnotationOverlay @JvmOverloads constructor(
 
         // Draw in-progress stroke
         if (currentPoints.size > 1 && toolMode == ToolMode.DRAW) {
-            val path = android.graphics.Path().apply {
-                currentPoints.forEachIndexed { i, (x, y) ->
-                    if (i == 0) moveTo(x, y) else lineTo(x, y)
-                }
+            strokePath.rewind()
+            currentPoints.forEachIndexed { i, (x, y) ->
+                if (i == 0) strokePath.moveTo(x, y) else strokePath.lineTo(x, y)
             }
-            canvas.drawPath(path, strokePaint)
+            canvas.drawPath(strokePath, strokePaint)
         }
 
         // Draw in-progress highlight / underline / strikethrough

@@ -2,6 +2,7 @@ package com.pdfallrounder.app.presentation
 
 import android.app.Activity
 import android.content.Context
+import java.lang.ref.WeakReference
 import com.google.android.play.core.review.ReviewManagerFactory
 
 /**
@@ -21,9 +22,20 @@ object InAppReviewManager {
     private const val KEY_LAST_PROMPT_MS = "last_prompt_ms"
     private const val MIN_INTERVAL_MS = 30L * 24 * 60 * 60 * 1000
 
-    /** The currently resumed activity, maintained by MainActivity. */
+    /**
+     * The currently resumed activity, maintained by MainActivity. Held via a
+     * [WeakReference] so the singleton never keeps an Activity (and its whole
+     * view hierarchy) alive — the stale-activity guard in [maybeLaunchReview]
+     * already prevents launching on a backgrounded/finished activity.
+     */
     @Volatile
-    var currentActivity: Activity? = null
+    private var activityRef: WeakReference<Activity>? = null
+
+    var currentActivity: Activity?
+        get() = activityRef?.get()
+        set(value) {
+            activityRef = if (value != null) WeakReference(value) else null
+        }
 
     /** Attempt to show the review dialog; safe to call from any thread. */
     fun maybeLaunchReview() {

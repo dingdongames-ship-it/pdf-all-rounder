@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.MergeType
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.automirrored.filled.TextSnippet
 import androidx.compose.material.icons.filled.*
@@ -309,7 +310,7 @@ private fun QuickToolsRow(
         )
         ToolCard(
             title = "Merge",
-            icon = Icons.Filled.MergeType,
+            icon = Icons.AutoMirrored.Filled.MergeType,
             color = Color(0xFF2196F3),
             modifier = Modifier.weight(1f),
             onClick = onOpenMerge

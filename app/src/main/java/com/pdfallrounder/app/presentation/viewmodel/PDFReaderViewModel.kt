@@ -177,6 +177,32 @@ class PDFReaderViewModel : ViewModel() {
         }
     }
 
+    // The cache is shared by the current-page render, the ±1 adjacent preloader
+    // and the ±2 look-ahead preloader (each on its own coroutine), so every
+    // access is serialized on the map instance to avoid LinkedHashMap corruption.
+    private fun cachedPageBitmap(page: Int): Bitmap? =
+        synchronized(pageBitmapCache) { pageBitmapCache[page] }
+
+    private fun isPageCached(page: Int): Boolean =
+        synchronized(pageBitmapCache) { pageBitmapCache.containsKey(page) }
+
+    private fun cachePageBitmap(page: Int, bmp: Bitmap) {
+        synchronized(pageBitmapCache) {
+            val replaced = pageBitmapCache.put(page, bmp)
+            // A concurrent preloader may have rendered the same page first —
+            // recycle the loser instead of leaking its pixel buffer. Never
+            // recycle the bitmap currently published to _pageBitmap: a slow
+            // preloader finishing after renderCurrentPage must not recycle the
+            // very frame Compose is drawing (MutableStateFlow.value is safe to
+            // read here).
+            if (replaced != null && replaced !== bmp && !replaced.isRecycled &&
+                replaced !== _pageBitmap.value
+            ) {
+                replaced.recycle()
+            }
+        }
+    }
+
     /** Render thumbnails for all pages at ~100px wide. Call after document opens. */
     fun renderAllThumbnails() {
         viewModelScope.launch {
@@ -345,7 +371,7 @@ class PDFReaderViewModel : ViewModel() {
             // Predictive Pre-Rendering: render two pages ahead and behind into memory
             val neighbors = listOf(centerPage - 2, centerPage - 1, centerPage + 1, centerPage + 2)
             for (p in neighbors) {
-                if (p in 0 until renderer.pageCount && !pageBitmapCache.containsKey(p)) {
+                if (p in 0 until renderer.pageCount && !isPageCached(p)) {
                     val size = renderer.getPageSize(p)
                     if (size.first > 0) {
                         val scale = _zoom.value
@@ -354,7 +380,7 @@ class PDFReaderViewModel : ViewModel() {
                         
                         val bmp = renderer.renderPage(p, w, h)
                         if (bmp != null) {
-                            pageBitmapCache[p] = bmp
+                            cachePageBitmap(p, bmp)
                         }
                     }
                 }
@@ -1327,7 +1353,7 @@ class PDFReaderViewModel : ViewModel() {
         thumbnailCache.clear()
         _extractedImages.value.forEach { it.bitmap.recycle() }
         ttsEngine?.shutdown()
-        viewModelScope.launch {
+        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
             renderer.releaseAllPages()
             renderer.close()
         }
@@ -1340,9 +1366,10 @@ class PDFReaderViewModel : ViewModel() {
         heightPx: Int = 0
     ) {
         val page = _currentPage.value
-        val cached = pageBitmapCache[page]
+        val cached = cachedPageBitmap(page)
         if (cached != null) {
             _pageBitmap.value = cached
+            preloadAdjacentPages()
             return
         }
 
@@ -1356,13 +1383,35 @@ class PDFReaderViewModel : ViewModel() {
             
             val bitmap = renderer.renderPage(page, w, h)
             if (bitmap != null) {
-                pageBitmapCache[page] = bitmap
+                cachePageBitmap(page, bitmap)
             }
             _pageBitmap.value = bitmap
+            preloadAdjacentPages()
         } catch (e: Exception) {
             _error.value = e.message
         } finally {
             _isLoading.value = false
+        }
+    }
+
+    private fun preloadAdjacentPages() {
+        val total = _pageCount.value
+        if (total <= 1) return
+        val current = _currentPage.value
+        val neighbors = listOf(current + 1, current - 1).filter { it in 0 until total }
+        viewModelScope.launch(Dispatchers.IO) {
+            for (p in neighbors) {
+                if (!isPageCached(p)) {
+                    val size = renderer.getPageSize(p)
+                    val scale = _zoom.value
+                    val w = (size.first * scale).toInt().coerceAtLeast(1)
+                    val h = (size.second * scale).toInt().coerceAtLeast(1)
+                    val bmp = renderer.renderPage(p, w, h)
+                    if (bmp != null) {
+                        cachePageBitmap(p, bmp)
+                    }
+                }
+            }
         }
     }
 

@@ -31,15 +31,19 @@ mlkit-text = "16.0.1"
 mlkit-translate = "17.0.3"
 
 # ── AI & ML ──
-tensorflow-lite = "2.16.1"
-tensorflow-lite-support = "0.4.4"
+# TensorFlow Lite was renamed to LiteRT. litert keeps the org.tensorflow.lite
+# packages (Interpreter, etc.) but ships 16 KB-aligned native libs, which is
+# required for Android 15+ 16 KB page-size devices / Play Store compliance.
+litert = "2.1.6"
+litert-support = "0.1.0"
 google-generative-ai = "0.9.0"
 
 # ── Document Generation ──
 itext = "5.5.13.3"
 
 # ── Image Processing ──
-opencv = "4.9.0"
+# OpenCV 4.11.0 ships 16 KB-aligned native libs (Android 15+ requirement).
+opencv = "4.11.0"
 coil = "2.6.0"
 
 # ── Monetization ──
@@ -109,14 +113,11 @@ androidx-camerax-lifecycle = { group = "androidx.camera", name = "camera-lifecyc
 androidx-camerax-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
 
 # ── AI & ML ──
-# tensorflow-lite-support 0.4.4 is split into a stub (`tensorflow-lite-support`) and the
-# real classes (`tensorflow-lite-support-api`); both declare the same namespace, which AGP 9
-# rejects at manifest merge. Depend on the -api artifact directly.
-# tensorflow-lite-gpu is intentionally absent: its 2.16.1 AAR references GpuDelegateFactory
-# (a separate -api artifact with the same namespace) which R8 cannot resolve — and the GPU
-# delegate is unused (CPU inference).
-tensorflow-lite = { group = "org.tensorflow", name = "tensorflow-lite", version.ref = "tensorflow-lite" }
-tensorflow-lite-support-api = { group = "org.tensorflow", name = "tensorflow-lite-support-api", version.ref = "tensorflow-lite-support" }
+# LiteRT (formerly TFLite) — the litert AAR depends on litert-api (which carries
+# org.tensorflow.lite.TensorFlowLite init). litert-support-api provides
+# org.tensorflow.lite.support.common.FileUtil used by EdgeDetector.
+litert = { group = "com.google.ai.edge.litert", name = "litert", version.ref = "litert" }
+litert-support-api = { group = "com.google.ai.edge.litert", name = "litert-support-api", version.ref = "litert-support" }
 google-generative-ai = { group = "com.google.ai.client.generativeai", name = "generativeai", version.ref = "google-generative-ai" }
 
 # ── Document Generation ──

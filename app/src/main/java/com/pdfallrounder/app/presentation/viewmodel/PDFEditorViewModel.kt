@@ -679,7 +679,7 @@ class PDFEditorViewModel : ViewModel() {
 
     override fun onCleared() {
         super.onCleared()
-        viewModelScope.launch { renderer.close() }
+        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { renderer.close() }
     }
 
     // ── Internals ──

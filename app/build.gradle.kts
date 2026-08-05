@@ -49,13 +49,24 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
+        // Officially documented 16 KB page-size opt-in for the native build.
+        // NDK r28 aligns by default, but this keeps alignment enforced if the
+        // NDK is ever downgraded. (Linker flags live in CMakeLists.txt.)
+        externalNativeBuild {
+            cmake {
+                arguments += listOf("-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
+            }
+        }
+
         // Gemini API key (optional, from local.properties / env). Empty in CI.
         buildConfigField("String", "GEMINI_API_KEY", "\"${geminiApiKey()}\"")
     }
 
-    // Pin the installed NDK r26.1 — AGP 9.x defaults to NDK r28c which is
-    // not installed on this machine (avoids an automatic ~600MB download).
-    ndkVersion = "26.1.10909125"
+    // NDK r28 — required for 16 KB page-size compliance: r28 compiles CMake
+    // output aligned to 16 KB by default and ships a 16 KB-aligned libc++_shared.
+    // NOTE: this exact version must be pre-installed via SDK Manager (it is not
+    // auto-downloaded by AGP; a fresh machine must install NDK 28.0.13004108).
+    ndkVersion = "28.0.13004108"
 
     // App Bundle — final output is .aab
     bundle {
@@ -174,10 +185,24 @@ dependencies {
     implementation(libs.androidx.camerax.lifecycle)
     implementation(libs.androidx.camerax.view)
 
-    // ── TFLite (CPU inference; the GPU delegate artifact is a stub that references a
-    //    separate -api namespace and is not used — dropped to keep R8 + manifest clean) ──
-    implementation(libs.tensorflow.lite)
-    implementation(libs.tensorflow.lite.support.api)
+    // ── LiteRT (formerly TFLite) — CPU inference for the scanner's edge-detection model.
+    //    litert and litert-api both declare manifest package com.google.ai.edge.litert,
+    //    so AGP's manifest merger rejects them as a pair. litert-api carries only Java
+    //    classes (TensorFlowLite, InterpreterApi) with no native libs/resources, so its
+    //    classes.jar is repackaged as a plain jar in app/libs/ (no manifest → no conflict).
+    //    REGENERATION: when bumping the litert version, re-extract classes.jar from
+    //    com.google.ai.edge.litert:litert-api:<new-version>.aar into app/libs/ and rename
+    //    it litert-api-<version>.jar — then update the files() path below.
+    implementation(libs.litert) {
+        exclude(group = "com.google.ai.edge.litert", module = "litert-api")
+    }
+    implementation(files("libs/litert-api-2.1.6.jar"))
+    // support-api 0.1.0 transitively pulls litert-api:0.1.0 (same manifest package →
+    // namespace conflict + duplicate classes vs the local jar); exclude it — the 2.1.6
+    // jar above provides the classes it needs.
+    implementation(libs.litert.support.api) {
+        exclude(group = "com.google.ai.edge.litert", module = "litert-api")
+    }
 
     // ── Gemini AI ──
     implementation(libs.google.generative.ai)

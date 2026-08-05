@@ -1,6 +1,6 @@
 package com.pdfallrounder.app.benchmark
 
-import androidx.benchmark.macro.BaselineProfileRule
+import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.StartupTimingMetric

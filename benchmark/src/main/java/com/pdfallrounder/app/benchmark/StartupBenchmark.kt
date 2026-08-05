@@ -1,7 +1,7 @@
 package com.pdfallrounder.app.benchmark
 
 import androidx.benchmark.macro.CompilationMode
-import androidx.benchmark.macro.MacrobenchmarkRule
+import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.StartupTimingMetric
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -26,7 +26,7 @@ class StartupBenchmark {
     val benchmarkRule = MacrobenchmarkRule()
 
     @Test
-    fun startupNoCompilation() = benchmarkRule.measure(
+    fun startupNoCompilation() = benchmarkRule.measureRepeated(
         packageName = "com.pdfallrounder.app",
         metrics = listOf(StartupTimingMetric()),
         compilationMode = CompilationMode.None(),
@@ -38,7 +38,7 @@ class StartupBenchmark {
     }
 
     @Test
-    fun startupWithBaselineProfile() = benchmarkRule.measure(
+    fun startupWithBaselineProfile() = benchmarkRule.measureRepeated(
         packageName = "com.pdfallrounder.app",
         metrics = listOf(StartupTimingMetric()),
         compilationMode = CompilationMode.Full(),

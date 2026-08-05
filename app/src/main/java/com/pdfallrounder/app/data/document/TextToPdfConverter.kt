@@ -45,6 +45,7 @@ object TextToPdfConverter {
 
         val wrapped = wrapLines(normalized, paint, contentWidth)
         var allOk = true
+        var pagesAdded = 0
         var index = 0
 
         while (index < wrapped.size) {
@@ -67,11 +68,18 @@ object TextToPdfConverter {
 
             if (!PDFBridge.nativeAddPageFromImage(docHandle, PAGE_WIDTH, PAGE_HEIGHT, pixels)) {
                 allOk = false
+            } else {
+                pagesAdded++
             }
             index = end
         }
 
-        return allOk && PDFBridge.nativeSaveNewDocument(docHandle, outputPath)
+        return if (allOk && pagesAdded > 0) {
+            PDFBridge.nativeSaveNewDocument(docHandle, outputPath)
+        } else {
+            PDFBridge.nativeCloseDocument(docHandle)
+            false
+        }
     }
 
     /** Wrap [text] into lines that fit [maxWidth] px, hard-splitting over-wide words. */

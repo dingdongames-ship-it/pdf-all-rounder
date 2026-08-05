@@ -2,7 +2,7 @@ package com.pdfallrounder.app.data.repository
 
 import android.content.Context
 import androidx.security.crypto.EncryptedFile
-import androidx.security.crypto.MasterKeys
+import androidx.security.crypto.MasterKey
 import java.io.File
 import java.io.FileOutputStream
 
@@ -11,7 +11,9 @@ import java.io.FileOutputStream
  */
 class SecurityRepository(private val context: Context) {
 
-    private val masterKeyAlias = MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC)
+    private val masterKey = MasterKey.Builder(context)
+        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+        .build()
 
     /** Write data to an encrypted file in the app's internal storage. */
     fun writeEncryptedFile(fileName: String, data: ByteArray) {
@@ -19,9 +21,9 @@ class SecurityRepository(private val context: Context) {
         if (file.exists()) file.delete()
 
         val encryptedFile = EncryptedFile.Builder(
-            file,
             context,
-            masterKeyAlias,
+            file,
+            masterKey,
             EncryptedFile.FileEncryptionScheme.AES256_GCM_HKDF_4KB
         ).build()
 
@@ -35,9 +37,9 @@ class SecurityRepository(private val context: Context) {
 
         return try {
             val encryptedFile = EncryptedFile.Builder(
-                file,
                 context,
-                masterKeyAlias,
+                file,
+                masterKey,
                 EncryptedFile.FileEncryptionScheme.AES256_GCM_HKDF_4KB
             ).build()
 

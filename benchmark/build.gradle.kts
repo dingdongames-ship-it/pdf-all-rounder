@@ -19,6 +19,11 @@ android {
 
     // The module under test — benchmarks and baseline-profile generation run against :app
     targetProjectPath = ":app"
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
 }
 
 kotlin {
@@ -33,4 +38,5 @@ dependencies {
     implementation(libs.androidx.benchmark.macro)
     implementation(libs.androidx.test.ext.junit)
     implementation(libs.androidx.test.runner)
+    implementation("androidx.test.uiautomator:uiautomator:2.3.0")
 }

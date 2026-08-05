@@ -41,6 +41,15 @@ target_link_libraries(
     pdfium
 )
 
+# ── 16 KB page size support (Android 15+ / Play requirement) ──
+# Align ELF LOAD segments to 16 KB so the library loads on 16 KB-page devices.
+# NDK r28+ does this by default; r27 and lower need the explicit flags.
+target_link_options(
+    pdf_all_rounder_native PRIVATE
+    "-Wl,-z,max-page-size=16384"
+    "-Wl,-z,common-page-size=16384"
+)
+
 # ── ABI-specific PDFium library path ──
 set_target_properties(
     pdfium PROPERTIES

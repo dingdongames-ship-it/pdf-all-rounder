@@ -17,6 +17,7 @@ object ImageToPdfConverter {
         if (docHandle == 0L) return false
 
         var allOk = true
+        var pagesAdded = 0
         for (path in imagePaths) {
             val bitmap = BitmapFactory.decodeFile(path) ?: continue
             
@@ -31,9 +32,16 @@ object ImageToPdfConverter {
 
             if (!PDFBridge.nativeAddPageFromImage(docHandle, w, h, pixels)) {
                 allOk = false
+            } else {
+                pagesAdded++
             }
         }
 
-        return allOk && PDFBridge.nativeSaveNewDocument(docHandle, outputPath)
+        return if (allOk && pagesAdded > 0) {
+            PDFBridge.nativeSaveNewDocument(docHandle, outputPath)
+        } else {
+            PDFBridge.nativeCloseDocument(docHandle)
+            false
+        }
     }
 }

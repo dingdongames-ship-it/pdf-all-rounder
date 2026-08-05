@@ -1,7 +1,9 @@
 package com.pdfallrounder.app.presentation.permission
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
@@ -17,11 +19,10 @@ object StoragePermissionHelper {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             Environment.isExternalStorageManager()
         } else {
-            // Pre-Android 11 uses the normal READ/WRITE_EXTERNAL_STORAGE path;
-            // those permissions are declared in the manifest and granted at install time
-            // for API < 30 when targeting API 36? Actually, for API 29-, it's runtime.
-            // We handle this in the Activity with the standard requestPermissions flow.
-            true
+            // Pre-Android 11, READ_EXTERNAL_STORAGE is a runtime permission
+            // (API 23+) and must actually be granted before listing files.
+            context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) ==
+                PackageManager.PERMISSION_GRANTED
         }
     }
 

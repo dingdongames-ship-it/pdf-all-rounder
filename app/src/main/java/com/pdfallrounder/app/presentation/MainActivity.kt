@@ -1,5 +1,6 @@
 package com.pdfallrounder.app.presentation
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -147,6 +148,14 @@ class MainActivity : FragmentActivity() {
         } else {
             true
         }
+        fileListViewModel.onPermissionResult(granted)
+    }
+
+    // API 24-29: READ_EXTERNAL_STORAGE is a runtime permission — request it
+    // directly; the MANAGE_EXTERNAL_STORAGE settings page does not exist there.
+    private val readStoragePermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
         fileListViewModel.onPermissionResult(granted)
     }
 
@@ -569,6 +578,8 @@ class MainActivity : FragmentActivity() {
                 Uri.parse("package:${packageName}")
             )
             storagePermissionLauncher.launch(intent)
+        } else {
+            readStoragePermissionLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
     }
 }

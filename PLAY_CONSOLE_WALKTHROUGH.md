@@ -49,14 +49,43 @@ Left menu → **Grow → Store presence → Store listing**
 - [ ] **Privacy policy URL:** your hosted `docs/index.html` URL
 - [ ] **Website:** optional (GitHub Pages URL)
 
-## ☐ Step 3 — Upload the release
+## ☐ Step 3 — Create first release + **opt into Play App Signing**
 
-- [ ] **Release → Production → Create new release**
+> ⚠️ On your FIRST release, Play Console asks you to opt into **Play App Signing**.
+> This is mandatory for new apps. Google then manages your **App Signing Key**
+> (the key that actually signs what users install); your local keystore becomes
+> the **Upload Key** (used only to verify you when you upload). Keep BOTH safe.
+
+- [ ] **Release → Testing → Closed testing → Create new release** (see Step 3b)
+- [ ] When prompted, **opt into Play App Signing** (accept the key-upload wizard —
+      it will ask for the upload key certificate; you can either export it from
+      the keystore or let Play derive it from the AAB)
 - [ ] Drag in `app-release.aab`
 - [ ] Release notes: `Initial release — PDF reader, editor, scanner, converter, security & AI chat.`
 - [ ] **Do NOT roll out to Production yet** — see Step 3b (Closed Testing first)
 
+## ☐ Step 3a — Register fingerprints with API providers (Gemini)
+
+> This app's only third-party API is the **Google Gemini AI chat** (optional
+> feature, off by default). No Firebase, no Maps. If you plan to ship the AI
+> chat with a live key, restrict that key to this app in Google AI Studio
+> (aistudio.google.com → API key → restrictions) using the **App Signing Key**
+> SHA-1 once available.
+
+- [ ] In Play Console: **Test and release → App integrity → Play app signing**,
+      copy the **App Signing Key certificate SHA-1** (this is Google's final
+      signing key — what live devices see)
+- [ ] In Google AI Studio, restrict your Gemini API key by app package
+      (`com.pdfallrounder.app`) + the App Signing Key SHA-1
+- [ ] **Your local upload key fingerprints** (for reference / dev builds —
+      they will NOT match the production App Signing Key):
+      - SHA-1:   `0F:DB:FB:3B:2B:4D:AC:A2:4C:8E:53:77:AF:A5:12:09:E9:62:15:43`
+      - SHA-256: `72:4C:B6:EF:78:EA:C9:D1:2A:12:54:5B:17:7E:FE:0C:41:78:07:1A:73:C7:28:C2:59:CB:D9:F4:82:A2:77:DC`
+
 ## ☐ Step 3b — 14-day Closed Testing (MANDATORY for personal accounts created after Nov 13, 2023)
+
+> Complete Step 3a's Play App Signing opt-in here — it happens at this first
+> release.
 
 > ⚠️ Personal (individual) developer accounts can no longer publish directly to
 > Production. You must first run a **Closed Testing** release with **at least 12

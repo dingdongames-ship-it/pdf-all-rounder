@@ -169,7 +169,10 @@ accesses and how it is handled.
 | 3 | **Release signing** | ✅ Signed with `app/keystore.properties` (CN=PDF All Rounder); **back up the keystore + passwords — they cannot be recovered** |
 | 4 | **R8 / ProGuard** | ✅ `isMinifyEnabled = true`, `isShrinkResources = true` for release |
 | 5 | **AdMob APPLICATION_ID** | ⚠️ **BLOCKER** — manifest currently uses Google's **test** ID `ca-app-pub-3940256099942544~3347511713`. Replace with your real AdMob app ID before release, and create real ad unit IDs in `AdBanner.kt`. |
+| 5b | **Play App Signing (opt-in)** | ⚠️ At first release, opt into **Play App Signing** — Google manages the distribution key; your local keystore becomes the **Upload Key**. Keep both keystore files + passwords safe. |
+| 5c | **API fingerprint registration (Gemini)** | ⚠️ Restrict the optional Gemini API key in Google AI Studio using the **App Signing Key SHA-1** from Play Console → App integrity → Play app signing (live builds use Google's key, not the local upload key). Local upload-key fingerprints: SHA-1 `0F:DB:FB:3B:2B:4D:AC:A2:4C:8E:53:77:AF:A5:12:09:E9:62:15:43`, SHA-256 `72:4C:B6:EF:78:EA:C9:D1:2A:12:54:5B:17:7E:FE:0C:41:78:07:1A:73:C7:28:C2:59:CB:D9:F4:82:A2:77:DC` |
 | 6 | **All files access (MANAGE_EXTERNAL_STORAGE)** | ⚠️ Play Console → App content → **All files access declaration** must be completed and approved. Justify as a **document/file manager** use case. |
+| 6b | **14-day Closed Testing (personal accounts)** | ⚠️ **MANDATORY** for personal accounts created after Nov 13, 2023: 12+ opted-in testers must keep the app installed for 14 consecutive days before Production access. |
 | 7 | **Privacy Policy URL** | ⚠️ Host the Section 2 text at an HTTPS URL and enter it in Play Console |
 | 8 | **Data Safety form** | ⚠️ Submit answers from Section 3 |
 | 9 | **Content rating (IARC)** | ⚠️ Complete the questionnaire (expect "Everyone" — no violence, no mature content) |

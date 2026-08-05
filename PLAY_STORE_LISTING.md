@@ -202,7 +202,10 @@ accesses and how it is handled.
 4. **Production → Create release**: upload `app/build/outputs/bundle/release/app-release.aab`.
 5. Google will validate the AAB and use **App signing by Google Play** — choose it and keep your upload key safe (back up `keystore.properties` + the `.jks`).
 6. Fill in the store listing (title, short/full description from Section 1), upload icon, feature graphic, and screenshots.
-7. Roll out to **Internal testing** first (add your testers), then **Closed testing**, then **Production**.
+7. Roll out to **Internal testing** first (add your testers), then **Closed testing**
+   (⚠️ **MANDATORY 14-day closed test for personal accounts created after Nov 13, 2023** —
+   at least 12 opted-in testers must keep the app installed for 14 consecutive days
+   before you can apply for Production access), then **Production**.
 8. Release notes for v1.0.0: `Initial release — PDF reader, editor, scanner, converter, security & AI chat.`
 
 ---

@@ -35,7 +35,8 @@ import com.pdfallrounder.app.presentation.viewmodel.SettingsViewModel
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onUpgrade: () -> Unit
 ) {
     val scrollState = rememberScrollState()
     
@@ -65,7 +66,7 @@ fun SettingsScreen(
                 .verticalScroll(scrollState)
         ) {
             // ── Premium Banner ──
-            PremiumBanner(onUpgrade = { /* TODO */ })
+            PremiumBanner(onUpgrade = onUpgrade)
 
             Spacer(Modifier.height(8.dp))
 

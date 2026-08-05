@@ -54,7 +54,28 @@ Left menu → **Grow → Store presence → Store listing**
 - [ ] **Release → Production → Create new release**
 - [ ] Drag in `app-release.aab`
 - [ ] Release notes: `Initial release — PDF reader, editor, scanner, converter, security & AI chat.`
+- [ ] **Do NOT roll out to Production yet** — see Step 3b (Closed Testing first)
+
+## ☐ Step 3b — 14-day Closed Testing (MANDATORY for personal accounts created after Nov 13, 2023)
+
+> ⚠️ Personal (individual) developer accounts can no longer publish directly to
+> Production. You must first run a **Closed Testing** release with **at least 12
+> opted-in testers** who keep the app installed for **14 consecutive days**, then
+> apply for Production access.
+
+- [ ] **Testing → Closed testing → Create new release**
+- [ ] Upload the same `app-release.aab` (or an earlier build)
+- [ ] **Testers → Create email list** → add **12+ tester emails** (friends/colleagues; they must accept the invite email and install via the Play link)
+- [ ] Roll out the closed test, then ask every tester to **open the app at least once per day** and keep it installed for **14 consecutive days**
+- [ ] Collect feedback: screenshots of crashes, feature requests, device list
+- [ ] After day 14 with 12+ active testers: Play Console shows the **“Apply for production access”** prompt → summarize tester feedback and submit
+- [ ] Await Google review of the production-access application (usually 1–7 days)
+
+## ☐ Step 3c — Promote to Production (after production access is granted)
+
+- [ ] **Release → Production → Create new release** (promote the tested AAB or upload the final one)
 - [ ] **Review release** → **Start rollout to Production (100%)**
+- [ ] App enters final Google review before going live
 
 ## ☐ Step 4 — Content rating (IARC)
 

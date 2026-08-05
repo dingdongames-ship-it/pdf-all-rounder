@@ -42,7 +42,6 @@ fun ToolsScreen(
     onOpenSignature: () -> Unit,
     onOpenLock: () -> Unit,
     onOpenUnlock: () -> Unit,
-    onOpenPrint: () -> Unit,
     onOpenTrash: () -> Unit
 ) {
     val convertTools = listOf(
@@ -62,7 +61,7 @@ fun ToolsScreen(
         ToolItem("Annotate", Icons.Default.Edit, Color(0xFF9C27B0), {}),
         ToolItem("Sign", Icons.Default.HistoryEdu, Color(0xFF4CAF50), onOpenSignature),
         ToolItem("Merge PDF", Icons.AutoMirrored.Filled.MergeType, Color(0xFFFF9800), onOpenMerge),
-        ToolItem("Split PDF", Icons.AutoMirrored.Filled.CallSplit, Color(0xFFF44336), {}),
+        ToolItem("Split PDF", Icons.AutoMirrored.Filled.CallSplit, Color(0xFFF44336), onOpenMerge),
         ToolItem("Compress PDF", Icons.Default.Compress, Color(0xFF009688), {}),
         ToolItem("Add Text", Icons.Default.PostAdd, Color(0xFF3F51B5), onOpenTextToPdf),
         ToolItem("Add Watermark", Icons.AutoMirrored.Filled.BrandingWatermark, Color(0xFF673AB7), {})
@@ -71,7 +70,7 @@ fun ToolsScreen(
     val manageTools = listOf(
         ToolItem("Import files", Icons.Default.FolderOpen, Color(0xFF2196F3), {}),
         ToolItem("Create PDF", Icons.Default.PictureAsPdf, Color(0xFFF44336), {}),
-        ToolItem("Print PDF", Icons.Default.Print, Color(0xFFFF9800), onOpenPrint),
+        // Print lives in the reader (needs an open document) — no dead card here.
         ToolItem("Lock PDF", Icons.Default.Lock, Color(0xFF00BCD4), onOpenLock),
         ToolItem("Unlock PDF", Icons.Default.LockOpen, Color(0xFF8BC34A), onOpenUnlock),
         ToolItem("Recycle Bin", Icons.Default.Delete, Color(0xFF4CAF50), onOpenTrash)

@@ -107,15 +107,9 @@ fun ReaderScreen(
                     IconButton(onClick = onUpgrade) {
                         Icon(Icons.Default.WorkspacePremium, "Premium", tint = Color(0xFFFFB300))
                     }
-                    IconButton(onClick = { /* TODO: Search */ }) {
-                        Icon(Icons.Default.Search, "Search")
-                    }
-                    IconButton(onClick = { /* TODO: Sort */ }) {
-                        Icon(Icons.AutoMirrored.Filled.List, "Sort")
-                    }
-                    IconButton(onClick = { /* TODO: Multi-select */ }) {
-                        Icon(Icons.Default.Checklist, "Select")
-                    }
+                    // Search lives in the dedicated SearchBar below; the Sort /
+                    // Multi-select actions are not implemented, so the toolbar
+                    // ships no dead buttons.
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Default.Settings, "Settings")
                     }

@@ -408,7 +408,6 @@ class MainActivity : FragmentActivity() {
                             onOpenUnlock = { 
                                 checkBiometricAndNavigate(Screen.UnlockPdf) { screen = it }
                             },
-                            onOpenPrint = { /* TODO */ },
                             onOpenTrash = { 
                                 checkBiometricAndNavigate(Screen.TrashBin) { screen = it }
                             }
@@ -517,6 +516,7 @@ class MainActivity : FragmentActivity() {
                     is Screen.Settings -> {
                         SettingsScreen(
                             viewModel = settingsViewModel,
+                            onUpgrade = { screen = Screen.Paywall },
                             onBack = {
                                 fileListViewModel.onPermissionResult(
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

@@ -2,11 +2,9 @@ package com.pdfallrounder.app.presentation.ui.reader
 
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.SuggestionChip
-import androidx.compose.material.icons.filled.Create
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Translate
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -446,9 +444,6 @@ fun PDFReaderScreen(
                 
                 // Suggestive AI - Smart Action Bar
                 SmartActionBar(
-                    documentText = viewModel.pageText.collectAsState().value,
-                    onSign = { /* TODO */ },
-                    onTranslate = { /* TODO */ },
                     onAutoFill = { viewModel.autoFillForm() },
                     isForm = hasFormFields
                 )
@@ -1739,19 +1734,13 @@ private fun StatRow(label: String, value: String) {
 
 @Composable
 private fun SmartActionBar(
-    documentText: String,
-    onSign: () -> Unit,
-    onTranslate: () -> Unit,
     onAutoFill: () -> Unit,
     isForm: Boolean
 ) {
-    // Detect document type/context from text
-    val isContract = documentText.contains("contract", ignoreCase = true) || 
-                     documentText.contains("agreement", ignoreCase = true)
-    
-    val needsTranslation = documentText.any { it.code in 0x00A1..0xFFFF } // Simplistic check
-
-    if (!isContract && !needsTranslation && !isForm) return
+    // Only the AI Auto-Fill action is wired today; the Sign / Translate
+    // suggestions are not implemented as in-reader actions, so the bar
+    // shows no dead chips.
+    if (!isForm) return
 
     Surface(
         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
@@ -1764,34 +1753,14 @@ private fun SmartActionBar(
         ) {
             Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
             Text("Suggestions:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-            
+
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (isContract) {
-                    item {
-                        SuggestionChip(
-                            onClick = onSign,
-                            label = { Text("Sign Document") },
-                            icon = { Icon(Icons.Default.Create, null, Modifier.size(14.dp)) }
-                        )
-                    }
-                }
-                if (needsTranslation) {
-                    item {
-                        SuggestionChip(
-                            onClick = onTranslate,
-                            label = { Text("Translate") },
-                            icon = { Icon(Icons.Default.Translate, null, Modifier.size(14.dp)) }
-                        )
-                    }
-                }
-                if (isForm) {
-                    item {
-                        SuggestionChip(
-                            onClick = onAutoFill,
-                            label = { Text("AI Auto-Fill") },
-                            icon = { Icon(Icons.Default.AutoAwesome, null, Modifier.size(14.dp)) }
-                        )
-                    }
+                item {
+                    SuggestionChip(
+                        onClick = onAutoFill,
+                        label = { Text("AI Auto-Fill") },
+                        icon = { Icon(Icons.Default.AutoAwesome, null, Modifier.size(14.dp)) }
+                    )
                 }
             }
         }

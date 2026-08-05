@@ -27,3 +27,5 @@ smoke_*.png
 .build-tools/
 .freebuff/
 .kotlin/
+scripts/read-gh-cred.ps1
+scripts/dump-gh-blob.ps1

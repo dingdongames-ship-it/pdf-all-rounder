@@ -162,6 +162,8 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // First-run window for the in-app review gate (FR-006).
+        InAppReviewManager.recordLaunch(this)
         setContent {
             val themeMode by themePreferences.themeModeFlow.collectAsState(initial = ThemeMode.SYSTEM)
             val (isDark, useAmoled) = when (themeMode) {

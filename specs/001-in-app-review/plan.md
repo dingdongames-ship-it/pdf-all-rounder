@@ -29,7 +29,7 @@ Primary requirement (spec): prompt satisfied users to review the app on Google P
 | FR-008 record outcomes | ❌ | Add gate-outcome recording (DataStore) |
 | FR-009 never prompt ad-click users | ❌ | Phase 2: install-referrer detection |
 
-**Approach**: extend `InAppReviewManager` with a DataStore-backed `ReviewGatePreferences` (project convention — see `ThemePreferences`), add session/lifetime/first-run guards, outcome recording, and (phase 2) install-referrer ad-click suppression. Add Robolectric + MockK unit tests. No new UI screens.
+**Approach**: extend `InAppReviewManager` with a DataStore-backed `ReviewGateStore` (project convention — see `ThemePreferences`), add session/lifetime/first-run guards, outcome recording, and (phase 2) install-referrer ad-click suppression. Add Robolectric + MockK unit tests. No new UI screens.
 
 ## Technical Context
 
@@ -89,7 +89,7 @@ app/src/main/java/com/pdfallrounder/app/
 │   ├── MergeSplitViewModel.kt          # existing — 2 triggers (unchanged)
 │   └── PDFEditorViewModel.kt           # existing — 1 trigger (unchanged)
 └── data/local/preferences/
-    └── ReviewGatePreferences.kt        # NEW — DataStore-backed gate store
+    └── ReviewGateStore.kt        # NEW — DataStore-backed gate store
 
 app/src/test/java/com/pdfallrounder/app/presentation/
 └── InAppReviewManagerTest.kt           # NEW — Robolectric + MockK gate tests

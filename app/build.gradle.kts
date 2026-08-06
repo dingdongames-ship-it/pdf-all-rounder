@@ -222,6 +222,7 @@ dependencies {
     implementation(libs.android.billing.ktx)
     implementation(libs.google.play.services.ads)
     implementation(libs.play.review.ktx)
+    implementation(libs.android.installreferrer)
 
     // ── Security ──
     implementation(libs.androidx.biometric)

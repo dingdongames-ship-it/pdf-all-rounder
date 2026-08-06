@@ -22,7 +22,7 @@ Phase 0 output for `001-in-app-review`. Each decision lists the choice, rational
 
 ## Decision 4 — Storage migration (FR-005, FR-008)
 
-- **Decision**: Migrate the gate state from SharedPreferences (`in_app_review`) to a DataStore Preferences store `review_gate`, accessed via a new `ReviewGatePreferences` class in `data/local/preferences/`, mirroring `ThemePreferences`.
+- **Decision**: Migrate the gate state from SharedPreferences (`in_app_review`) to a DataStore Preferences store `review_gate`, accessed via a new `ReviewGateStore` class in `data/local/preferences/`, mirroring `ThemePreferences`.
 - **Rationale**: DataStore is the established storage pattern in this codebase; it provides flow-based reads (better for tests and future analytics) and coroutine-friendly writes. The current SharedPreferences key is only read by `InAppReviewManager`.
 - **Alternatives considered**: Keep SharedPreferences — rejected (inconsistent with codebase convention; harder to test with coroutines).
 - **Migration note**: On first read, DataStore returns defaults, so the old SharedPreferences value is simply abandoned (acceptable: it only held a 30-day timestamp; the new 90-day interval makes any earlier value stale anyway).

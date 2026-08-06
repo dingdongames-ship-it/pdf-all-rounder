@@ -125,6 +125,32 @@ class InAppReviewManagerTest {
         assertEquals(SkipReason.Session, skipReason(decision))
     }
 
+
+    @Test
+    fun `skips when persisted session cooldown is active`() {
+        val decision = InAppReviewManager.evaluateGate(
+            ReviewGateState(
+                lastSessionPromptAtEpochMs = now - InAppReviewManager.sessionCooldownMs + 1L,
+                launchCount = 5,
+            ),
+            now,
+            sessionPrompted = false,
+        )
+        assertEquals(SkipReason.Session, skipReason(decision))
+    }
+
+    @Test
+    fun `shows when persisted session cooldown has elapsed`() {
+        val decision = InAppReviewManager.evaluateGate(
+            ReviewGateState(
+                lastSessionPromptAtEpochMs = now - InAppReviewManager.sessionCooldownMs,
+                launchCount = 5,
+            ),
+            now,
+            sessionPrompted = false,
+        )
+        assertEquals(InAppReviewManager.GateDecision.Show, decision)
+    }
     @Test
     fun `skips during the first-run window`() {
         val decision = InAppReviewManager.evaluateGate(

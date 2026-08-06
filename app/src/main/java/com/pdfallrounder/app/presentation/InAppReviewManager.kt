@@ -10,6 +10,7 @@ import com.pdfallrounder.app.data.local.preferences.DataStoreReviewGateStore
 import com.pdfallrounder.app.data.local.preferences.ReviewGateState
 import com.pdfallrounder.app.data.local.preferences.ReviewGateStore
 import com.pdfallrounder.app.data.local.preferences.SkipReason
+import com.pdfallrounder.app.data.local.referrer.InstallReferrerAdSourceDetector
 import java.lang.ref.WeakReference
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +45,9 @@ object InAppReviewManager {
     internal const val DEFAULT_MIN_INTERVAL_MS = 90L * 24 * 60 * 60 * 1000
     internal const val DEFAULT_FIRST_RUN_LAUNCHES = 5
 
+    /** Persisted session-cooldown window (research Decision 1, FR-003). */
+    internal const val DEFAULT_SESSION_COOLDOWN_MS = 30L * 60 * 1000
+
     /** Upper bound on how long we wait on a Play task before giving up. */
     internal const val REVIEW_TASK_TIMEOUT_MS = 30_000L
 
@@ -55,6 +59,9 @@ object InAppReviewManager {
 
     /** Suppress prompts until this many launches (FR-006 first-run window). */
     internal var firstRunLaunches: Int = DEFAULT_FIRST_RUN_LAUNCHES
+
+    /** Injectable session-cooldown window for deterministic tests. */
+    internal var sessionCooldownMs: Long = DEFAULT_SESSION_COOLDOWN_MS
 
     /** Injectable clock for deterministic tests. */
     internal var nowMs: () -> Long = System::currentTimeMillis
@@ -101,6 +108,26 @@ object InAppReviewManager {
         scope.launch { storeFor(context).recordLaunch() }
     }
 
+
+    /**
+     * FR-009: check the Play install referrer once (first-launch window) and,
+     * if the install came from an ad/campaign click, permanently suppress
+     * review prompts (Play policy). Best-effort — any failure silently no-ops.
+     */
+    fun checkAdClickSource(context: Context) {
+        scope.launch(Dispatchers.IO) {
+            val gateStore = storeFor(context)
+            val state = gateStore.state()
+            // <= 1 tolerates the launch-count write racing this read on the
+            // very first launch; the referrer API only yields data on a fresh
+            // Play install anyway, so a skipped early check is harmless.
+            if (state.launchCount <= 1) {
+                InstallReferrerAdSourceDetector(context.applicationContext, gateStore, nowMs)
+                    .checkAndSuppressIfAdSourced()
+            }
+        }
+    }
+
     /** Attempt to show the review dialog; safe to call from any thread, never throws. */
     fun maybeLaunchReview() {
         scope.launch {
@@ -138,6 +165,11 @@ object InAppReviewManager {
         val lastPromptAt = state.lastPromptAtEpochMs
         if (lastPromptAt > 0L && now - lastPromptAt < minIntervalMs) return GateDecision.Skip(SkipReason.Interval)
         if (sessionPrompted) return GateDecision.Skip(SkipReason.Session)
+        // Persisted session cooldown: a process restart within [sessionCooldownMs]
+        // of a prompt must not reset the session cap (research Decision 1).
+        if (state.lastSessionPromptAtEpochMs > 0L &&
+            now - state.lastSessionPromptAtEpochMs < sessionCooldownMs
+        ) return GateDecision.Skip(SkipReason.Session)
         if (state.launchCount < firstRunLaunches) return GateDecision.Skip(SkipReason.FirstRun)
         return GateDecision.Show
     }
@@ -193,6 +225,7 @@ object InAppReviewManager {
         lifetimeCap = DEFAULT_LIFETIME_CAP
         minIntervalMs = DEFAULT_MIN_INTERVAL_MS
         firstRunLaunches = DEFAULT_FIRST_RUN_LAUNCHES
+        sessionCooldownMs = DEFAULT_SESSION_COOLDOWN_MS
         nowMs = System::currentTimeMillis
         gateStoreFactory = { DataStoreReviewGateStore(it) }
         reviewManagerFactory = { ReviewManagerFactory.create(it) }

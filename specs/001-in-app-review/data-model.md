@@ -9,6 +9,7 @@ Per-install record of review-gate eligibility. Stored locally; no server compone
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `lastPromptAtEpochMs` | Long | `0` | When the prompt was last shown (drives the 90-day interval) |
+| `lastSessionPromptAtEpochMs` | Long | `0` | When the prompt was last shown in this session window (drives the 30-min persisted session cooldown, research Decision 1) |
 | `promptCount` | Int | `0` | Lifetime number of prompts shown (drives the cap of 3) |
 | `lastEngagedAtEpochMs` | Long | `0` | When a review flow last completed — terminal marker (FR-004 proxy) |
 | `suppressForever` | Boolean | `false` | Set by ad-click suppression (phase 2) |
@@ -58,7 +59,7 @@ operationCompleted (convert / merge / split / export)
 ## Access Interface (planned)
 
 ```kotlin
-interface ReviewGatePreferences {
+interface ReviewGateStore {
     val state: Flow<ReviewGateState>
     val events: Flow<ReviewGateEvent>
     suspend fun recordLaunch()

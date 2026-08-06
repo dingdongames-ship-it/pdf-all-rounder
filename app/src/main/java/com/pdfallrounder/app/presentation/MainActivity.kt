@@ -164,6 +164,8 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         // First-run window for the in-app review gate (FR-006).
         InAppReviewManager.recordLaunch(this)
+        // FR-009: never prompt users who installed via an ad click (Play policy).
+        InAppReviewManager.checkAdClickSource(this)
         setContent {
             val themeMode by themePreferences.themeModeFlow.collectAsState(initial = ThemeMode.SYSTEM)
             val (isDark, useAmoled) = when (themeMode) {

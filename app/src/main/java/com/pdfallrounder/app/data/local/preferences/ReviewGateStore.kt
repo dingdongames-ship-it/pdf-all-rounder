@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.map
  */
 data class ReviewGateState(
     val lastPromptAtEpochMs: Long = 0L,
+    val lastSessionPromptAtEpochMs: Long = 0L,
     val promptCount: Int = 0,
     val lastEngagedAtEpochMs: Long = 0L,
     val suppressForever: Boolean = false,
@@ -83,6 +84,7 @@ class DataStoreReviewGateStore(private val context: Context) : ReviewGateStore {
         context.reviewGateDataStore.data.map { prefs ->
             ReviewGateState(
                 lastPromptAtEpochMs = prefs[KEY_LAST_PROMPT_AT] ?: 0L,
+                lastSessionPromptAtEpochMs = prefs[KEY_LAST_SESSION_PROMPT_AT] ?: 0L,
                 promptCount = prefs[KEY_PROMPT_COUNT] ?: 0,
                 lastEngagedAtEpochMs = prefs[KEY_LAST_ENGAGED_AT] ?: 0L,
                 suppressForever = prefs[KEY_SUPPRESS_FOREVER] ?: false,
@@ -104,6 +106,7 @@ class DataStoreReviewGateStore(private val context: Context) : ReviewGateStore {
     override suspend fun recordShown(atEpochMs: Long) {
         context.reviewGateDataStore.edit { prefs ->
             prefs[KEY_LAST_PROMPT_AT] = atEpochMs
+            prefs[KEY_LAST_SESSION_PROMPT_AT] = atEpochMs
             prefs[KEY_PROMPT_COUNT] = (prefs[KEY_PROMPT_COUNT] ?: 0) + 1
             appendEvent(prefs, ReviewGateEvent(GateEventType.Shown, null, atEpochMs))
         }
@@ -135,6 +138,7 @@ class DataStoreReviewGateStore(private val context: Context) : ReviewGateStore {
 
     private companion object {
         val KEY_LAST_PROMPT_AT = longPreferencesKey("last_prompt_at_ms")
+        val KEY_LAST_SESSION_PROMPT_AT = longPreferencesKey("last_session_prompt_at_ms")
         val KEY_PROMPT_COUNT = intPreferencesKey("prompt_count")
         val KEY_LAST_ENGAGED_AT = longPreferencesKey("last_engaged_at_ms")
         val KEY_SUPPRESS_FOREVER = booleanPreferencesKey("suppress_forever")

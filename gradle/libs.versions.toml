@@ -50,6 +50,7 @@ coil = "2.6.0"
 billing = "7.1.1"
 ads = "23.3.0"
 review = "2.0.1"
+installreferrer = "2.2"
 
 # ── Security ──
 biometric = "1.2.0-alpha05"
@@ -135,6 +136,7 @@ google-mlkit-translate = { group = "com.google.mlkit", name = "translate", versi
 android-billing-ktx = { group = "com.android.billingclient", name = "billing-ktx", version.ref = "billing" }
 google-play-services-ads = { group = "com.google.android.gms", name = "play-services-ads", version.ref = "ads" }
 play-review-ktx = { group = "com.google.android.play", name = "review-ktx", version.ref = "review" }
+android-installreferrer = { group = "com.android.installreferrer", name = "installreferrer", version.ref = "installreferrer" }
 
 # ── Security ──
 androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }

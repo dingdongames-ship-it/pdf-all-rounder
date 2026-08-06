@@ -46,6 +46,7 @@ No new call sites are required by this feature.
 | Key | Type | Default | Purpose |
 |---|---|---|---|
 | `last_prompt_at_ms` | Long | 0 | interval gate |
+| `last_session_prompt_at_ms` | Long | 0 | persisted session cooldown (30 min) |
 | `prompt_count` | Int | 0 | lifetime cap gate |
 | `last_engaged_at_ms` | Long | 0 | terminal engaged gate |
 | `suppress_forever` | Boolean | false | ad-click suppression (phase 2) |

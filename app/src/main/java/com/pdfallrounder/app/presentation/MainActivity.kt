@@ -527,6 +527,41 @@ class MainActivity : FragmentActivity() {
                         SettingsScreen(
                             viewModel = settingsViewModel,
                             onUpgrade = { screen = Screen.Paywall },
+                            onOpenTrash = { checkBiometricAndNavigate(Screen.TrashBin) { screen = it } },
+                            onOpenLanguage = { screen = Screen.Language },
+                            onOpenPrivacy = {
+                                runCatching {
+                                    startActivity(
+                                        Intent(
+                                            Intent.ACTION_VIEW,
+                                            Uri.parse("https://dingdongames-ship-it.github.io/pdf-all-rounder/")
+                                        )
+                                    )
+                                }
+                            },
+                            onShareApp = {
+                                runCatching {
+                                    val send = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(
+                                            Intent.EXTRA_TEXT,
+                                            "PDF All Rounder — Reader, Editor, Scanner & Converter. " +
+                                                "https://play.google.com/store/apps/details?id=com.pdfallrounder.app"
+                                        )
+                                    }
+                                    startActivity(Intent.createChooser(send, "Share app"))
+                                }
+                            },
+                            onRateApp = {
+                                runCatching {
+                                    startActivity(
+                                        Intent(
+                                            Intent.ACTION_VIEW,
+                                            Uri.parse("https://play.google.com/store/apps/details?id=com.pdfallrounder.app")
+                                        )
+                                    )
+                                }
+                            },
                             onBack = {
                                 fileListViewModel.onPermissionResult(
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

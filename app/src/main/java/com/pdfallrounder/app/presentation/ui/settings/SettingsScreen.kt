@@ -39,7 +39,12 @@ import com.pdfallrounder.app.presentation.viewmodel.SettingsViewModel
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
-    onUpgrade: () -> Unit
+    onUpgrade: () -> Unit,
+    onOpenTrash: () -> Unit,
+    onOpenLanguage: () -> Unit,
+    onOpenPrivacy: () -> Unit,
+    onShareApp: () -> Unit,
+    onRateApp: () -> Unit
 ) {
     val scrollState = rememberScrollState()
     
@@ -76,10 +81,10 @@ fun SettingsScreen(
             // ── Main Settings Group 1 ──
             SettingsGroup {
                 SettingsItem(Icons.Default.Folder, stringResource(R.string.file_manager), onClick = {})
-                SettingsItem(Icons.Default.Delete, stringResource(R.string.recycle_bin), onClick = {})
+                SettingsItem(Icons.Default.Delete, stringResource(R.string.recycle_bin), onClick = onOpenTrash)
                 SettingsSwitchItem(Icons.Default.StayCurrentPortrait, stringResource(R.string.keep_screen_on), keepScreenOn, onCheckedChange = { viewModel.setKeepScreenOn(it) })
                 SettingsItem(Icons.Default.DocumentScanner, stringResource(R.string.scan_settings), onClick = {})
-                SettingsItem(Icons.Default.Share, stringResource(R.string.share_app), onClick = {})
+                SettingsItem(Icons.Default.Share, stringResource(R.string.share_app), onClick = onShareApp)
             }
 
             // ── Main Settings Group 2 ──
@@ -87,7 +92,7 @@ fun SettingsScreen(
                 SettingsSwitchItem(Icons.Default.Fingerprint, stringResource(R.string.biometric_lock), biometricLockEnabled, stringResource(R.string.biometric_lock_hint), onCheckedChange = { viewModel.setBiometricLockEnabled(it) })
                 SettingsSwitchItem(Icons.Default.Lock, stringResource(R.string.security_question), securityQuestionEnabled, stringResource(R.string.security_question_hint), onCheckedChange = { viewModel.setSecurityQuestionEnabled(it) })
                 SettingsSelectorItem(Icons.Default.Palette, stringResource(R.string.theme), themeMode.name.lowercase().replaceFirstChar { it.uppercase() }, onClick = {})
-                SettingsSelectorItem(Icons.Default.Language, stringResource(R.string.language_options), "English", onClick = {})
+                SettingsSelectorItem(Icons.Default.Language, stringResource(R.string.language_options), "English", onClick = onOpenLanguage)
                 SettingsSelectorItem(Icons.AutoMirrored.Filled.ChromeReaderMode, stringResource(R.string.default_reader), "", onClick = {})
                 SettingsSwitchItem(Icons.Default.Notifications, stringResource(R.string.notifications), notificationsEnabled, onCheckedChange = { viewModel.setNotificationsEnabled(it) })
             }
@@ -97,10 +102,10 @@ fun SettingsScreen(
                 SettingsItem(Icons.AutoMirrored.Filled.Send, stringResource(R.string.join_telegram), onClick = {})
                 SettingsItem(Icons.Default.EditNote, stringResource(R.string.request_features), onClick = {})
                 SettingsItem(Icons.AutoMirrored.Filled.Help, stringResource(R.string.faq), onClick = {})
-                SettingsItem(Icons.Default.Star, stringResource(R.string.rate_us), onClick = {})
+                SettingsItem(Icons.Default.Star, stringResource(R.string.rate_us), onClick = onRateApp)
                 SettingsItem(Icons.AutoMirrored.Filled.Chat, stringResource(R.string.feedback), onClick = {})
                 SettingsItem(Icons.Default.RocketLaunch, stringResource(R.string.new_version), showNewBadge = true, onClick = {})
-                SettingsItem(Icons.Default.Shield, stringResource(R.string.privacy_policy), onClick = {})
+                SettingsItem(Icons.Default.Shield, stringResource(R.string.privacy_policy), onClick = onOpenPrivacy)
                 SettingsItem(Icons.AutoMirrored.Filled.Notes, stringResource(R.string.terms_of_use), onClick = {})
             }
 

@@ -277,3 +277,85 @@ accesses and how it is handled.
 | All-files-access declaration | ⚠️ pending in Play Console |
 | Localization (in-app picker) | ✅ all ~330 UI strings extracted to strings.xml (en); add locale resources for translations |
 | Baseline profile | ⚠️ starter profile committed; regeneration blocked on API 37 preview emulator (use stable API 29–36 image) |
+
+---
+
+## 9. Play Console Click-Path — field-by-field (v1.0.0 upload)
+
+> Login: **dingdonggames@gmail.com** → [play.google.com/console](https://play.google.com/console)
+> → select **PDF All Rounder** (already created). Work top-to-bottom, then upload.
+
+### App identity (already created — verify only)
+| Field | Value |
+|---|---|
+| App name | `PDF All Rounder: Edit & Read` (25/30 chars) |
+| Package name | `com.pdfallrounder.app` (locked — cannot change) |
+| Default language | `English (United States) – en-US` |
+| App or game | `App` |
+| Free or paid | `Free` (in-app subscription via Play Billing) |
+
+### App content tab (left menu) — 5 required pages
+
+**1 · Privacy policy** → paste URL:
+```
+https://dingdongames-ship-it.github.io/pdf-all-rounder/
+```
+
+**2 · Ads** → `Yes, this app contains ads` (AdMob in the free tier; ads removed by premium).
+
+**3 · Data safety** → use the answer table in Section 3 verbatim (File/docs NOT
+collected; device ID, approximate location, app activity collected by AdMob in
+free tier; user text only for optional AI chat).
+
+**4 · App access** → `All files access` declaration: `Yes` — justification:
+> "This app is a document/file manager. It needs all-files access so users can
+> browse, open, save, convert, annotate and manage PDF/Word/Excel/PPT documents
+> located anywhere in shared storage. Files are processed on-device only."
+
+**5 · Content rating (IARC)** — suggested questionnaire answers:
+- Category: `Productivity / Utility`
+- Violence: `None` · Sexual content: `None` · Language: `None` · Gambling: `None`
+- Controlled substances / tobacco / alcohol: `None`
+- User-generated content sharing / social / location: `No` to all interactive
+  elements (AI chat is user↔AI, not user↔user)
+- Expected result: **Everyone** (save when rating shows)
+
+**6 · Target audience** → `13+` · Not directed at children · No ads
+personalization for children · US states (US Privacy): enable consent via the
+AdMob UMP SDK (see checklist #10/#15).
+
+**7 · News app** → `No` · **App categories** → `Productivity` (+ tags: PDF, Document, Scanner).
+
+**8 · Contact details** → email `dingdonggames@gmail.com`, website
+`https://dingdongames-ship-it.github.io/pdf-all-rounder/` (optional).
+
+### Store listing page — paste from Section 1 + graphics
+| Item | Value / file |
+|---|---|
+| Title | `PDF All Rounder: Edit & Read` |
+| Short description | `Read, edit, scan, merge & convert PDFs — fast, on-device and privacy-first.` |
+| Full description | Section 1 block (≤4,000 chars) |
+| App icon | `store-assets/play-store-icon.png` (512×512) |
+| Feature graphic | `store-assets/feature-graphic-1024x500.png` (1024×500) |
+| Phone screenshots (≥2) | `store-assets/screenshots/01-library.png` … `05-recycle-bin.png` (1344×2992) |
+| Contact + privacy | email + policy URL from App content §8/§1 |
+
+### Release — Internal testing first (fastest way to get a live build)
+1. Left menu → **Testing → Internal testing** → **Create new track**.
+2. Add your Google email (`dingdonggames@gmail.com`) + 1–2 test devices as testers.
+3. **Create new release** → upload:
+```
+app/build/outputs/bundle/release/app-release.aab   (94.7 MB, v1.0.0, signed)
+```
+4. Release notes: `Initial release — PDF reader, editor, scanner, converter, security & AI chat.`
+5. Rollout `100%` → **Save → Review → Send for review** (internal tracks are
+   usually available within seconds-to-minutes, no full review).
+6. Install the app on the test device via the internal-testing opt-in link and
+   smoke-test (library → reader → tools → settings → recycle bin).
+
+### Then: Closed testing (mandatory before Production for personal accounts)
+- Create the **Closed testing** track with the same AAB → add **≥12 testers**
+  (emails or Google Group) → they must opt in and keep the app installed for
+  **14 consecutive days**.
+- After the 14 days, apply for **Production access** from the Closed testing page
+  (answer the 3–5 rollout questions), then publish to Production.

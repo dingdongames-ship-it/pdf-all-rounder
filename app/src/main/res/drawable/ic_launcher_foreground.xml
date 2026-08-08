@@ -14,10 +14,10 @@
         android:pathData="M60,28v14h14z" />
     <!-- Text lines -->
     <path
-        android:fillColor="#1A73E8"
+        android:fillColor="#DD202A"
         android:pathData="M36,52h24v2h-24zM36,58h32v2h-32zM36,64h28v2h-28zM36,70h18v2h-18z" />
     <!-- PDF letters -->
     <path
-        android:fillColor="#1A73E8"
+        android:fillColor="#DD202A"
         android:pathData="M42,46h2.5l2.5,4l2.5,-4h2.5v8h-2v-5.5l-2.5,4h-1l-2.5,-4v5.5h-2z" />
 </vector>

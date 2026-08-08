@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solid brand-red window background shown before the first Compose frame
+     (pre-Android 12 fallback for the splash) and as the Android 12+ splash
+     background. Matches the app's brand color #DD202A. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#DD202A" />
+</shape>

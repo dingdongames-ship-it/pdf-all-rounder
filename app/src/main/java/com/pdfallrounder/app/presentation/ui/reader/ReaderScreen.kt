@@ -57,6 +57,8 @@ fun ReaderScreen(
     onDeleteDocument: (PDFDocument) -> Unit = {},
     onOpenPageManager: (PDFDocument) -> Unit = {},
     onToggleFavorite: (PDFDocument) -> Unit = {},
+    onRenameDocument: (PDFDocument, String) -> Unit = { _, _ -> },
+    onShareDocument: (PDFDocument) -> Unit = { _ -> },
     favoriteCount: Int = 0,
     isPremium: Boolean = true,
     onUpgrade: () -> Unit = {},
@@ -225,7 +227,9 @@ fun ReaderScreen(
                             doc = doc,
                             onOpen = { onOpenDocument(doc) },
                             onToggleFavorite = { onToggleFavorite(doc) },
-                            onDelete = { onDeleteDocument(doc) }
+                            onDelete = { onDeleteDocument(doc) },
+                            onRename = { newName -> onRenameDocument(doc, newName) },
+                            onShare = { onShareDocument(doc) }
                         )
                     }
                 }
@@ -248,7 +252,9 @@ fun ReaderScreen(
                             doc = doc,
                             onOpen = { onOpenDocument(doc) },
                             onToggleFavorite = { onToggleFavorite(doc) },
-                            onDelete = { onDeleteDocument(doc) }
+                            onDelete = { onDeleteDocument(doc) },
+                            onRename = { newName -> onRenameDocument(doc, newName) },
+                            onShare = { onShareDocument(doc) }
                         )
                     }
                 }
@@ -422,8 +428,14 @@ private fun DocumentItem(
     doc: PDFDocument,
     onOpen: () -> Unit,
     onToggleFavorite: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onRename: (String) -> Unit,
+    onShare: () -> Unit
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showRenameDialog by remember { mutableStateOf(false) }
+    var showDetailsDialog by remember { mutableStateOf(false) }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -481,16 +493,164 @@ private fun DocumentItem(
             IconButton(onClick = onToggleFavorite) {
                 Icon(
                     if (doc.isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
-                    null,
+                    contentDescription = if (doc.isFavorite) "Remove from favorites" else "Add to favorites",
                     tint = if (doc.isFavorite) Color(0xFFFFB300) else Color.Gray
                 )
             }
 
-            IconButton(onClick = { /* TODO: File Menu */ }) {
-                Icon(Icons.Default.MoreVert, null, tint = Color.Gray)
+            // File menu: Open, Share, Rename, Details, Move to Trash
+            Box {
+                IconButton(onClick = { menuExpanded = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "File menu", tint = Color.Gray)
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Open") },
+                        leadingIcon = { Icon(Icons.Default.OpenInNew, null) },
+                        onClick = {
+                            menuExpanded = false
+                            onOpen()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Share") },
+                        leadingIcon = { Icon(Icons.Default.Share, null) },
+                        onClick = {
+                            menuExpanded = false
+                            onShare()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Rename") },
+                        leadingIcon = { Icon(Icons.Default.Edit, null) },
+                        onClick = {
+                            menuExpanded = false
+                            showRenameDialog = true
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Details") },
+                        leadingIcon = { Icon(Icons.Default.Info, null) },
+                        onClick = {
+                            menuExpanded = false
+                            showDetailsDialog = true
+                        }
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text("Move to Trash") },
+                        leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                        onClick = {
+                            menuExpanded = false
+                            onDelete()
+                        }
+                    )
+                }
             }
         }
     }
+
+    if (showRenameDialog) {
+        RenameDialog(
+            initialName = doc.fileName,
+            onDismiss = { showRenameDialog = false },
+            onConfirm = { newName ->
+                showRenameDialog = false
+                onRename(newName)
+            }
+        )
+    }
+
+    if (showDetailsDialog) {
+        DetailsDialog(
+            doc = doc,
+            onDismiss = { showDetailsDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun RenameDialog(
+    initialName: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var name by remember { mutableStateOf(initialName) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Rename file") },
+        text = {
+            Column {
+                Text(
+                    "Enter a new name for this file.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    label = { Text("File name") }
+                )
+            }
+        },
+        confirmButton = {
+            // Reject names that would be interpreted as path separators.
+            val invalidChar = name.any { it == '/' || it == '\\' || it == '\u0000' }
+            TextButton(
+                enabled = name.isNotBlank() && name.trim() != initialName && !invalidChar,
+                onClick = { onConfirm(name.trim()) }
+            ) { Text("Rename") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+@Composable
+private fun DetailsDialog(doc: PDFDocument, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Details") },
+        text = {
+            Column {
+                DetailRow("Name", doc.fileName)
+                DetailRow("Type", DocumentType.fromFileName(doc.fileName).name)
+                DetailRow("Size", formatFileSize(doc.fileSizeBytes))
+                DetailRow("Pages", if (doc.pageCount > 0) doc.pageCount.toString() else "Unknown")
+                DetailRow("Path", doc.path)
+                DetailRow(
+                    "Last opened",
+                    SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).format(Date(doc.lastOpenedAt))
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
+}
+
+@Composable
+private fun DetailRow(label: String, value: String) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(value, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+private fun formatFileSize(bytes: Long): String {
+    val sizeKb = bytes / 1024
+    return if (sizeKb > 1024) "%.1f MB".format(sizeKb / 1024.0) else "$sizeKb KB"
 }
 
 @Composable

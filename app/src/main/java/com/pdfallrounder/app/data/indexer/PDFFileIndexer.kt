@@ -53,7 +53,10 @@ class PDFFileIndexer(
         val stale = existing.filter { it.path !in current }
 
         stale.forEach { repository.delete(it) }
-        repository.insertAll(index)
+        // Only insert paths that aren't already indexed — insertAll with an
+        // auto-generated PK would otherwise duplicate every existing row.
+        val existingPaths = existing.map { it.path }.toSet()
+        repository.insertAll(index.filter { it.path !in existingPaths })
         isInitialScanComplete = true
     }
 
@@ -119,6 +122,9 @@ class PDFFileIndexer(
     }
 
     private suspend fun addDocument(file: File) {
+        // Skip if already indexed — a rename fires MOVED_TO for a path whose
+        // row the rename flow already updated, and inserting would duplicate it.
+        if (repository.getByPath(file.absolutePath) != null) return
         val doc = PDFDocument(
             path = file.absolutePath,
             fileName = file.name,

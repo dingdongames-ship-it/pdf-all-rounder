@@ -47,6 +47,10 @@ class PDFRepository(
     suspend fun deleteById(id: Long) =
         dao.deleteById(id)
 
+    /** Remove every row at [path] except the one with [keepId] (dup cleanup). */
+    suspend fun deleteByPathExcept(path: String, keepId: Long) =
+        dao.deleteByPathExcept(path, keepId)
+
     suspend fun deleteAll() =
         dao.deleteAll()
 

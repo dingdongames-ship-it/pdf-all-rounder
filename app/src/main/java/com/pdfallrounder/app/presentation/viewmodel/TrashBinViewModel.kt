@@ -39,7 +39,14 @@ class TrashBinViewModel(application: Application) : AndroidViewModel(application
                 // Ensure parent directory exists
                 originalFile.parentFile?.mkdirs()
 
-                val restored = trashFile.renameTo(originalFile)
+                // renameTo fails across filesystems (internal filesDir → external
+                // storage), so copy back then delete the trash copy instead.
+                val restored = try {
+                    trashFile.copyTo(originalFile, overwrite = true)
+                    trashFile.delete()
+                } catch (t: Exception) {
+                    false
+                }
                 if (restored) {
                     repository.removeFromTrash(item.id)
                 } else {

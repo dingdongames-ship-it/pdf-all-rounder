@@ -348,6 +348,8 @@ class MainActivity : FragmentActivity() {
                             onDeleteDocument = { doc -> fileListViewModel.moveToTrash(doc) },
                             onOpenPageManager = { doc -> screen = Screen.PageManager(doc.path) },
                             onToggleFavorite = { doc -> fileListViewModel.toggleFavorite(doc) },
+                            onRenameDocument = { doc, newName -> fileListViewModel.rename(doc, newName) },
+                            onShareDocument = { doc -> shareDocument(doc) },
                             favoriteCount = favoriteCount,
                             isPremium = isPremium,
                             onUpgrade = { screen = Screen.Paywall }
@@ -370,6 +372,8 @@ class MainActivity : FragmentActivity() {
                             onOpenAI = { screen = Screen.AiChat(null) },
                             onDeleteDocument = { doc -> fileListViewModel.moveToTrash(doc) },
                             onToggleFavorite = { doc -> fileListViewModel.toggleFavorite(doc) },
+                            onRenameDocument = { doc, newName -> fileListViewModel.rename(doc, newName) },
+                            onShareDocument = { doc -> shareDocument(doc) },
                             favoriteCount = favoriteCount,
                             isPremium = isPremium,
                             onUpgrade = { screen = Screen.Paywall }
@@ -392,6 +396,8 @@ class MainActivity : FragmentActivity() {
                             onOpenAI = { screen = Screen.AiChat(null) },
                             onDeleteDocument = { doc -> fileListViewModel.moveToTrash(doc) },
                             onToggleFavorite = { doc -> fileListViewModel.toggleFavorite(doc) },
+                            onRenameDocument = { doc, newName -> fileListViewModel.rename(doc, newName) },
+                            onShareDocument = { doc -> shareDocument(doc) },
                             favoriteCount = favoriteCount,
                             isPremium = isPremium,
                             onUpgrade = { screen = Screen.Paywall }
@@ -573,6 +579,37 @@ class MainActivity : FragmentActivity() {
         billingManager.disconnect()
         InAppReviewManager.currentActivity = null
         super.onStop()
+    }
+
+    /**
+     * Share a document via the system share sheet, using FileProvider so the
+     * receiving app can read it (same pattern as DocumentViewerScreen).
+     */
+    private fun shareDocument(doc: com.pdfallrounder.app.domain.model.PDFDocument) {
+        val file = java.io.File(doc.path)
+        if (!file.exists()) return
+        val uri = androidx.core.content.FileProvider.getUriForFile(
+            this,
+            "${packageName}.fileprovider",
+            file
+        )
+        val mimeType = when (file.extension.lowercase()) {
+            "pdf" -> "application/pdf"
+            "txt" -> "text/plain"
+            "doc" -> "application/msword"
+            "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            "xls" -> "application/vnd.ms-excel"
+            "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            "ppt" -> "application/vnd.ms-powerpoint"
+            "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            else -> "*/*"
+        }
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(intent, "Share ${doc.fileName}"))
     }
 
     private fun requestStoragePermission() {

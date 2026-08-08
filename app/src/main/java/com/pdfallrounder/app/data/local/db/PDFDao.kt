@@ -38,6 +38,9 @@ interface PDFDao {
     @Query("DELETE FROM pdf_documents WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    @Query("DELETE FROM pdf_documents WHERE path = :path AND id != :keepId")
+    suspend fun deleteByPathExcept(path: String, keepId: Long)
+
     @Query("DELETE FROM pdf_documents")
     suspend fun deleteAll()
 

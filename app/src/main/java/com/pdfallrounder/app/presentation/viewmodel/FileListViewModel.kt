@@ -117,7 +117,15 @@ class FileListViewModel(application: Application) : AndroidViewModel(application
             // File I/O happens on the IO dispatcher — never on the main thread.
             val moved = withContext(Dispatchers.IO) {
                 trashDir.mkdirs()
-                java.io.File(document.path).renameTo(trashFile)
+                try {
+                    // renameTo fails across filesystems (external storage →
+                    // internal filesDir), so copy then delete instead.
+                    val source = java.io.File(document.path)
+                    source.copyTo(trashFile, overwrite = true)
+                    source.delete()
+                } catch (t: Exception) {
+                    false
+                }
             }
             if (moved) {
                 repository.addToTrash(
@@ -132,6 +140,56 @@ class FileListViewModel(application: Application) : AndroidViewModel(application
             } else {
                 // Fallback: just remove from index if file can't be moved
                 repository.deleteById(document.id)
+            }
+        }
+    }
+
+    /**
+     * Rename a document: renames the underlying file on disk, then updates the
+     * index. The original extension is preserved when the new name omits one.
+     * File I/O happens on the IO dispatcher — never on the main thread.
+     */
+    fun rename(document: PDFDocument, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty() || trimmed == document.fileName) return
+
+        val oldExtension = document.fileName.substringAfterLast('.', "")
+        val newExtension = trimmed.substringAfterLast('.', "")
+        val finalName = if (oldExtension.isNotEmpty() && newExtension.isEmpty()) {
+            "$trimmed.$oldExtension"
+        } else {
+            trimmed
+        }
+
+        viewModelScope.launch {
+            val renamed = withContext(Dispatchers.IO) {
+                val source = java.io.File(document.path)
+                val parent = source.parentFile
+                if (parent == null || !source.exists()) return@withContext false
+                val target = java.io.File(parent, finalName)
+                if (target.exists()) return@withContext false
+                source.renameTo(target)
+            }
+            if (renamed) {
+                val newPath = java.io.File(document.path).parentFile
+                    ?.resolve(finalName)?.absolutePath ?: document.path
+                try {
+                    // Defend against the FileObserver inserting the new path
+                    // between the file move and this DB update (ordering race).
+                    repository.getByPath(newPath)?.let { existing ->
+                        if (existing.id != document.id) repository.deleteById(existing.id)
+                    }
+                    repository.update(document.copy(path = newPath, fileName = finalName))
+                    // Deterministic post-check: the observer may have inserted
+                    // the new path after the pre-check above — remove any row
+                    // at the target path other than the one just updated.
+                    repository.deleteByPathExcept(newPath, document.id)
+                } catch (t: Exception) {
+                    // Roll the file back so disk and index stay consistent.
+                    withContext(Dispatchers.IO) {
+                        java.io.File(newPath).renameTo(java.io.File(document.path))
+                    }
+                }
             }
         }
     }

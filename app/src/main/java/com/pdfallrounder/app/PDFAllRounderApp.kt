@@ -25,6 +25,24 @@ class PDFAllRounderApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+
+        // Debug-only hardening: catch accidental disk/network on the main
+        // thread and unclosed resources. penaltyLog (not penaltyDeath) so the
+        // app keeps running while violations surface in logcat during QA.
+        if (BuildConfig.DEBUG) {
+            android.os.StrictMode.setThreadPolicy(
+                android.os.StrictMode.ThreadPolicy.Builder()
+                    .detectAll()
+                    .penaltyLog()
+                    .build()
+            )
+            android.os.StrictMode.setVmPolicy(
+                android.os.StrictMode.VmPolicy.Builder()
+                    .detectAll()
+                    .penaltyLog()
+                    .build()
+            )
+        }
         
         // Load all native libraries (OpenCV, PDFium bridge)
         NativeLibLoader.load()

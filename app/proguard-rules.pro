@@ -2,6 +2,12 @@
 -keepattributes *Annotation*
 -keepattributes SourceFile,LineNumberTable
 
+# ── Mapping output (crash deobfuscation) ──
+# AGP already emits app/build/outputs/mapping/release/mapping.txt for
+# minified variants — upload that file with each release AAB so Play Console /
+# Crashlytics can de-obfuscate release stack traces. (No -printmapping rule
+# needed; it would only write a stray file.)
+
 # ── JNI / Native (PDFium bridge) ──
 -keep class com.pdfallrounder.app.native.** { *; }
 -keepclasseswithmembernames class * {

@@ -147,6 +147,14 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// Export the Room schema JSONs into the androidTest APK so MigrationTestHelper
+// (app/src/androidTest/.../MigrationTest.kt) can validate them on-device.
+android {
+    sourceSets {
+        getByName("androidTest").assets.srcDir("$projectDir/schemas")
+    }
+}
+
 dependencies {
     // ── AndroidX Core ──
     implementation(libs.androidx.core.ktx)
@@ -164,6 +172,8 @@ dependencies {
     implementation(libs.androidx.compose.foundation)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    // Debug-only leak detection — never shipped in release builds.
+    debugImplementation(libs.leakcanary.android)
 
     // ── Navigation ──
     implementation(libs.androidx.navigation.compose)
@@ -240,4 +250,6 @@ dependencies {
     androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    // Room schema migration tests (MigrationTestHelper + exported JSON schemas)
+    androidTestImplementation(libs.androidx.room.testing)
 }

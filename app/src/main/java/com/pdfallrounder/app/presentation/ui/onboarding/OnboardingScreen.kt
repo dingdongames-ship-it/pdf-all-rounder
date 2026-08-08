@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.onboarding
 
+import com.pdfallrounder.app.R
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -17,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -34,22 +37,23 @@ data class OnboardingPage(
     val iconColor: Color
 )
 
-val onboardingPages = listOf(
+@Composable
+fun onboardingPages(): List<OnboardingPage> = listOf(
     OnboardingPage(
-        "Convert Images to PDF, Scan PDF",
-        "One-tap conversion, powerful AI filter",
+        stringResource(R.string.onboarding_scan_title),
+        stringResource(R.string.onboarding_scan_subtitle),
         Icons.Default.PictureAsPdf,
         Color(0xFFDD202A)
     ),
     OnboardingPage(
-        "PDF Reader, Read All Docs",
-        "Office in your hand",
+        stringResource(R.string.onboarding_reader_title),
+        stringResource(R.string.onboarding_reader_subtitle),
         Icons.Default.Description,
         Color(0xFF2196F3)
     ),
     OnboardingPage(
-        "AI Document Assistant",
-        "Summarize, chat, and translate instantly",
+        stringResource(R.string.onboarding_ai_title),
+        stringResource(R.string.onboarding_ai_subtitle),
         Icons.Default.AutoAwesome,
         Color(0xFF9C27B0)
     )
@@ -58,7 +62,8 @@ val onboardingPages = listOf(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun OnboardingScreen(onFinished: () -> Unit) {
-    val pagerState = rememberPagerState(pageCount = { onboardingPages.size })
+    val pages = onboardingPages()
+    val pagerState = rememberPagerState(pageCount = { pages.size })
     val scope = rememberCoroutineScope()
 
     Scaffold(
@@ -71,7 +76,7 @@ fun OnboardingScreen(onFinished: () -> Unit) {
             ) {
                 Button(
                     onClick = {
-                        if (pagerState.currentPage < onboardingPages.size - 1) {
+                        if (pagerState.currentPage < pages.size - 1) {
                             scope.launch {
                                 pagerState.animateScrollToPage(pagerState.currentPage + 1)
                             }
@@ -86,7 +91,7 @@ fun OnboardingScreen(onFinished: () -> Unit) {
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Black)
                 ) {
                     Text(
-                        text = if (pagerState.currentPage == onboardingPages.size - 1) "Start" else "Next",
+                        text = if (pagerState.currentPage == pages.size - 1) stringResource(R.string.start) else stringResource(R.string.next),
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp
@@ -96,7 +101,7 @@ fun OnboardingScreen(onFinished: () -> Unit) {
                 Spacer(Modifier.height(24.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    repeat(onboardingPages.size) { index ->
+                    repeat(pages.size) { index ->
                         Box(
                             modifier = Modifier
                                 .size(if (index == pagerState.currentPage) 12.dp else 8.dp)
@@ -114,7 +119,7 @@ fun OnboardingScreen(onFinished: () -> Unit) {
                 .fillMaxSize()
                 .padding(padding)
         ) { pageIndex ->
-            OnboardingContent(onboardingPages[pageIndex])
+            OnboardingContent(pages[pageIndex])
         }
     }
 }

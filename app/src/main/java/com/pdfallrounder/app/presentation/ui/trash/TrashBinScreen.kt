@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.trash
 
+import com.pdfallrounder.app.R
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,10 +75,10 @@ fun TrashBinScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Recycle Bin ($count)") },
+                title = { Text(stringResource(R.string.recycle_bin_count, count)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -101,12 +104,12 @@ fun TrashBinScreen(
                 )
                 Spacer(Modifier.padding(16.dp))
                 Text(
-                    text = "Recycle bin is empty",
+                    text = stringResource(R.string.recycle_bin_empty),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "Deleted PDFs will appear here for 30 days",
+                    text = stringResource(R.string.deleted_pdfs_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -128,8 +131,8 @@ fun TrashBinScreen(
                                 if (activity != null) {
                                     BiometricHelper.authenticate(
                                         activity = activity,
-                                        title = "Restore document",
-                                        subtitle = "Authenticate to restore \"${item.fileName}\"",
+                                        title = context.getString(R.string.restore_document),
+                                        subtitle = context.getString(R.string.authenticate_restore, item.fileName),
                                         onSuccess = { viewModel.restoreItem(item) },
                                         onFailure = { /* cancelled or failed — no restore */ }
                                     )
@@ -152,21 +155,21 @@ fun TrashBinScreen(
             val item = trashItems.find { it.id == id }
             AlertDialog(
                 onDismissRequest = { confirmDeleteId = null },
-                title = { Text("Delete permanently?") },
+                title = { Text(stringResource(R.string.delete_permanently_q)) },
                 text = {
-                    Text("${item?.fileName ?: "This file"} will be permanently deleted and cannot be recovered.")
+                    Text(stringResource(R.string.permanent_delete_warning, item?.fileName ?: stringResource(R.string.this_file)))
                 },
                 confirmButton = {
                     TextButton(onClick = {
                         viewModel.permanentlyDelete(id)
                         confirmDeleteId = null
                     }) {
-                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { confirmDeleteId = null }) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.cancel))
                     }
                 }
             )
@@ -209,7 +212,7 @@ private fun TrashItemCard(
                     .format(Date(item.deletedAt))
                 val daysLeft = ((item.expiresAt - System.currentTimeMillis()) / (24 * 60 * 60 * 1000)).toInt()
                 Text(
-                    text = "Deleted $dateStr · ${daysLeft.coerceAtLeast(0)} days left",
+                    text = stringResource(R.string.deleted_days_left, dateStr, daysLeft.coerceAtLeast(0)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -217,7 +220,7 @@ private fun TrashItemCard(
             IconButton(onClick = onPermanentDelete) {
                 Icon(
                     Icons.Default.DeleteForever,
-                    contentDescription = "Delete permanently",
+                    contentDescription = stringResource(R.string.delete_permanently),
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(20.dp)
                 )
@@ -225,7 +228,7 @@ private fun TrashItemCard(
             IconButton(onClick = onRestore) {
                 Icon(
                     Icons.Default.Restore,
-                    contentDescription = "Restore",
+                    contentDescription = stringResource(R.string.restore),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )

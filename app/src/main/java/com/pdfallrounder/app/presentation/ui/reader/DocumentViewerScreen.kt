@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.reader
 
+import com.pdfallrounder.app.R
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -16,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,22 +57,22 @@ fun DocumentViewerScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { viewModel.toggleSpeaking() }) {
                         Icon(
                             imageVector = if (isSpeaking) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp,
-                            contentDescription = "Read aloud",
+                            contentDescription = stringResource(R.string.read_aloud),
                             tint = if (isSpeaking) Color.Red else LocalContentColor.current
                         )
                     }
                     IconButton(onClick = { showSearch = !showSearch }) {
-                        Icon(Icons.Default.Search, "Search")
+                        Icon(Icons.Default.Search, stringResource(R.string.search))
                     }
                     IconButton(onClick = { shareFile(context, File(documentPath)) }) {
-                        Icon(Icons.Default.Share, "Share")
+                        Icon(Icons.Default.Share, stringResource(R.string.share))
                     }
                 }
             )
@@ -81,7 +84,7 @@ fun DocumentViewerScreen(
                     value = state.searchQuery,
                     onValueChange = { viewModel.setSearchQuery(it) },
                     modifier = Modifier.fillMaxWidth().padding(8.dp),
-                    placeholder = { Text("Search text...") },
+                    placeholder = { Text(stringResource(R.string.search_text_hint)) },
                     trailingIcon = {
                         IconButton(onClick = { viewModel.setSearchQuery(""); showSearch = false }) {
                             Icon(Icons.Default.Close, null)
@@ -141,7 +144,7 @@ private fun shareFile(context: android.content.Context, file: File) {
             putExtra(android.content.Intent.EXTRA_STREAM, uri)
             addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(android.content.Intent.createChooser(intent, "Share via"))
+        context.startActivity(android.content.Intent.createChooser(intent, context.getString(R.string.share_via)))
     } catch (e: Exception) {
         android.util.Log.w("DocumentViewerScreen", "Share failed: ${e.message}")
     }

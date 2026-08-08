@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.pagemanager
 
+import com.pdfallrounder.app.R
+
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.pdfallrounder.app.presentation.haptics.HapticConfirmation
 
@@ -54,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -100,14 +103,14 @@ fun PageManagerScreen(
                         text = if (selectedPages.isNotEmpty())
                             "${selectedPages.size} selected"
                         else
-                            "Page Manager (${pages.size})",
+                            stringResource(R.string.page_manager_count, pages.size),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Medium
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
                 actions = {
@@ -119,7 +122,7 @@ fun PageManagerScreen(
                             Icon(
                                 if (selectedPages.size == pages.size) Icons.Default.Clear
                                 else Icons.Default.Clear,
-                                contentDescription = "Select all / Clear"
+                                contentDescription = stringResource(R.string.select_all_clear)
                             )
                         }
                     }
@@ -160,7 +163,7 @@ fun PageManagerScreen(
                         )
                         ActionButton(
                             icon = Icons.Default.KeyboardArrowUp,
-                            label = "Move Up",
+                            label = stringResource(R.string.move_up),
                             onClick = {
                                 hapticConfirmation.begin()
                                 // movePageBackward is a synchronous in-memory reorder
@@ -176,7 +179,7 @@ fun PageManagerScreen(
                         )
                         ActionButton(
                             icon = Icons.Default.KeyboardArrowDown,
-                            label = "Move Down",
+                            label = stringResource(R.string.move_down),
                             onClick = {
                                 hapticConfirmation.begin()
                                 // movePageForward is a synchronous in-memory reorder
@@ -192,7 +195,7 @@ fun PageManagerScreen(
                         )
                         ActionButton(
                             icon = Icons.Default.Delete,
-                            label = "Delete",
+                            label = stringResource(R.string.delete),
                             tint = MaterialTheme.colorScheme.error,
                             onClick = { viewModel.deleteSelectedPages() }
                         )
@@ -217,7 +220,7 @@ fun PageManagerScreen(
                 }
                 pages.isEmpty() -> {
                     Text(
-                        text = "No pages loaded",
+                        text = stringResource(R.string.no_pages_loaded),
                         modifier = Modifier.align(Alignment.Center),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -272,7 +275,7 @@ private fun PageThumbnailCard(
             if (pageItem.thumbnail != null) {
                 Image(
                     painter = BitmapPainter(pageItem.thumbnail.asImageBitmap()),
-                    contentDescription = "Page ${pageItem.index + 1}",
+                    contentDescription = stringResource(R.string.page_number, pageItem.index + 1),
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(
@@ -341,7 +344,7 @@ private fun PageThumbnailCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
-                        contentDescription = "Selected",
+                        contentDescription = stringResource(R.string.selected),
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(20.dp).padding(2.dp)
                     )

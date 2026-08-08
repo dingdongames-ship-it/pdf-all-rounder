@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.chat
 
+import com.pdfallrounder.app.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,6 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -59,12 +62,12 @@ fun AiChatScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(8.dp))
-                        Text("AI Assistant")
+                        Text(stringResource(R.string.ai_assistant))
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 }
             )
@@ -79,7 +82,7 @@ fun AiChatScreen(
                         value = inputText,
                         onValueChange = { inputText = it },
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text("Ask about the document...") },
+                        placeholder = { Text(stringResource(R.string.chat_hint)) },
                         shape = RoundedCornerShape(24.dp),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -150,7 +153,7 @@ fun ChatBubble(message: ChatMessage) {
             )
         }
         Text(
-            text = if (message.isUser) "You" else "Assistant",
+            text = if (message.isUser) stringResource(R.string.you) else stringResource(R.string.assistant),
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
             color = Color.Gray

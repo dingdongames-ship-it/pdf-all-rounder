@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.security
 
+import com.pdfallrounder.app.R
+
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -53,10 +56,10 @@ fun PDFSecurityScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (mode == SecurityMode.LOCK) "Lock PDF" else "Unlock PDF", fontWeight = FontWeight.Bold) },
+                title = { Text(if (mode == SecurityMode.LOCK) stringResource(R.string.lock_pdf) else stringResource(R.string.unlock_pdf), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 }
             )
@@ -90,7 +93,7 @@ fun PDFSecurityScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = if (selectedUri == null) "Select PDF File" else "File selected",
+                        text = if (selectedUri == null) stringResource(R.string.select_pdf_file) else stringResource(R.string.file_selected),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -103,7 +106,7 @@ fun PDFSecurityScreen(
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
-                label = { Text(if (mode == SecurityMode.LOCK) "Set Password" else "Enter Password") },
+                label = { Text(if (mode == SecurityMode.LOCK) stringResource(R.string.set_password) else stringResource(R.string.enter_password)) },
                 modifier = Modifier.fillMaxWidth(),
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
@@ -144,7 +147,7 @@ fun PDFSecurityScreen(
                 if (isProcessing) {
                     CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
                 } else {
-                    Text(if (mode == SecurityMode.LOCK) "Lock PDF" else "Unlock PDF", fontWeight = FontWeight.Bold)
+                    Text(if (mode == SecurityMode.LOCK) stringResource(R.string.lock_pdf) else stringResource(R.string.unlock_pdf), fontWeight = FontWeight.Bold)
                 }
             }
         }

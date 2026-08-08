@@ -2,4 +2,369 @@
 <resources>
     <string name="app_name">PDF All Rounder</string>
     <string name="app_description">PDF Reader, Editor &amp; Converter</string>
+
+    <!-- Common actions -->
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="ok">OK</string>
+    <string name="apply">Apply</string>
+    <string name="save">Save</string>
+    <string name="delete">Delete</string>
+    <string name="remove">Remove</string>
+    <string name="clear">Clear</string>
+    <string name="share">Share</string>
+    <string name="settings">Settings</string>
+    <string name="more">More</string>
+    <string name="search">Search</string>
+    <string name="start">Start</string>
+    <string name="next">Next</string>
+    <string name="previous">Previous</string>
+    <string name="stop">Stop</string>
+    <string name="go">Go</string>
+    <string name="confirm">Confirm</string>
+    <string name="yes">Yes</string>
+    <string name="you">You</string>
+    <string name="assistant">Assistant</string>
+
+    <!-- Brand / app titles -->
+    <string name="all_pdf">All PDF </string>
+    <string name="all_pdf_reader">All PDF Reader</string>
+    <string name="reader">Reader</string>
+    <string name="editor">Editor</string>
+    <string name="premium">Premium</string>
+    <string name="actions">Actions</string>
+
+    <!-- Library screen -->
+    <string name="favorites">Favorites</string>
+    <string name="search_results">Search Results</string>
+    <string name="all_documents">All Documents</string>
+    <string name="search_hint">Search PDF, Word, Excel...</string>
+    <string name="ai_summary">AI Summary</string>
+    <string name="merge">Merge</string>
+    <string name="split">Split</string>
+    <string name="trash">Trash</string>
+    <string name="all">All</string>
+    <string name="pdf">PDF</string>
+    <string name="word">Word</string>
+    <string name="excel">Excel</string>
+    <string name="ppt">PPT</string>
+    <string name="add_to_favorites">Add to favorites</string>
+    <string name="remove_from_favorites">Remove from favorites</string>
+    <string name="file_menu">File menu</string>
+    <string name="open">Open</string>
+    <string name="rename">Rename</string>
+    <string name="details">Details</string>
+    <string name="move_to_trash">Move to Trash</string>
+    <string name="rename_file">Rename file</string>
+    <string name="rename_hint">Enter a new name for this file.</string>
+    <string name="file_name">File name</string>
+    <string name="no_documents_found">No Documents Found</string>
+    <string name="try_scanning_again">Try Scanning Again</string>
+    <string name="manage">Manage</string>
+    <string name="import_files">Import files</string>
+    <string name="create_pdf">Create PDF</string>
+    <string name="create_folder">Create folder</string>
+    <string name="create_files">Create files</string>
+
+    <!-- Document details -->
+    <string name="name">Name</string>
+    <string name="type">Type</string>
+    <string name="size">Size</string>
+    <string name="pages">Pages</string>
+    <string name="path">Path</string>
+    <string name="unknown">Unknown</string>
+    <string name="last_opened">Last opened</string>
+    <string name="not_available">Not available</string>
+    <string name="untitled">Untitled</string>
+    <string name="page_number">Page %1$d</string>
+    <string name="page_x_of_y">Page %1$d of %2$d</string>
+
+    <!-- Tools screen -->
+    <string name="image_to_pdf">Image to PDF</string>
+    <string name="scan_to_pdf">Scan to PDF</string>
+    <string name="id_card">ID card</string>
+    <string name="word_to_pdf">Word to PDF</string>
+    <string name="pdf_to_word">PDF to Word</string>
+    <string name="ppt_to_pdf">PPT to PDF</string>
+    <string name="pdf_to_image">PDF to Image</string>
+    <string name="pdf_to_long_image">PDF to Long Image</string>
+    <string name="image_to_text">Image to Text</string>
+    <string name="edit_text">Edit Text</string>
+    <string name="annotate">Annotate</string>
+    <string name="sign">Sign</string>
+    <string name="merge_pdf">Merge PDF</string>
+    <string name="split_pdf">Split PDF</string>
+    <string name="compress_pdf">Compress PDF</string>
+    <string name="add_text">Add Text</string>
+    <string name="add_watermark">Add Watermark</string>
+    <string name="lock_pdf">Lock PDF</string>
+    <string name="unlock_pdf">Unlock PDF</string>
+    <string name="recycle_bin">Recycle Bin</string>
+    <string name="convert">Convert</string>
+    <string name="edit">Edit</string>
+    <string name="feature_request_hint">Don\'t have the feature you want?</string>
+    <string name="tell_us">Tell us</string>
+    <string name="ad_badge">AD</string>
+    <string name="ad_badge_alt">A/D</string>
+
+    <!-- Settings screen -->
+    <string name="file_manager">File manager</string>
+    <string name="keep_screen_on">Keep screen on</string>
+    <string name="scan_settings">Scan settings</string>
+    <string name="share_app">Share app</string>
+    <string name="biometric_lock">Biometric lock</string>
+    <string name="biometric_lock_hint">Require fingerprint for locked files</string>
+    <string name="security_question">Security question</string>
+    <string name="security_question_hint">Help reset your password</string>
+    <string name="theme">Theme</string>
+    <string name="language_options">Language options</string>
+    <string name="default_reader">Default reader</string>
+    <string name="notifications">Notifications</string>
+    <string name="join_telegram">Join us on Telegram</string>
+    <string name="request_features">Request more features</string>
+    <string name="faq">FAQ</string>
+    <string name="rate_us">Rate us</string>
+    <string name="feedback">Feedback or suggestion</string>
+    <string name="new_version">New version detected</string>
+    <string name="privacy_policy">Privacy Policy</string>
+    <string name="terms_of_use">Terms of Use</string>
+    <string name="version_fmt">Version: %1$s</string>
+    <string name="unlock_premium">Unlock Premium</string>
+    <string name="remove_all_ads">Remove all ads</string>
+    <string name="new_badge">NEW</string>
+    <string name="update">UPDATE</string>
+
+    <!-- Language screen -->
+    <string name="language_system_default">System default</string>
+
+    <!-- Paywall -->
+    <string name="feature_edit_text_images">Edit text &amp; images in PDFs</string>
+    <string name="feature_signatures_forms">E-signatures &amp; form filling</string>
+    <string name="feature_merge_split_compress">Merge, split &amp; compress PDFs</string>
+    <string name="feature_word_ppt_conversion">PDF → Word / PowerPoint conversion</string>
+    <string name="feature_translation_ai">On-device translation &amp; AI summaries</string>
+    <string name="feature_every_format">Read every format — PDF, Word, Excel, PPT</string>
+    <string name="feature_no_ads">No ads, unlimited scans</string>
+    <string name="feature_priority_support">Priority support</string>
+    <string name="premium_title">PDF All Rounder Premium</string>
+    <string name="premium_subtitle">One subscription. Every document tool.</string>
+    <string name="full_access">Full access, cancel anytime</string>
+    <string name="yearly">Yearly</string>
+    <string name="best_value_yearly">Best value — save ₹6,780 vs monthly</string>
+    <string name="subscribe_yearly">Subscribe Yearly</string>
+    <string name="start_free_trial">Start 3-Day Free Trial</string>
+    <string name="monthly">Monthly</string>
+    <string name="flexible_monthly">Flexible — cancel any month</string>
+    <string name="subscribe_monthly">Subscribe Monthly</string>
+    <string name="restore_purchases">Restore purchases</string>
+    <string name="subscription_terms">Subscriptions auto-renew. Cancel anytime in Play Store settings.\nTerms of Service · Privacy Policy</string>
+
+    <!-- Merge / split -->
+    <string name="merge_split_title">Merge / Split</string>
+    <string name="select_pdfs_to_merge">Select PDFs to merge (%1$d selected)</string>
+    <string name="selected">Selected</string>
+    <string name="output_path">Output path</string>
+    <string name="merging">Merging...</string>
+    <string name="merge_files">Merge %1$d files</string>
+    <string name="source_pdf_path">Source PDF path</string>
+    <string name="output_directory">Output directory</string>
+    <string name="page_ranges">Page ranges</string>
+    <string name="select_source_hint">Select a source document to configure page ranges</string>
+    <string name="add_range">Add range</string>
+    <string name="splitting">Splitting...</string>
+    <string name="split_into">Split into %1$d files</string>
+    <string name="from">From</string>
+    <string name="to">To</string>
+    <string name="remove_range">Remove range</string>
+
+    <!-- Reader -->
+    <string name="value">Value</string>
+    <string name="checkbox_value">Checkbox: %1$s</string>
+    <string name="checked">Checked</string>
+    <string name="unchecked">Unchecked</string>
+    <string name="current_selection">Current selection: %1$s</string>
+    <string name="none">(none)</string>
+    <string name="unsupported_field_type">This field type is not supported for editing.</string>
+    <string name="uncheck">Uncheck</string>
+    <string name="check">Check</string>
+    <string name="password_required">Password Required</string>
+    <string name="password_protected_prompt">This document is password-protected. Enter the password to continue.</string>
+    <string name="password_protected_edit_prompt">This document is password-protected. Enter the password to edit.</string>
+    <string name="password">Password</string>
+    <string name="unlock">Unlock</string>
+    <string name="page_indicator">P %1$d/%2$d</string>
+    <string name="remove_bookmark">Remove bookmark</string>
+    <string name="bookmark_this_page">Bookmark this page</string>
+    <string name="close_search">Close search</string>
+    <string name="search_in_page">Search in page</string>
+    <string name="search_in_page_hint">Search in page...</string>
+    <string name="bookmarks">Bookmarks</string>
+    <string name="table_of_contents">Table of Contents</string>
+    <string name="extract_images">Extract Images</string>
+    <string name="document_info">Document Info</string>
+    <string name="statistics">Statistics</string>
+    <string name="stop_reading">Stop Reading</string>
+    <string name="read_aloud">Read Aloud</string>
+    <string name="search_all_pages">Search All Pages</string>
+    <string name="exit_reflow">Exit Reflow</string>
+    <string name="text_reflow">Text Reflow</string>
+    <string name="hide_thumbnails">Hide Thumbnails</string>
+    <string name="show_thumbnails">Show Thumbnails</string>
+    <string name="previous_page">Previous page</string>
+    <string name="next_page">Next page</string>
+    <string name="previous_match">Previous match</string>
+    <string name="next_match">Next match</string>
+    <string name="unknown_error">Unknown error</string>
+    <string name="no_outline">This document has no outline.</string>
+    <string name="title">Title</string>
+    <string name="author">Author</string>
+    <string name="subject">Subject</string>
+    <string name="keywords">Keywords</string>
+    <string name="type_to_search_hint">Type to search...</string>
+    <string name="no_matches_found">No matches found.</string>
+    <string name="page_matches">Page %1$d (%2$d)</string>
+    <string name="char_range">Char %1$d–%2$d</string>
+    <string name="share_document">Share Document</string>
+    <string name="export_choice">Export the current page or the full document:</string>
+    <string name="print_document">Print Document</string>
+    <string name="print_all_pages_hint">Print all pages via the system print dialog</string>
+    <string name="current_page_as_png">Current Page as PNG</string>
+    <string name="current_page_png_hint">Share a screenshot of the current page</string>
+    <string name="full_document_as_pdf">Full Document as PDF</string>
+    <string name="full_document_pdf_hint">Share the complete document</string>
+    <string name="export_as_word">Export as Word (.docx)</string>
+    <string name="export_word_hint">Convert the document text to an editable Word file</string>
+    <string name="export_as_text">Export as Text (.txt)</string>
+    <string name="export_text_hint">Save the document text as a plain-text file</string>
+    <string name="share_via">Share via</string>
+    <string name="no_bookmarks_yet">No bookmarks yet. Tap the bookmark icon to save the current page.</string>
+    <string name="close_thumbnails">Close thumbnails</string>
+    <string name="no_text_content">No text content found on this page.</string>
+    <string name="extracted_images">Extracted Images</string>
+    <string name="no_embedded_images">No embedded images found on this page.</string>
+    <string name="image_index">Image %1$d</string>
+    <string name="save_share">Save/Share</string>
+    <string name="document_statistics">Document Statistics</string>
+    <string name="characters">Characters</string>
+    <string name="words">Words</string>
+    <string name="sentences">Sentences</string>
+    <string name="reading_time">Reading time</string>
+    <string name="reading_time_sec">~%1$s sec</string>
+    <string name="estimated_totals">Estimated totals (all pages)</string>
+    <string name="suggestions">Suggestions:</string>
+    <string name="ai_auto_fill">AI Auto-Fill</string>
+    <string name="search_text_hint">Search text...</string>
+
+    <!-- Editor -->
+    <string name="undo">Undo</string>
+    <string name="read_mode">Read Mode</string>
+    <string name="clear_page">Clear Page</string>
+    <string name="annotations">Annotations</string>
+    <string name="watermark">Watermark</string>
+    <string name="enter_text_hint">Enter text...</string>
+    <string name="place">Place</string>
+    <string name="unsaved_changes_found">Unsaved Changes Found</string>
+    <string name="unsaved_annotations_found">We found unsaved annotations from a previous session. Would you like to restore them?</string>
+    <string name="restore">Restore</string>
+    <string name="discard">Discard</string>
+    <string name="annotations_export_hint">Export annotations as a JSON file to share with others, or import annotations from a previously exported file.</string>
+    <string name="share_annotations">Share annotations</string>
+    <string name="export_failed">Export failed</string>
+    <string name="export_share">Export &amp; Share</string>
+    <string name="export_share_hint">Export annotations and share via any app</string>
+    <string name="imported_count">Imported %1$d annotations</string>
+    <string name="import_failed">Import failed — file may be invalid</string>
+    <string name="no_annotation_files">No annotation files found. Export annotations first to create a file.</string>
+    <string name="import_from_json">Import from JSON</string>
+    <string name="import_json_hint">Restore annotations from a previously exported file</string>
+    <string name="annotation_operation">Annotation Operation</string>
+    <string name="save_document">Save Document</string>
+    <string name="save_flatten_prompt">Save annotations and flatten them into the PDF?</string>
+    <string name="password_protected_save_note">This document is password-protected. The saved copy will NOT require a password.</string>
+    <string name="draw">Draw</string>
+    <string name="highlight">Highlight</string>
+    <string name="text">Text</string>
+    <string name="underline">Underline</string>
+    <string name="strike">Strike</string>
+    <string name="thickness">Thickness</string>
+    <string name="a4_letter">A4 / Letter</string>
+    <string name="a5">A5</string>
+    <string name="a3">A3</string>
+    <string name="custom">Custom</string>
+    <string name="total_pages">Total pages</string>
+    <string name="page_sizes">Page Sizes</string>
+    <string name="fonts_used">Fonts Used</string>
+    <string name="watermark_text">Watermark text</string>
+    <string name="watermark_stamp_hint">Watermark text will be stamped diagonally across page %1$d.</string>
+    <string name="sign_here">Sign Here</string>
+    <string name="sign_draw_hint">Draw your signature below with your finger.</string>
+    <string name="use_signature">Use Signature</string>
+    <string name="standalone_signature">Standalone Signature</string>
+    <string name="sign_name_hint">Sign your name below. It will be saved as a PNG with a transparent background.</string>
+    <string name="save_signature">Save Signature</string>
+
+    <!-- Security -->
+    <string name="select_pdf_file">Select PDF File</string>
+    <string name="file_selected">File selected</string>
+    <string name="set_password">Set Password</string>
+    <string name="enter_password">Enter Password</string>
+
+    <!-- Trash bin -->
+    <string name="recycle_bin_count">Recycle Bin (%1$d)</string>
+    <string name="recycle_bin_empty">Recycle bin is empty</string>
+    <string name="deleted_pdfs_hint">Deleted PDFs will appear here for 30 days</string>
+    <string name="restore_document">Restore document</string>
+    <string name="authenticate_restore">Authenticate to restore &quot;%1$s&quot;</string>
+    <string name="delete_permanently_q">Delete permanently?</string>
+    <string name="this_file">This file</string>
+    <string name="permanent_delete_warning">%1$s will be permanently deleted and cannot be recovered.</string>
+    <string name="deleted_days_left">Deleted %1$s · %2$d days left</string>
+    <string name="delete_permanently">Delete permanently</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_scan_title">Convert Images to PDF, Scan PDF</string>
+    <string name="onboarding_scan_subtitle">One-tap conversion, powerful AI filter</string>
+    <string name="onboarding_reader_title">PDF Reader, Read All Docs</string>
+    <string name="onboarding_reader_subtitle">Office in your hand</string>
+    <string name="onboarding_ai_title">AI Document Assistant</string>
+    <string name="onboarding_ai_subtitle">Summarize, chat, and translate instantly</string>
+
+    <!-- Scanner -->
+    <string name="document_scanner">Document Scanner</string>
+    <string name="save_pdf">Save PDF</string>
+    <string name="capture">Capture</string>
+    <string name="ai_ocr">AI OCR</string>
+    <string name="save_as_pdf_pages">Save as PDF (%1$d pages)</string>
+
+    <!-- Page manager -->
+    <string name="page_manager_count">Page Manager (%1$d)</string>
+    <string name="select_all_clear">Select all / Clear</string>
+    <string name="move_up">Move Up</string>
+    <string name="move_down">Move Down</string>
+    <string name="no_pages_loaded">No pages loaded</string>
+
+    <!-- Update popup -->
+    <string name="update_satisfaction">So far, satisfaction with the new version has reached 99.2%!</string>
+    <string name="update_feature_reading">Improved full-screen reading experience</string>
+    <string name="update_feature_performance">Optimized performance and interactions</string>
+    <string name="update_feature_bugfixes">Fixed minor bugs</string>
+
+    <!-- Converters -->
+    <string name="text_to_pdf">Text to PDF</string>
+    <string name="select_images">Select Images</string>
+    <string name="convert_to_pdf">Convert to PDF</string>
+    <string name="no_images_selected">No images selected</string>
+    <string name="text_input_hint">Type or paste your text here...</string>
+
+    <!-- AI chat -->
+    <string name="ai_assistant">AI Assistant</string>
+    <string name="chat_hint">Ask about the document...</string>
+
+    <!-- Splash -->
+    <string name="may_contain_ads">This process may contain ads</string>
+
+    <!-- Ad removal -->
+    <string name="annoyed_by_ads">Annoyed by Ads?</string>
+    <string name="remove_ads">Remove ads</string>
 </resources>

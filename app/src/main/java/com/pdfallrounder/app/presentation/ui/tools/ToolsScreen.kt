@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.tools
 
+import com.pdfallrounder.app.R
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -14,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -45,35 +48,35 @@ fun ToolsScreen(
     onOpenTrash: () -> Unit
 ) {
     val convertTools = listOf(
-        ToolItem("Image to PDF", Icons.Default.Image, Color(0xFFF44336), onOpenImageToPdf),
-        ToolItem("Scan to PDF", Icons.Default.DocumentScanner, Color(0xFF4CAF50), onOpenScanner),
-        ToolItem("ID card", Icons.Default.Badge, Color(0xFFFF9800), {}),
-        ToolItem("Word to PDF", Icons.AutoMirrored.Filled.Article, Color(0xFF2196F3), {}),
-        ToolItem("PDF to Word", Icons.AutoMirrored.Filled.TextSnippet, Color(0xFF9C27B0), {}),
-        ToolItem("PPT to PDF", Icons.Default.Slideshow, Color(0xFFFF5722), {}),
-        ToolItem("PDF to Image", Icons.Default.Collections, Color(0xFFE91E63), {}),
-        ToolItem("PDF to Long Image", Icons.Default.PhotoLibrary, Color(0xFFFFC107), {}),
-        ToolItem("Image to Text", Icons.Default.QrCodeScanner, Color(0xFF00BCD4), {}, showAdBadge = true)
+        ToolItem(stringResource(R.string.image_to_pdf), Icons.Default.Image, Color(0xFFF44336), onOpenImageToPdf),
+        ToolItem(stringResource(R.string.scan_to_pdf), Icons.Default.DocumentScanner, Color(0xFF4CAF50), onOpenScanner),
+        ToolItem(stringResource(R.string.id_card), Icons.Default.Badge, Color(0xFFFF9800), {}),
+        ToolItem(stringResource(R.string.word_to_pdf), Icons.AutoMirrored.Filled.Article, Color(0xFF2196F3), {}),
+        ToolItem(stringResource(R.string.pdf_to_word), Icons.AutoMirrored.Filled.TextSnippet, Color(0xFF9C27B0), {}),
+        ToolItem(stringResource(R.string.ppt_to_pdf), Icons.Default.Slideshow, Color(0xFFFF5722), {}),
+        ToolItem(stringResource(R.string.pdf_to_image), Icons.Default.Collections, Color(0xFFE91E63), {}),
+        ToolItem(stringResource(R.string.pdf_to_long_image), Icons.Default.PhotoLibrary, Color(0xFFFFC107), {}),
+        ToolItem(stringResource(R.string.image_to_text), Icons.Default.QrCodeScanner, Color(0xFF00BCD4), {}, showAdBadge = true)
     )
 
     val editTools = listOf(
-        ToolItem("Edit Text", Icons.Default.TextFields, Color(0xFF2196F3), {}),
-        ToolItem("Annotate", Icons.Default.Edit, Color(0xFF9C27B0), {}),
-        ToolItem("Sign", Icons.Default.HistoryEdu, Color(0xFF4CAF50), onOpenSignature),
-        ToolItem("Merge PDF", Icons.AutoMirrored.Filled.MergeType, Color(0xFFFF9800), onOpenMerge),
-        ToolItem("Split PDF", Icons.AutoMirrored.Filled.CallSplit, Color(0xFFF44336), onOpenMerge),
-        ToolItem("Compress PDF", Icons.Default.Compress, Color(0xFF009688), {}),
-        ToolItem("Add Text", Icons.Default.PostAdd, Color(0xFF3F51B5), onOpenTextToPdf),
-        ToolItem("Add Watermark", Icons.AutoMirrored.Filled.BrandingWatermark, Color(0xFF673AB7), {})
+        ToolItem(stringResource(R.string.edit_text), Icons.Default.TextFields, Color(0xFF2196F3), {}),
+        ToolItem(stringResource(R.string.annotate), Icons.Default.Edit, Color(0xFF9C27B0), {}),
+        ToolItem(stringResource(R.string.sign), Icons.Default.HistoryEdu, Color(0xFF4CAF50), onOpenSignature),
+        ToolItem(stringResource(R.string.merge_pdf), Icons.AutoMirrored.Filled.MergeType, Color(0xFFFF9800), onOpenMerge),
+        ToolItem(stringResource(R.string.split_pdf), Icons.AutoMirrored.Filled.CallSplit, Color(0xFFF44336), onOpenMerge),
+        ToolItem(stringResource(R.string.compress_pdf), Icons.Default.Compress, Color(0xFF009688), {}),
+        ToolItem(stringResource(R.string.add_text), Icons.Default.PostAdd, Color(0xFF3F51B5), onOpenTextToPdf),
+        ToolItem(stringResource(R.string.add_watermark), Icons.AutoMirrored.Filled.BrandingWatermark, Color(0xFF673AB7), {})
     )
 
     val manageTools = listOf(
-        ToolItem("Import files", Icons.Default.FolderOpen, Color(0xFF2196F3), {}),
-        ToolItem("Create PDF", Icons.Default.PictureAsPdf, Color(0xFFF44336), {}),
+        ToolItem(stringResource(R.string.import_files), Icons.Default.FolderOpen, Color(0xFF2196F3), {}),
+        ToolItem(stringResource(R.string.create_pdf), Icons.Default.PictureAsPdf, Color(0xFFF44336), {}),
         // Print lives in the reader (needs an open document) — no dead card here.
-        ToolItem("Lock PDF", Icons.Default.Lock, Color(0xFF00BCD4), onOpenLock),
-        ToolItem("Unlock PDF", Icons.Default.LockOpen, Color(0xFF8BC34A), onOpenUnlock),
-        ToolItem("Recycle Bin", Icons.Default.Delete, Color(0xFF4CAF50), onOpenTrash)
+        ToolItem(stringResource(R.string.lock_pdf), Icons.Default.Lock, Color(0xFF00BCD4), onOpenLock),
+        ToolItem(stringResource(R.string.unlock_pdf), Icons.Default.LockOpen, Color(0xFF8BC34A), onOpenUnlock),
+        ToolItem(stringResource(R.string.recycle_bin), Icons.Default.Delete, Color(0xFF4CAF50), onOpenTrash)
     )
 
     Scaffold(
@@ -81,8 +84,8 @@ fun ToolsScreen(
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("All PDF ", fontWeight = FontWeight.Bold)
-                        Text("Reader", color = Color.Red, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.all_pdf), fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.reader), color = Color.Red, fontWeight = FontWeight.Bold)
                     }
                 },
                 navigationIcon = {
@@ -112,15 +115,15 @@ fun ToolsScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // ── Convert Section ──
-            item(span = { GridItemSpan(4) }) { SectionHeader("Convert") }
+            item(span = { GridItemSpan(4) }) { SectionHeader(stringResource(R.string.convert)) }
             items(convertTools) { tool -> ToolGridItem(tool) }
 
             // ── Edit Section ──
-            item(span = { GridItemSpan(4) }) { SectionHeader("Edit") }
+            item(span = { GridItemSpan(4) }) { SectionHeader(stringResource(R.string.edit)) }
             items(editTools) { tool -> ToolGridItem(tool) }
 
             // ── Manage Section ──
-            item(span = { GridItemSpan(4) }) { SectionHeader("Manage") }
+            item(span = { GridItemSpan(4) }) { SectionHeader(stringResource(R.string.manage)) }
             items(manageTools) { tool -> ToolGridItem(tool) }
 
             // ── Feedback Banner ──
@@ -136,9 +139,9 @@ fun ToolsScreen(
                     ) {
                         Icon(Icons.AutoMirrored.Filled.SpeakerNotes, null, tint = Color.Red, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Don't have the feature you want?", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.feature_request_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         TextButton(onClick = onOpenAI) {
-                            Text("Tell us", color = Color.Red, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.tell_us), color = Color.Red, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -179,7 +182,7 @@ private fun ToolGridItem(tool: ToolItem) {
                     color = Color.LightGray.copy(alpha = 0.8f),
                     shape = RoundedCornerShape(4.dp)
                 ) {
-                    Text("AD", fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
+                    Text(stringResource(R.string.ad_badge), fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
                 }
             }
         }

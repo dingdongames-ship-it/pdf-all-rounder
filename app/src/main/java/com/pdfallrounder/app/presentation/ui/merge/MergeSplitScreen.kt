@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.merge
 
+import com.pdfallrounder.app.R
+
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.pdfallrounder.app.presentation.haptics.HapticConfirmation
 
@@ -54,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,10 +82,10 @@ fun MergeSplitScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Merge / Split") },
+                title = { Text(stringResource(R.string.merge_split_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -104,12 +107,12 @@ fun MergeSplitScreen(
                 Tab(
                     selected = state.activeTab == MergeSplitTab.MERGE,
                     onClick = { viewModel.setTab(MergeSplitTab.MERGE) },
-                    text = { Text("Merge", fontWeight = FontWeight.Medium) }
+                    text = { Text(stringResource(R.string.merge), fontWeight = FontWeight.Medium) }
                 )
                 Tab(
                     selected = state.activeTab == MergeSplitTab.SPLIT,
                     onClick = { viewModel.setTab(MergeSplitTab.SPLIT) },
-                    text = { Text("Split", fontWeight = FontWeight.Medium) }
+                    text = { Text(stringResource(R.string.split), fontWeight = FontWeight.Medium) }
                 )
             }
 
@@ -154,7 +157,7 @@ private fun MergeTab(
             .padding(16.dp)
     ) {
         Text(
-            text = "Select PDFs to merge (${state.selectedDocPaths.size} selected)",
+            text = stringResource(R.string.select_pdfs_to_merge, state.selectedDocPaths.size),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Medium
         )
@@ -215,7 +218,7 @@ private fun MergeTab(
                         if (isSelected) {
                             Icon(
                                 Icons.Default.Check,
-                                contentDescription = "Selected",
+                                contentDescription = stringResource(R.string.selected),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -247,7 +250,7 @@ private fun MergeTab(
         OutlinedTextField(
             value = state.mergeOutputPath,
             onValueChange = { viewModel.setMergeOutputPath(it) },
-            label = { Text("Output path") },
+            label = { Text(stringResource(R.string.output_path)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
@@ -275,11 +278,11 @@ private fun MergeTab(
                     color = MaterialTheme.colorScheme.onPrimary
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("Merging...")
+                Text(stringResource(R.string.merging))
             } else {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Merge ${state.selectedDocPaths.size} files")
+                Text(stringResource(R.string.merge_files, state.selectedDocPaths.size))
             }
         }
 
@@ -334,7 +337,7 @@ private fun SplitTab(
         OutlinedTextField(
             value = state.splitSourcePath,
             onValueChange = { viewModel.selectSplitSource(it) },
-            label = { Text("Source PDF path") },
+            label = { Text(stringResource(R.string.source_pdf_path)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
@@ -354,7 +357,7 @@ private fun SplitTab(
         OutlinedTextField(
             value = outputDir,
             onValueChange = { outputDir = it },
-            label = { Text("Output directory") },
+            label = { Text(stringResource(R.string.output_directory)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             placeholder = { Text(File(state.splitSourcePath).parent ?: "") }
@@ -364,7 +367,7 @@ private fun SplitTab(
 
         // Page ranges
         Text(
-            text = "Page ranges",
+            text = stringResource(R.string.page_ranges),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Medium
         )
@@ -373,7 +376,7 @@ private fun SplitTab(
 
         if (state.splitOutputs.isEmpty()) {
             Text(
-                text = "Select a source document to configure page ranges",
+                text = stringResource(R.string.select_source_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -393,7 +396,7 @@ private fun SplitTab(
             TextButton(
                 onClick = { viewModel.addSplitOutput() },
                 icon = Icons.Default.Add,
-                label = "Add range"
+                label = stringResource(R.string.add_range)
             )
         }
 
@@ -429,11 +432,11 @@ private fun SplitTab(
                     color = MaterialTheme.colorScheme.onPrimary
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("Splitting...")
+                Text(stringResource(R.string.splitting))
             } else {
                 Icon(Icons.Default.Clear, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Split into ${state.splitOutputs.size} files")
+                Text(stringResource(R.string.split_into, state.splitOutputs.size))
             }
         }
 
@@ -485,7 +488,7 @@ private fun SplitRangeRow(
                 },
                 modifier = Modifier.width(64.dp),
                 singleLine = true,
-                label = { Text("From", style = MaterialTheme.typography.labelSmall) }
+                label = { Text(stringResource(R.string.from), style = MaterialTheme.typography.labelSmall) }
             )
 
             Spacer(Modifier.width(4.dp))
@@ -500,13 +503,13 @@ private fun SplitRangeRow(
                 },
                 modifier = Modifier.width(64.dp),
                 singleLine = true,
-                label = { Text("To", style = MaterialTheme.typography.labelSmall) }
+                label = { Text(stringResource(R.string.to), style = MaterialTheme.typography.labelSmall) }
             )
 
             Spacer(Modifier.weight(1f))
 
             IconButton(onClick = onRemove, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Default.Close, "Remove range", modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.Close, stringResource(R.string.remove_range), modifier = Modifier.size(16.dp))
             }
         }
     }

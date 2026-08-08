@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.converter
 
+import com.pdfallrounder.app.R
+
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -55,10 +58,10 @@ fun ImageToPdfScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Image to PDF", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.image_to_pdf), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 }
             )
@@ -78,7 +81,7 @@ fun ImageToPdfScreen(
             ) {
                 Icon(Icons.Default.Add, null)
                 Spacer(Modifier.width(8.dp))
-                Text("Select Images")
+                Text(stringResource(R.string.select_images))
             }
 
             Spacer(Modifier.height(24.dp))
@@ -126,12 +129,12 @@ fun ImageToPdfScreen(
                     if (isProcessing) {
                         CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
                     } else {
-                        Text("Convert to PDF")
+                        Text(stringResource(R.string.convert_to_pdf))
                     }
                 }
             } else {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Text("No images selected", color = Color.Gray)
+                    Text(stringResource(R.string.no_images_selected), color = Color.Gray)
                 }
             }
         }

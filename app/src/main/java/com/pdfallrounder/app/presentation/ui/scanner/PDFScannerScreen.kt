@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.scanner
 
+import com.pdfallrounder.app.R
+
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import androidx.camera.core.ImageCapture
@@ -56,6 +58,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -155,10 +158,10 @@ fun PDFScannerScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Document Scanner") },
+                title = { Text(stringResource(R.string.document_scanner)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
                 actions = {
@@ -169,7 +172,7 @@ fun PDFScannerScreen(
                                 "scanned_${System.currentTimeMillis()}.pdf"
                             ).absolutePath
                         }) {
-                            Icon(Icons.Default.Check, "Save PDF")
+                            Icon(Icons.Default.Check, stringResource(R.string.save_pdf))
                         }
                     }
                 },
@@ -261,7 +264,7 @@ fun PDFScannerScreen(
                             color = MaterialTheme.colorScheme.onPrimary
                         )
                     } else {
-                        Icon(Icons.Default.CameraAlt, contentDescription = "Capture", modifier = Modifier.size(32.dp))
+                        Icon(Icons.Default.CameraAlt, contentDescription = stringResource(R.string.capture), modifier = Modifier.size(32.dp))
                     }
                 }
             }
@@ -294,7 +297,7 @@ fun PDFScannerScreen(
                 }) {
                     Icon(
                         Icons.Default.AutoAwesome, 
-                        contentDescription = "AI OCR",
+                        contentDescription = stringResource(R.string.ai_ocr),
                         tint = if (useAiOcr) MaterialTheme.colorScheme.primary else Color.Gray
                     )
                 }
@@ -324,14 +327,14 @@ fun PDFScannerScreen(
                                     Box {
                                         Image(
                                             painter = BitmapPainter(bitmap.asImageBitmap()),
-                                            contentDescription = "Page ${index + 1}",
+                                            contentDescription = stringResource(R.string.page_number, index + 1),
                                             modifier = Modifier.fillMaxSize()
                                         )
                                         IconButton(
                                             onClick = { viewModel.removePage(index) },
                                             modifier = Modifier.align(Alignment.TopEnd).size(20.dp)
                                         ) {
-                                            Icon(Icons.Default.Close, contentDescription = "Remove",
+                                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.remove),
                                                 modifier = Modifier.size(14.dp), tint = Color.White)
                                         }
                                     }
@@ -353,7 +356,7 @@ fun PDFScannerScreen(
                         ) {
                             Icon(Icons.Default.Description, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Save as PDF (${capturedPages.size} pages)")
+                            Text(stringResource(R.string.save_as_pdf_pages, capturedPages.size))
                         }
                     }
                 }

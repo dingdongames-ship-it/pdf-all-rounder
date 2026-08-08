@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.reader
 
+import com.pdfallrounder.app.R
+
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.animation.*
@@ -23,6 +25,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -92,11 +95,11 @@ fun ReaderScreen(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "All PDF ",
+                            stringResource(R.string.all_pdf),
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 22.sp)
                         )
                         Text(
-                            "Reader",
+                            stringResource(R.string.reader),
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
@@ -107,13 +110,13 @@ fun ReaderScreen(
                 },
                 actions = {
                     IconButton(onClick = onUpgrade) {
-                        Icon(Icons.Default.WorkspacePremium, "Premium", tint = Color(0xFFFFB300))
+                        Icon(Icons.Default.WorkspacePremium, stringResource(R.string.premium), tint = Color(0xFFFFB300))
                     }
                     // Search lives in the dedicated SearchBar below; the Sort /
                     // Multi-select actions are not implemented, so the toolbar
                     // ships no dead buttons.
                     IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, "Settings")
+                        Icon(Icons.Default.Settings, stringResource(R.string.settings))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -131,7 +134,7 @@ fun ReaderScreen(
                 contentColor = Color.White,
                 shape = CircleShape
             ) {
-                Icon(Icons.Default.Add, "Actions")
+                Icon(Icons.Default.Add, stringResource(R.string.actions))
             }
         }
     ) { padding ->
@@ -220,7 +223,7 @@ fun ReaderScreen(
                 val favoriteDocs = filtered.filter { it.isFavorite }
                 if (favoriteDocs.isNotEmpty() && searchQuery.isEmpty()) {
                     item {
-                        SectionHeader("Favorites", Icons.Default.Star, Color(0xFFFFB300))
+                        SectionHeader(stringResource(R.string.favorites), Icons.Default.Star, Color(0xFFFFB300))
                     }
                     items(favoriteDocs, key = { "fav_${it.id}" }) { doc ->
                         DocumentItem(
@@ -236,7 +239,7 @@ fun ReaderScreen(
 
                 item {
                     SectionHeader(
-                        title = if (searchQuery.isNotEmpty()) "Search Results" else "All Documents",
+                        title = if (searchQuery.isNotEmpty()) stringResource(R.string.search_results) else stringResource(R.string.all_documents),
                         icon = Icons.Default.Inventory,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -274,7 +277,7 @@ private fun SearchBar(query: String, onQueryChange: (String) -> Unit) {
             value = query,
             onValueChange = onQueryChange,
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Search PDF, Word, Excel...", color = Color.Gray) },
+            placeholder = { Text(stringResource(R.string.search_hint), color = Color.Gray) },
             leadingIcon = { Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.primary) },
             trailingIcon = if (query.isNotEmpty()) {
                 { IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Default.Close, null) } }
@@ -302,21 +305,21 @@ private fun QuickToolsRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         ToolCard(
-            title = "AI Summary",
+            title = stringResource(R.string.ai_summary),
             icon = Icons.Default.AutoAwesome,
             color = Color(0xFF673AB7),
             modifier = Modifier.weight(1.2f),
             onClick = onOpenAI
         )
         ToolCard(
-            title = "Merge",
+            title = stringResource(R.string.merge),
             icon = Icons.AutoMirrored.Filled.MergeType,
             color = Color(0xFF2196F3),
             modifier = Modifier.weight(1f),
             onClick = onOpenMerge
         )
         ToolCard(
-            title = "Trash",
+            title = stringResource(R.string.trash),
             icon = Icons.Default.DeleteSweep,
             color = Color(0xFFF44336),
             modifier = Modifier.weight(1f),
@@ -386,7 +389,7 @@ private fun CategoryFilterRow(
             )
         }
     ) {
-        val categories = listOf("All", "PDF", "Word", "Excel", "PPT")
+        val categories = listOf(stringResource(R.string.all), stringResource(R.string.pdf), stringResource(R.string.word), stringResource(R.string.excel), stringResource(R.string.ppt))
         categories.forEachIndexed { index, title ->
             val type = when (index) {
                 1 -> DocumentType.PDF
@@ -493,7 +496,7 @@ private fun DocumentItem(
             IconButton(onClick = onToggleFavorite) {
                 Icon(
                     if (doc.isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
-                    contentDescription = if (doc.isFavorite) "Remove from favorites" else "Add to favorites",
+                    contentDescription = if (doc.isFavorite) stringResource(R.string.remove_from_favorites) else stringResource(R.string.add_to_favorites),
                     tint = if (doc.isFavorite) Color(0xFFFFB300) else Color.Gray
                 )
             }
@@ -501,14 +504,14 @@ private fun DocumentItem(
             // File menu: Open, Share, Rename, Details, Move to Trash
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "File menu", tint = Color.Gray)
+                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.file_menu), tint = Color.Gray)
                 }
                 DropdownMenu(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false }
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Open") },
+                        text = { Text(stringResource(R.string.open)) },
                         leadingIcon = { Icon(Icons.Default.OpenInNew, null) },
                         onClick = {
                             menuExpanded = false
@@ -516,7 +519,7 @@ private fun DocumentItem(
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Share") },
+                        text = { Text(stringResource(R.string.share)) },
                         leadingIcon = { Icon(Icons.Default.Share, null) },
                         onClick = {
                             menuExpanded = false
@@ -524,7 +527,7 @@ private fun DocumentItem(
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Rename") },
+                        text = { Text(stringResource(R.string.rename)) },
                         leadingIcon = { Icon(Icons.Default.Edit, null) },
                         onClick = {
                             menuExpanded = false
@@ -532,7 +535,7 @@ private fun DocumentItem(
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Details") },
+                        text = { Text(stringResource(R.string.details)) },
                         leadingIcon = { Icon(Icons.Default.Info, null) },
                         onClick = {
                             menuExpanded = false
@@ -541,7 +544,7 @@ private fun DocumentItem(
                     )
                     HorizontalDivider()
                     DropdownMenuItem(
-                        text = { Text("Move to Trash") },
+                        text = { Text(stringResource(R.string.move_to_trash)) },
                         leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
                         onClick = {
                             menuExpanded = false
@@ -581,11 +584,11 @@ private fun RenameDialog(
     var name by remember { mutableStateOf(initialName) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Rename file") },
+        title = { Text(stringResource(R.string.rename_file)) },
         text = {
             Column {
                 Text(
-                    "Enter a new name for this file.",
+                    stringResource(R.string.rename_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -594,7 +597,7 @@ private fun RenameDialog(
                     value = name,
                     onValueChange = { name = it },
                     singleLine = true,
-                    label = { Text("File name") }
+                    label = { Text(stringResource(R.string.file_name)) }
                 )
             }
         },
@@ -604,10 +607,10 @@ private fun RenameDialog(
             TextButton(
                 enabled = name.isNotBlank() && name.trim() != initialName && !invalidChar,
                 onClick = { onConfirm(name.trim()) }
-            ) { Text("Rename") }
+            ) { Text(stringResource(R.string.rename)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         }
     )
 }
@@ -616,22 +619,22 @@ private fun RenameDialog(
 private fun DetailsDialog(doc: PDFDocument, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Details") },
+        title = { Text(stringResource(R.string.details)) },
         text = {
             Column {
-                DetailRow("Name", doc.fileName)
-                DetailRow("Type", DocumentType.fromFileName(doc.fileName).name)
-                DetailRow("Size", formatFileSize(doc.fileSizeBytes))
-                DetailRow("Pages", if (doc.pageCount > 0) doc.pageCount.toString() else "Unknown")
-                DetailRow("Path", doc.path)
+                DetailRow(stringResource(R.string.name), doc.fileName)
+                DetailRow(stringResource(R.string.type), DocumentType.fromFileName(doc.fileName).name)
+                DetailRow(stringResource(R.string.size), formatFileSize(doc.fileSizeBytes))
+                DetailRow(stringResource(R.string.pages), if (doc.pageCount > 0) doc.pageCount.toString() else stringResource(R.string.unknown))
+                DetailRow(stringResource(R.string.path), doc.path)
                 DetailRow(
-                    "Last opened",
+                    stringResource(R.string.last_opened),
                     SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).format(Date(doc.lastOpenedAt))
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
         }
     )
 }
@@ -661,8 +664,8 @@ private fun EmptyState(onRefresh: () -> Unit) {
     ) {
         Icon(Icons.Default.Inbox, null, Modifier.size(80.dp), tint = Color.LightGray)
         Spacer(Modifier.height(16.dp))
-        Text("No Documents Found", fontWeight = FontWeight.Bold, color = Color.Gray)
-        TextButton(onClick = onRefresh) { Text("Try Scanning Again") }
+        Text(stringResource(R.string.no_documents_found), fontWeight = FontWeight.Bold, color = Color.Gray)
+        TextButton(onClick = onRefresh) { Text(stringResource(R.string.try_scanning_again)) }
     }
 }
 
@@ -677,27 +680,27 @@ private fun ActionSheetContent(
             .fillMaxWidth()
             .padding(24.dp)
     ) {
-        Text("Manage", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+        Text(stringResource(R.string.manage), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SheetActionCard(Icons.Default.UploadFile, "Import files", Color(0xFFE3F2FD), Color(0xFF1E88E5), Modifier.weight(1f))
-            SheetActionCard(Icons.Default.PictureAsPdf, "Create PDF", Color(0xFFFBE9E7), Color(0xFFD32F2F), Modifier.weight(1f))
+            SheetActionCard(Icons.Default.UploadFile, stringResource(R.string.import_files), Color(0xFFE3F2FD), Color(0xFF1E88E5), Modifier.weight(1f))
+            SheetActionCard(Icons.Default.PictureAsPdf, stringResource(R.string.create_pdf), Color(0xFFFBE9E7), Color(0xFFD32F2F), Modifier.weight(1f))
         }
         Spacer(Modifier.height(12.dp))
-        SheetActionCard(Icons.Default.CreateNewFolder, "Create folder", Color(0xFFFFF8E1), Color(0xFFFBC02D), Modifier.fillMaxWidth())
+        SheetActionCard(Icons.Default.CreateNewFolder, stringResource(R.string.create_folder), Color(0xFFFFF8E1), Color(0xFFFBC02D), Modifier.fillMaxWidth())
 
         Spacer(Modifier.height(32.dp))
 
-        Text("Create files", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+        Text(stringResource(R.string.create_files), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(16.dp))
         
         val gridItems = listOf(
-            Triple(Icons.Default.Image, "Image to PDF", onOpenImageToPdf),
-            Triple(Icons.Default.DocumentScanner, "Scan to PDF", onOpenScanner),
-            Triple(Icons.AutoMirrored.Filled.Article, "Word to PDF", {}),
-            Triple(Icons.AutoMirrored.Filled.TextSnippet, "PDF to Word", {}),
-            Triple(Icons.Default.PhotoLibrary, "PDF to Long Image", {}),
-            Triple(Icons.Default.Photo, "PDF to Image", {})
+            Triple(Icons.Default.Image, stringResource(R.string.image_to_pdf), onOpenImageToPdf),
+            Triple(Icons.Default.DocumentScanner, stringResource(R.string.scan_to_pdf), onOpenScanner),
+            Triple(Icons.AutoMirrored.Filled.Article, stringResource(R.string.word_to_pdf), {}),
+            Triple(Icons.AutoMirrored.Filled.TextSnippet, stringResource(R.string.pdf_to_word), {}),
+            Triple(Icons.Default.PhotoLibrary, stringResource(R.string.pdf_to_long_image), {}),
+            Triple(Icons.Default.Photo, stringResource(R.string.pdf_to_image), {})
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {

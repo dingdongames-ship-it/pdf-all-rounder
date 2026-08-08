@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.components
 
+import com.pdfallrounder.app.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -11,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -61,7 +64,7 @@ fun NewVersionPopup(
                         }
                         
                         Text(
-                            text = "New Version",
+                            text = stringResource(R.string.new_version),
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Black,
                             modifier = Modifier.align(Alignment.BottomCenter)
@@ -85,7 +88,7 @@ fun NewVersionPopup(
                     Spacer(Modifier.height(24.dp))
 
                     Text(
-                        "So far, satisfaction with the new version has reached 99.2%!",
+                        stringResource(R.string.update_satisfaction),
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.Gray
@@ -97,9 +100,9 @@ fun NewVersionPopup(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        UpdateFeatureItem("Improved full-screen reading experience")
-                        UpdateFeatureItem("Optimized performance and interactions")
-                        UpdateFeatureItem("Fixed minor bugs")
+                        UpdateFeatureItem(stringResource(R.string.update_feature_reading))
+                        UpdateFeatureItem(stringResource(R.string.update_feature_performance))
+                        UpdateFeatureItem(stringResource(R.string.update_feature_bugfixes))
                     }
 
                     Spacer(Modifier.height(32.dp))
@@ -112,7 +115,7 @@ fun NewVersionPopup(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDD202A)),
                         shape = RoundedCornerShape(28.dp)
                     ) {
-                        Text("UPDATE", fontWeight = FontWeight.Black, fontSize = 18.sp)
+                        Text(stringResource(R.string.update), fontWeight = FontWeight.Black, fontSize = 18.sp)
                     }
                 }
             }

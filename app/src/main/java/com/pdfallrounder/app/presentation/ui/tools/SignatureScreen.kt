@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.tools
 
+import com.pdfallrounder.app.R
+
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -18,6 +20,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -48,10 +51,10 @@ fun SignatureScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Standalone Signature", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.standalone_signature), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
                 actions = {
@@ -60,7 +63,7 @@ fun SignatureScreen(
                         points.clear()
                         hasDrawn = false
                     }) {
-                        Icon(Icons.Default.Clear, "Clear")
+                        Icon(Icons.Default.Clear, stringResource(R.string.clear))
                     }
                 }
             )
@@ -74,7 +77,7 @@ fun SignatureScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                "Sign your name below. It will be saved as a PNG with a transparent background.",
+                stringResource(R.string.sign_name_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = androidx.compose.ui.graphics.Color.Gray
             )
@@ -122,7 +125,7 @@ fun SignatureScreen(
                 
                 if (!hasDrawn) {
                     Text(
-                        "Sign Here",
+                        stringResource(R.string.sign_here),
                         modifier = Modifier.align(Alignment.Center),
                         color = androidx.compose.ui.graphics.Color.LightGray,
                         style = MaterialTheme.typography.headlineLarge
@@ -147,7 +150,7 @@ fun SignatureScreen(
             ) {
                 Icon(Icons.Default.Check, null)
                 Spacer(Modifier.width(8.dp))
-                Text("Save Signature")
+                Text(stringResource(R.string.save_signature))
             }
         }
     }

@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.settings
 
+import com.pdfallrounder.app.R
+
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -22,6 +24,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -50,10 +53,10 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Settings", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.settings), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 }
             )
@@ -72,39 +75,39 @@ fun SettingsScreen(
 
             // ── Main Settings Group 1 ──
             SettingsGroup {
-                SettingsItem(Icons.Default.Folder, "File manager", onClick = {})
-                SettingsItem(Icons.Default.Delete, "Recycle bin", onClick = {})
-                SettingsSwitchItem(Icons.Default.StayCurrentPortrait, "Keep screen on", keepScreenOn, onCheckedChange = { viewModel.setKeepScreenOn(it) })
-                SettingsItem(Icons.Default.DocumentScanner, "Scan settings", onClick = {})
-                SettingsItem(Icons.Default.Share, "Share app", onClick = {})
+                SettingsItem(Icons.Default.Folder, stringResource(R.string.file_manager), onClick = {})
+                SettingsItem(Icons.Default.Delete, stringResource(R.string.recycle_bin), onClick = {})
+                SettingsSwitchItem(Icons.Default.StayCurrentPortrait, stringResource(R.string.keep_screen_on), keepScreenOn, onCheckedChange = { viewModel.setKeepScreenOn(it) })
+                SettingsItem(Icons.Default.DocumentScanner, stringResource(R.string.scan_settings), onClick = {})
+                SettingsItem(Icons.Default.Share, stringResource(R.string.share_app), onClick = {})
             }
 
             // ── Main Settings Group 2 ──
             SettingsGroup {
-                SettingsSwitchItem(Icons.Default.Fingerprint, "Biometric lock", biometricLockEnabled, "Require fingerprint for locked files", onCheckedChange = { viewModel.setBiometricLockEnabled(it) })
-                SettingsSwitchItem(Icons.Default.Lock, "Security question", securityQuestionEnabled, "Help reset your password", onCheckedChange = { viewModel.setSecurityQuestionEnabled(it) })
-                SettingsSelectorItem(Icons.Default.Palette, "Theme", themeMode.name.lowercase().replaceFirstChar { it.uppercase() }, onClick = {})
-                SettingsSelectorItem(Icons.Default.Language, "Language options", "English", onClick = {})
-                SettingsSelectorItem(Icons.AutoMirrored.Filled.ChromeReaderMode, "Default reader", "", onClick = {})
-                SettingsSwitchItem(Icons.Default.Notifications, "Notifications", notificationsEnabled, onCheckedChange = { viewModel.setNotificationsEnabled(it) })
+                SettingsSwitchItem(Icons.Default.Fingerprint, stringResource(R.string.biometric_lock), biometricLockEnabled, stringResource(R.string.biometric_lock_hint), onCheckedChange = { viewModel.setBiometricLockEnabled(it) })
+                SettingsSwitchItem(Icons.Default.Lock, stringResource(R.string.security_question), securityQuestionEnabled, stringResource(R.string.security_question_hint), onCheckedChange = { viewModel.setSecurityQuestionEnabled(it) })
+                SettingsSelectorItem(Icons.Default.Palette, stringResource(R.string.theme), themeMode.name.lowercase().replaceFirstChar { it.uppercase() }, onClick = {})
+                SettingsSelectorItem(Icons.Default.Language, stringResource(R.string.language_options), "English", onClick = {})
+                SettingsSelectorItem(Icons.AutoMirrored.Filled.ChromeReaderMode, stringResource(R.string.default_reader), "", onClick = {})
+                SettingsSwitchItem(Icons.Default.Notifications, stringResource(R.string.notifications), notificationsEnabled, onCheckedChange = { viewModel.setNotificationsEnabled(it) })
             }
 
             // ── Support & Info Group ──
             SettingsGroup {
-                SettingsItem(Icons.AutoMirrored.Filled.Send, "Join us on Telegram", onClick = {})
-                SettingsItem(Icons.Default.EditNote, "Request more features", onClick = {})
-                SettingsItem(Icons.AutoMirrored.Filled.Help, "FAQ", onClick = {})
-                SettingsItem(Icons.Default.Star, "Rate us", onClick = {})
-                SettingsItem(Icons.AutoMirrored.Filled.Chat, "Feedback or suggestion", onClick = {})
-                SettingsItem(Icons.Default.RocketLaunch, "New version detected", showNewBadge = true, onClick = {})
-                SettingsItem(Icons.Default.Shield, "Privacy Policy", onClick = {})
-                SettingsItem(Icons.AutoMirrored.Filled.Notes, "Terms of Use", onClick = {})
+                SettingsItem(Icons.AutoMirrored.Filled.Send, stringResource(R.string.join_telegram), onClick = {})
+                SettingsItem(Icons.Default.EditNote, stringResource(R.string.request_features), onClick = {})
+                SettingsItem(Icons.AutoMirrored.Filled.Help, stringResource(R.string.faq), onClick = {})
+                SettingsItem(Icons.Default.Star, stringResource(R.string.rate_us), onClick = {})
+                SettingsItem(Icons.AutoMirrored.Filled.Chat, stringResource(R.string.feedback), onClick = {})
+                SettingsItem(Icons.Default.RocketLaunch, stringResource(R.string.new_version), showNewBadge = true, onClick = {})
+                SettingsItem(Icons.Default.Shield, stringResource(R.string.privacy_policy), onClick = {})
+                SettingsItem(Icons.AutoMirrored.Filled.Notes, stringResource(R.string.terms_of_use), onClick = {})
             }
 
             // ── Version Info ──
             Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                 Text(
-                    "Version: ${uiState.appVersion}",
+                    stringResource(R.string.version_fmt, uiState.appVersion),
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.Gray
                 )
@@ -135,8 +138,8 @@ fun PremiumBanner(onUpgrade: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
-                Text("Unlock Premium", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Color(0xFF5D4037))
-                Text("Remove all ads", fontSize = 12.sp, color = Color(0xFF5D4037).copy(alpha = 0.8f))
+                Text(stringResource(R.string.unlock_premium), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Color(0xFF5D4037))
+                Text(stringResource(R.string.remove_all_ads), fontSize = 12.sp, color = Color(0xFF5D4037).copy(alpha = 0.8f))
             }
             Button(
                 onClick = onUpgrade,
@@ -144,7 +147,7 @@ fun PremiumBanner(onUpgrade: () -> Unit) {
                 shape = RoundedCornerShape(20.dp),
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp)
             ) {
-                Text("Go", color = Color.Black, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.go), color = Color.Black, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -186,7 +189,7 @@ fun SettingsItem(
                 shape = RoundedCornerShape(4.dp),
                 modifier = Modifier.padding(end = 8.dp)
             ) {
-                Text("NEW", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
+                Text(stringResource(R.string.new_badge), color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
             }
         }
     }

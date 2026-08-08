@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.splash
 
+import com.pdfallrounder.app.R
+
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -10,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
@@ -47,7 +50,7 @@ fun SplashScreen(onFinished: () -> Unit) {
             )
             Spacer(Modifier.height(24.dp))
             Text(
-                "All PDF Reader",
+                stringResource(R.string.all_pdf_reader),
                 color = Color.Black,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold
@@ -61,7 +64,7 @@ fun SplashScreen(onFinished: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                "This process may contain ads",
+                stringResource(R.string.may_contain_ads),
                 color = Color.Gray,
                 fontSize = 11.sp,
                 modifier = Modifier.padding(bottom = 16.dp)

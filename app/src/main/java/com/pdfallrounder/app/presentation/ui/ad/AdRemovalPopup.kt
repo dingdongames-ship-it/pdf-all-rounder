@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.ad
 
+import com.pdfallrounder.app.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -11,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -46,7 +49,7 @@ fun AdRemovalPopup(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        "Annoyed by Ads?",
+                        stringResource(R.string.annoyed_by_ads),
                         style = MaterialTheme.typography.headlineMedium.copy(
                             fontWeight = FontWeight.ExtraBold,
                             fontStyle = FontStyle.Italic
@@ -78,7 +81,7 @@ fun AdRemovalPopup(
                             shadowElevation = 4.dp
                         ) {
                             Text(
-                                "A/D",
+                                stringResource(R.string.ad_badge_alt),
                                 color = Color.White,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
@@ -108,7 +111,7 @@ fun AdRemovalPopup(
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("Remove ads", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(stringResource(R.string.remove_ads), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         }
                     }
                 }

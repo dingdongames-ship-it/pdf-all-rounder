@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.paywall
 
+import com.pdfallrounder.app.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +38,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,15 +46,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pdfallrounder.app.data.premium.PremiumRepository
 
-private val premiumFeatures = listOf(
-    "Edit text & images in PDFs",
-    "E-signatures & form filling",
-    "Merge, split & compress PDFs",
-    "PDF → Word / PowerPoint conversion",
-    "On-device translation & AI summaries",
-    "Read every format — PDF, Word, Excel, PPT",
-    "No ads, unlimited scans",
-    "Priority support"
+@Composable
+private fun premiumFeatures(): List<String> = listOf(
+    stringResource(R.string.feature_edit_text_images),
+    stringResource(R.string.feature_signatures_forms),
+    stringResource(R.string.feature_merge_split_compress),
+    stringResource(R.string.feature_word_ppt_conversion),
+    stringResource(R.string.feature_translation_ai),
+    stringResource(R.string.feature_every_format),
+    stringResource(R.string.feature_no_ads),
+    stringResource(R.string.feature_priority_support)
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,10 +72,10 @@ fun PaywallScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Premium", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.premium), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
                 colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
@@ -107,13 +111,13 @@ fun PaywallScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "PDF All Rounder Premium",
+                        stringResource(R.string.premium_title),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "One subscription. Every document tool.",
+                        stringResource(R.string.premium_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -143,7 +147,7 @@ fun PaywallScreen(
                                 color = Color(0xFF5C4300)
                             )
                             Text(
-                                "Full access, cancel anytime",
+                                stringResource(R.string.full_access),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color(0xFF5C4300)
                             )
@@ -158,7 +162,7 @@ fun PaywallScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                premiumFeatures.forEach { feature ->
+                premiumFeatures().forEach { feature ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             Icons.Default.Check,
@@ -191,7 +195,7 @@ fun PaywallScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            "Yearly",
+                            stringResource(R.string.yearly),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -215,7 +219,7 @@ fun PaywallScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Best value — save ₹6,780 vs monthly",
+                        stringResource(R.string.best_value_yearly),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -225,7 +229,7 @@ fun PaywallScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            if (trialAlreadyStarted) "Subscribe Yearly" else "Start 3-Day Free Trial",
+                            if (trialAlreadyStarted) stringResource(R.string.subscribe_yearly) else stringResource(R.string.start_free_trial),
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -241,7 +245,7 @@ fun PaywallScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        "Monthly",
+                        stringResource(R.string.monthly),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -252,7 +256,7 @@ fun PaywallScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Flexible — cancel any month",
+                        stringResource(R.string.flexible_monthly),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -261,7 +265,7 @@ fun PaywallScreen(
                         onClick = onSubscribeMonthly,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Subscribe Monthly", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.subscribe_monthly), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -269,12 +273,11 @@ fun PaywallScreen(
             Spacer(Modifier.height(8.dp))
 
             TextButton(onClick = onRestore) {
-                Text("Restore purchases")
+                Text(stringResource(R.string.restore_purchases))
             }
 
             Text(
-                "Subscriptions auto-renew. Cancel anytime in Play Store settings.\n" +
-                    "Terms of Service · Privacy Policy",
+                stringResource(R.string.subscription_terms),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

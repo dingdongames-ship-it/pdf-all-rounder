@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.language
 
+import com.pdfallrounder.app.R
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -12,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -19,8 +22,9 @@ import androidx.compose.ui.unit.sp
 
 data class Language(val name: String, val code: String)
 
-val languages = listOf(
-    Language("System default", "default"),
+@Composable
+fun languages(): List<Language> = listOf(
+    Language(stringResource(R.string.language_system_default), "default"),
     Language("English", "en"),
     Language("Português (Brasil)", "pt"),
     Language("Español", "es"),
@@ -39,15 +43,16 @@ val languages = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LanguageScreen(onFinished: () -> Unit) {
-    var selectedLanguage by remember { mutableStateOf(languages[0]) }
+    val languagesList = languages()
+    var selectedLanguage by remember { mutableStateOf(languagesList[0]) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Language options", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.language_options), fontWeight = FontWeight.Bold) },
                 actions = {
                     IconButton(onClick = onFinished) {
-                        Icon(Icons.Default.Check, contentDescription = "Confirm")
+                        Icon(Icons.Default.Check, contentDescription = stringResource(R.string.confirm))
                     }
                 }
             )
@@ -60,7 +65,7 @@ fun LanguageScreen(onFinished: () -> Unit) {
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(languages) { lang ->
+            items(languagesList) { lang ->
                 LanguageItem(
                     language = lang,
                     isSelected = selectedLanguage == lang,

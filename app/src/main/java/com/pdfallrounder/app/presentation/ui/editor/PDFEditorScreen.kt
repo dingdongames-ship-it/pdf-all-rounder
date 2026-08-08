@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.editor
 
+import com.pdfallrounder.app.R
+
 import android.graphics.Bitmap
 import android.graphics.RectF
 import android.widget.FrameLayout
@@ -51,6 +53,7 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.launch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -144,11 +147,11 @@ fun PDFEditorScreen(
     if (needsPassword) {
         AlertDialog(
             onDismissRequest = { viewModel.cancelPassword(); onBack() },
-            title = { Text("Password Required", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.password_required), fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     Text(
-                        "This document is password-protected. Enter the password to edit.",
+                        stringResource(R.string.password_protected_edit_prompt),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -156,7 +159,7 @@ fun PDFEditorScreen(
                     OutlinedTextField(
                         value = passwordInput,
                         onValueChange = { passwordInput = it },
-                        label = { Text("Password") },
+                        label = { Text(stringResource(R.string.password)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
@@ -178,12 +181,12 @@ fun PDFEditorScreen(
                     },
                     enabled = passwordInput.isNotBlank()
                 ) {
-                    Text("Unlock")
+                    Text(stringResource(R.string.unlock))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.cancelPassword(); onBack() }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.cancel))
                 }
             }
         )
@@ -198,61 +201,61 @@ fun PDFEditorScreen(
             TopAppBar(
                 title = {
                     Text(
-                        if (pageCount > 0) "P ${currentPage + 1}/$pageCount" else "Editor",
+                        if (pageCount > 0) stringResource(R.string.page_indicator, currentPage + 1, pageCount) else stringResource(R.string.editor),
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { viewModel.undo() }) {
-                        Icon(Icons.AutoMirrored.Filled.Undo, "Undo")
+                        Icon(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.undo))
                     }
                     IconButton(onClick = {
                         if (isPremium) showSaveDialog = true else onUpgrade()
                     }) {
-                        Icon(Icons.Default.Save, "Save")
+                        Icon(Icons.Default.Save, stringResource(R.string.save))
                     }
                     
                     Box {
                         IconButton(onClick = { showMenu = true }) {
-                            Icon(Icons.Default.MoreVert, "More")
+                            Icon(Icons.Default.MoreVert, stringResource(R.string.more))
                         }
                         DropdownMenu(
                             expanded = showMenu,
                             onDismissRequest = { showMenu = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Read Mode") },
+                                text = { Text(stringResource(R.string.read_mode)) },
                                 onClick = { showMenu = false; onOpenReader() },
                                 leadingIcon = { Icon(Icons.AutoMirrored.Filled.ChromeReaderMode, null) }
                             )
                             DropdownMenuItem(
-                                text = { Text("Clear Page") },
+                                text = { Text(stringResource(R.string.clear_page)) },
                                 onClick = { showMenu = false; viewModel.clearPage() },
                                 leadingIcon = { Icon(Icons.Default.Clear, null) }
                             )
                             DropdownMenuItem(
-                                text = { Text(if (showThumbnailsPanel) "Hide Thumbnails" else "Show Thumbnails") },
+                                text = { Text(if (showThumbnailsPanel) stringResource(R.string.hide_thumbnails) else stringResource(R.string.show_thumbnails)) },
                                 onClick = { showMenu = false; showThumbnailsPanel = !showThumbnailsPanel },
                                 leadingIcon = { Icon(Icons.AutoMirrored.Filled.ViewSidebar, null) }
                             )
                             DropdownMenuItem(
-                                text = { Text("Statistics") },
+                                text = { Text(stringResource(R.string.statistics)) },
                                 onClick = { showMenu = false; showStatisticsDialog = true; viewModel.computeStatistics() },
                                 leadingIcon = { Icon(Icons.Default.Pageview, null) }
                             )
                             DropdownMenuItem(
-                                text = { Text("Annotations") },
+                                text = { Text(stringResource(R.string.annotations)) },
                                 onClick = { showMenu = false; showAnnotationsDialog = true },
                                 leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, null) }
                             )
                             DropdownMenuItem(
-                                text = { Text("Watermark") },
+                                text = { Text(stringResource(R.string.watermark)) },
                                 onClick = { showMenu = false; if (isPremium) showWatermarkDialog = true else onUpgrade() },
                                 leadingIcon = { Icon(Icons.Default.Description, null) }
                             )
@@ -360,12 +363,12 @@ fun PDFEditorScreen(
             if (pos != null) {
                 AlertDialog(
                     onDismissRequest = { pendingTextPosition = null },
-                    title = { Text("Add Text") },
+                    title = { Text(stringResource(R.string.add_text)) },
                     text = {
                         OutlinedTextField(
                             value = textInputDialogText,
                             onValueChange = { textInputDialogText = it },
-                            placeholder = { Text("Enter text...") },
+                            placeholder = { Text(stringResource(R.string.enter_text_hint)) },
                             singleLine = false,
                             maxLines = 5,
                             modifier = Modifier.fillMaxWidth(),
@@ -386,12 +389,12 @@ fun PDFEditorScreen(
                                 pendingTextPosition = null
                             }
                         ) {
-                            Text("Place")
+                            Text(stringResource(R.string.place))
                         }
                     },
                     dismissButton = {
                         TextButton(onClick = { pendingTextPosition = null }) {
-                            Text("Cancel")
+                            Text(stringResource(R.string.cancel))
                         }
                     }
                 )
@@ -401,21 +404,20 @@ fun PDFEditorScreen(
             if (autoSaveRestoreAvailable) {
                 AlertDialog(
                     onDismissRequest = { viewModel.dismissAutoSaveRestore() },
-                    title = { Text("Unsaved Changes Found") },
+                    title = { Text(stringResource(R.string.unsaved_changes_found)) },
                     text = {
                         Text(
-                            "We found unsaved annotations from a previous session. " +
-                            "Would you like to restore them?"
+                            stringResource(R.string.unsaved_annotations_found)
                         )
                     },
                     confirmButton = {
                         TextButton(onClick = { viewModel.restoreFromAutoSave() }) {
-                            Text("Restore")
+                            Text(stringResource(R.string.restore))
                         }
                     },
                     dismissButton = {
                         TextButton(onClick = { viewModel.dismissAutoSaveRestore() }) {
-                            Text("Discard")
+                            Text(stringResource(R.string.discard))
                         }
                     }
                 )
@@ -438,11 +440,11 @@ fun PDFEditorScreen(
                 val scope = rememberCoroutineScope()
                 AlertDialog(
                     onDismissRequest = { showAnnotationsDialog = false },
-                    title = { Text("Annotations", fontWeight = FontWeight.Bold) },
+                    title = { Text(stringResource(R.string.annotations), fontWeight = FontWeight.Bold) },
                     text = {
                         Column {
                             Text(
-                                "Export annotations as a JSON file to share with others, or import annotations from a previously exported file.",
+                                stringResource(R.string.annotations_export_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -480,12 +482,12 @@ fun PDFEditorScreen(
                                                     ctx.startActivity(
                                                         android.content.Intent.createChooser(
                                                             intent,
-                                                            "Share annotations"
+                                                            ctx.getString(R.string.share_annotations)
                                                         )
                                                     )
                                                 }
                                             } else {
-                                                importExportMessage = "Export failed"
+                                                importExportMessage = ctx.getString(R.string.export_failed)
                                             }
                                         }
                                         showAnnotationsDialog = false
@@ -501,10 +503,10 @@ fun PDFEditorScreen(
                                         tint = MaterialTheme.colorScheme.onPrimaryContainer)
                                     Spacer(Modifier.width(12.dp))
                                     Column {
-                                        Text("Export & Share",
+                                        Text(stringResource(R.string.export_share),
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.Medium)
-                                        Text("Export annotations and share via any app",
+                                        Text(stringResource(R.string.export_share_hint),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onPrimaryContainer)
                                     }
@@ -527,12 +529,12 @@ fun PDFEditorScreen(
                                                 cachedFiles.first().absolutePath
                                             ) { count ->
                                                 importExportMessage = if (count > 0)
-                                                    "Imported $count annotations"
+                                                    ctx.getString(R.string.imported_count, count)
                                                 else
-                                                    "Import failed — file may be invalid"
+                                                    ctx.getString(R.string.import_failed)
                                             }
                                         } else {
-                                            importExportMessage = "No annotation files found. Export annotations first to create a file."
+                                            importExportMessage = ctx.getString(R.string.no_annotation_files)
                                         }
                                         showAnnotationsDialog = false
                                     },
@@ -547,10 +549,10 @@ fun PDFEditorScreen(
                                         tint = MaterialTheme.colorScheme.onSecondaryContainer)
                                     Spacer(Modifier.width(12.dp))
                                     Column {
-                                        Text("Import from JSON",
+                                        Text(stringResource(R.string.import_from_json),
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.Medium)
-                                        Text("Restore annotations from a previously exported file",
+                                        Text(stringResource(R.string.import_json_hint),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSecondaryContainer)
                                     }
@@ -570,7 +572,7 @@ fun PDFEditorScreen(
                     },
                     confirmButton = {
                         TextButton(onClick = { showAnnotationsDialog = false }) {
-                            Text("Close")
+                            Text(stringResource(R.string.close))
                         }
                     }
                 )
@@ -580,11 +582,11 @@ fun PDFEditorScreen(
             importExportMessage?.let { msg ->
                 AlertDialog(
                     onDismissRequest = { importExportMessage = null },
-                    title = { Text("Annotation Operation") },
+                    title = { Text(stringResource(R.string.annotation_operation)) },
                     text = { Text(msg) },
                     confirmButton = {
                         TextButton(onClick = { importExportMessage = null }) {
-                            Text("OK")
+                            Text(stringResource(R.string.ok))
                         }
                     }
                 )
@@ -606,10 +608,10 @@ fun PDFEditorScreen(
             if (showSaveDialog) {
                 AlertDialog(
                     onDismissRequest = { showSaveDialog = false },
-                    title = { Text("Save Document", fontWeight = FontWeight.Bold) },
+                    title = { Text(stringResource(R.string.save_document), fontWeight = FontWeight.Bold) },
                     text = {
                         Column {
-                            Text("Save annotations and flatten them into the PDF?")
+                            Text(stringResource(R.string.save_flatten_prompt))
                             if (hasPassword) {
                                 Spacer(Modifier.height(12.dp))
                                 Surface(
@@ -629,8 +631,7 @@ fun PDFEditorScreen(
                                         )
                                         Spacer(Modifier.width(8.dp))
                                         Text(
-                                            "This document is password-protected. " +
-                                            "The saved copy will NOT require a password.",
+                                            stringResource(R.string.password_protected_save_note),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onTertiaryContainer
                                         )
@@ -649,12 +650,12 @@ fun PDFEditorScreen(
                                 viewModel.save(documentPath) { _ -> onBack() }
                             }
                         }) {
-                            Text("Save")
+                            Text(stringResource(R.string.save))
                         }
                     },
                     dismissButton = {
                         TextButton(onClick = { showSaveDialog = false }) {
-                            Text("Cancel")
+                            Text(stringResource(R.string.cancel))
                         }
                     }
                 )
@@ -745,7 +746,7 @@ private fun EditorBottomBar(
                 item {
                     ToolButton(
                         icon = Icons.Default.Brush,
-                        label = "Draw",
+                        label = stringResource(R.string.draw),
                         isActive = toolMode == AnnotationOverlay.ToolMode.DRAW,
                         onClick = {
                             onSetToolMode(
@@ -759,7 +760,7 @@ private fun EditorBottomBar(
                 item {
                     ToolButton(
                         icon = Icons.Default.HighlightAlt,
-                        label = "Highlight",
+                        label = stringResource(R.string.highlight),
                         isActive = toolMode == AnnotationOverlay.ToolMode.HIGHLIGHT,
                         onClick = {
                             onSetToolMode(
@@ -773,7 +774,7 @@ private fun EditorBottomBar(
                 item {
                     ToolButton(
                         icon = Icons.Default.TextFields,
-                        label = "Text",
+                        label = stringResource(R.string.text),
                         isActive = toolMode == AnnotationOverlay.ToolMode.TEXT,
                         onClick = {
                             onSetToolMode(
@@ -788,7 +789,7 @@ private fun EditorBottomBar(
                 item {
                     ToolButton(
                         icon = Icons.Default.Create,
-                        label = "Sign",
+                        label = stringResource(R.string.sign),
                         isActive = false,
                         onClick = onRequestSignature
                     )
@@ -798,7 +799,7 @@ private fun EditorBottomBar(
                 item {
                     ToolButton(
                         icon = Icons.Default.FormatUnderlined,
-                        label = "Underline",
+                        label = stringResource(R.string.underline),
                         isActive = toolMode == AnnotationOverlay.ToolMode.UNDERLINE,
                         onClick = {
                             onSetToolMode(
@@ -814,7 +815,7 @@ private fun EditorBottomBar(
                 item {
                     ToolButton(
                         icon = Icons.Default.Remove,
-                        label = "Strike",
+                        label = stringResource(R.string.strike),
                         isActive = toolMode == AnnotationOverlay.ToolMode.STRIKETHROUGH,
                         onClick = {
                             onSetToolMode(
@@ -859,7 +860,7 @@ private fun EditorBottomBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Thickness",
+                    text = stringResource(R.string.thickness),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.width(60.dp)
@@ -901,14 +902,14 @@ private fun EditorBottomBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onPreviousPage, enabled = currentPage > 0) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Previous")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.previous))
                 }
                 Text(
                     text = "${currentPage + 1} / $pageCount",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 IconButton(onClick = onNextPage, enabled = currentPage < pageCount - 1) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, "Next")
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.next))
                 }
             }
         }
@@ -922,32 +923,32 @@ private fun StatisticsDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Document Statistics", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.document_statistics), fontWeight = FontWeight.Bold) },
         text = {
             val sizeBuckets = stats.pageSizes.groupBy { (w, h) ->
                 when {
-                    w <= 595 && h <= 842 -> "A4 / Letter"
-                    w <= 420 && h <= 595 -> "A5"
-                    w <= 841 && h <= 1189 -> "A3"
-                    else -> "Custom"
+                    w <= 595 && h <= 842 -> stringResource(R.string.a4_letter)
+                    w <= 420 && h <= 595 -> stringResource(R.string.a5)
+                    w <= 841 && h <= 1189 -> stringResource(R.string.a3)
+                    else -> stringResource(R.string.custom)
                 }
             }
 
             LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
                 item {
-                    StatRow(label = "Total pages", value = "${stats.totalPages}")
+                    StatRow(label = stringResource(R.string.total_pages), value = "${stats.totalPages}")
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                    StatRow(label = "Characters", value = "%,d".format(stats.totalChars))
+                    StatRow(label = stringResource(R.string.characters), value = "%,d".format(stats.totalChars))
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                    StatRow(label = "Words", value = "%,d".format(stats.totalWords))
+                    StatRow(label = stringResource(R.string.words), value = "%,d".format(stats.totalWords))
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                    StatRow(label = "Sentences", value = "%,d".format(stats.totalSentences))
+                    StatRow(label = stringResource(R.string.sentences), value = "%,d".format(stats.totalSentences))
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
                     // Page size distribution
                     if (sizeBuckets.isNotEmpty()) {
                         Text(
-                            "Page Sizes",
+                            stringResource(R.string.page_sizes),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
@@ -962,7 +963,7 @@ private fun StatisticsDialog(
                     // Fonts
                     if (stats.fonts.isNotEmpty()) {
                         Text(
-                            "Fonts Used",
+                            stringResource(R.string.fonts_used),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
@@ -980,7 +981,7 @@ private fun StatisticsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(stringResource(R.string.close))
             }
         }
     )
@@ -1027,12 +1028,12 @@ private fun ThumbnailSidebar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "Pages",
+                    stringResource(R.string.pages),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 IconButton(onClick = onClose, modifier = Modifier.size(24.dp)) {
-                    Icon(Icons.Default.Close, "Close thumbnails", modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Close, stringResource(R.string.close_thumbnails), modifier = Modifier.size(16.dp))
                 }
             }
             HorizontalDivider()
@@ -1065,7 +1066,7 @@ private fun ThumbnailSidebar(
                             if (bitmap != null) {
                                 androidx.compose.foundation.Image(
                                     bitmap = bitmap.asImageBitmap(),
-                                    contentDescription = "Page ${index + 1}",
+                                    contentDescription = stringResource(R.string.page_number, index + 1),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(max = 140.dp),
@@ -1108,11 +1109,11 @@ private fun WatermarkDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Watermark", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.add_watermark), fontWeight = FontWeight.Bold) },
         text = {
             Column {
                 Text(
-                    text = "Watermark text will be stamped diagonally across page ${currentPage + 1}.",
+                    text = stringResource(R.string.watermark_stamp_hint, currentPage + 1),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1120,7 +1121,7 @@ private fun WatermarkDialog(
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text("Watermark text") },
+                    label = { Text(stringResource(R.string.watermark_text)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -1134,12 +1135,12 @@ private fun WatermarkDialog(
                 onClick = { onApply(text) },
                 enabled = text.isNotBlank()
             ) {
-                Text("Apply")
+                Text(stringResource(R.string.apply))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.cancel))
             }
         }
     )
@@ -1155,11 +1156,11 @@ private fun SignatureCaptureDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Sign Here", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.sign_here), fontWeight = FontWeight.Bold) },
         text = {
             Column {
                 Text(
-                    "Draw your signature below with your finger.",
+                    stringResource(R.string.sign_draw_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1219,7 +1220,7 @@ private fun SignatureCaptureDialog(
                 },
                 enabled = hasDrawn
             ) {
-                Text("Use Signature")
+                Text(stringResource(R.string.use_signature))
             }
         },
         dismissButton = {
@@ -1228,11 +1229,11 @@ private fun SignatureCaptureDialog(
                     points.clear()
                     hasDrawn = false
                 }) {
-                    Text("Clear")
+                    Text(stringResource(R.string.clear))
                 }
                 Spacer(Modifier.width(8.dp))
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.cancel))
                 }
             }
         }

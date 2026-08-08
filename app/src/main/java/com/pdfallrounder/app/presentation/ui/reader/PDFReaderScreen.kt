@@ -1,5 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.reader
 
+import com.pdfallrounder.app.R
+
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -101,6 +103,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -198,26 +201,26 @@ fun PDFReaderScreen(
                             OutlinedTextField(
                                 value = formEditText.ifEmpty { field.value },
                                 onValueChange = { formEditText = it },
-                                label = { Text("Value") },
+                                label = { Text(stringResource(R.string.value)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
                         FormFieldType.BUTTON -> {
                             Text(
-                                "Checkbox: ${if (field.value == "Yes") "Checked" else "Unchecked"}",
+                                stringResource(R.string.checkbox_value, if (field.value == "Yes") stringResource(R.string.checked) else stringResource(R.string.unchecked)),
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
                         FormFieldType.CHOICE -> {
                             Text(
-                                "Current selection: ${field.value.ifBlank { "(none)" }}",
+                                stringResource(R.string.current_selection, field.value.ifBlank { stringResource(R.string.none) }),
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
                         FormFieldType.UNKNOWN -> {
                             Text(
-                                "This field type is not supported for editing.",
+                                stringResource(R.string.unsupported_field_type),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -234,7 +237,7 @@ fun PDFReaderScreen(
                                 formEditText = ""
                             }
                         ) {
-                            Text("Apply")
+                            Text(stringResource(R.string.apply))
                         }
                     }
                     FormFieldType.BUTTON -> {
@@ -243,7 +246,7 @@ fun PDFReaderScreen(
                         TextButton(onClick = {
                             viewModel.setFormFieldValue(field, newVal)
                         }) {
-                            Text(if (field.value == "Yes") "Uncheck" else "Check")
+                            Text(if (field.value == "Yes") stringResource(R.string.uncheck) else stringResource(R.string.check))
                         }
                     }
                     else -> {}
@@ -251,7 +254,7 @@ fun PDFReaderScreen(
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.clearSelectedFormField(); formEditText = "" }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.cancel))
                 }
             }
         )
@@ -277,11 +280,11 @@ fun PDFReaderScreen(
     if (needsPassword) {
         AlertDialog(
             onDismissRequest = { viewModel.cancelPassword() },
-            title = { Text("Password Required", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.password_required), fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     Text(
-                        "This document is password-protected. Enter the password to continue.",
+                        stringResource(R.string.password_protected_prompt),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -289,7 +292,7 @@ fun PDFReaderScreen(
                     OutlinedTextField(
                         value = passwordInput,
                         onValueChange = { passwordInput = it },
-                        label = { Text("Password") },
+                        label = { Text(stringResource(R.string.password)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
@@ -311,7 +314,7 @@ fun PDFReaderScreen(
                     },
                     enabled = passwordInput.isNotBlank()
                 ) {
-                    Text("Unlock")
+                    Text(stringResource(R.string.unlock))
                 }
             },
             dismissButton = {
@@ -319,7 +322,7 @@ fun PDFReaderScreen(
                     viewModel.cancelPassword()
                     onBack()
                 }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.cancel))
                 }
             }
         )
@@ -336,7 +339,7 @@ fun PDFReaderScreen(
                 TopAppBar(
                     title = {
                         Text(
-                            text = if (pageCount > 0) "P ${currentPage + 1}/$pageCount" else "Reader",
+                            text = if (pageCount > 0) stringResource(R.string.page_indicator, currentPage + 1, pageCount) else stringResource(R.string.reader),
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1
                         )
@@ -348,7 +351,7 @@ fun PDFReaderScreen(
                         }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back"
+                                contentDescription = stringResource(R.string.back)
                             )
                         }
                     },
@@ -360,7 +363,7 @@ fun PDFReaderScreen(
                         }) {
                             Icon(
                                 imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                                contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark this page",
+                                contentDescription = if (isBookmarked) stringResource(R.string.remove_bookmark) else stringResource(R.string.bookmark_this_page),
                                 tint = if (isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -369,67 +372,67 @@ fun PDFReaderScreen(
                         IconButton(onClick = { viewModel.toggleSearch() }) {
                             Icon(
                                 imageVector = Icons.Default.Search,
-                                contentDescription = if (isSearchActive) "Close search" else "Search in page"
+                                contentDescription = if (isSearchActive) stringResource(R.string.close_search) else stringResource(R.string.search_in_page)
                             )
                         }
 
                         Box {
                             IconButton(onClick = { showMenu = true }) {
-                                Icon(Icons.Default.MoreVert, "More")
+                                Icon(Icons.Default.MoreVert, stringResource(R.string.more))
                             }
                             DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                                 // ... (Dropdown items)
                                 DropdownMenuItem(
-                                    text = { Text("Bookmarks") },
+                                    text = { Text(stringResource(R.string.bookmarks)) },
                                     onClick = { showMenu = false; showBookmarksDialog = true },
                                     leadingIcon = { Icon(Icons.Default.Bookmarks, null) }
                                 )
                                 if (outline.isNotEmpty()) {
                                     DropdownMenuItem(
-                                        text = { Text("Table of Contents") },
+                                        text = { Text(stringResource(R.string.table_of_contents)) },
                                         onClick = { showMenu = false; showOutlineDialog = true },
                                         leadingIcon = { Icon(Icons.AutoMirrored.Filled.Toc, null) }
                                     )
                                 }
                                 DropdownMenuItem(
-                                    text = { Text("Extract Images") },
+                                    text = { Text(stringResource(R.string.extract_images)) },
                                     onClick = { showMenu = false; viewModel.extractImagesFromCurrentPage(); showImageExtractionDialog = true },
                                     leadingIcon = { Icon(Icons.Default.Image, null) }
                                 )
                                 if (metadata != null) {
                                     DropdownMenuItem(
-                                        text = { Text("Document Info") },
+                                        text = { Text(stringResource(R.string.document_info)) },
                                         onClick = { showMenu = false; showMetadataDialog = true },
                                         leadingIcon = { Icon(Icons.Default.Info, null) }
                                     )
                                 }
                                 DropdownMenuItem(
-                                    text = { Text("Statistics") },
+                                    text = { Text(stringResource(R.string.statistics)) },
                                     onClick = { showMenu = false; viewModel.computeStats(); showStatsDialog = true },
                                     leadingIcon = { Icon(Icons.Default.QueryStats, null) }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(if (isSpeaking) "Stop Reading" else "Read Aloud") },
+                                    text = { Text(if (isSpeaking) stringResource(R.string.stop_reading) else stringResource(R.string.read_aloud)) },
                                     onClick = { showMenu = false; viewModel.toggleSpeech() },
                                     leadingIcon = { Icon(if (isSpeaking) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp, null) }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Search All Pages") },
+                                    text = { Text(stringResource(R.string.search_all_pages)) },
                                     onClick = { showMenu = false; viewModel.openGlobalSearch() },
                                     leadingIcon = { Icon(Icons.Default.Pageview, null) }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(if (isReflowActive) "Exit Reflow" else "Text Reflow") },
+                                    text = { Text(if (isReflowActive) stringResource(R.string.exit_reflow) else stringResource(R.string.text_reflow)) },
                                     onClick = { showMenu = false; viewModel.toggleReflow() },
                                     leadingIcon = { Icon(Icons.AutoMirrored.Filled.TextSnippet, null) }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(if (showThumbnailsPanel) "Hide Thumbnails" else "Show Thumbnails") },
+                                    text = { Text(if (showThumbnailsPanel) stringResource(R.string.hide_thumbnails) else stringResource(R.string.show_thumbnails)) },
                                     onClick = { showMenu = false; showThumbnailsPanel = !showThumbnailsPanel },
                                     leadingIcon = { Icon(Icons.AutoMirrored.Filled.ViewSidebar, null) }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Share") },
+                                    text = { Text(stringResource(R.string.share)) },
                                     onClick = { showMenu = false; showShareSheet = true },
                                     leadingIcon = { Icon(Icons.Default.Share, null) }
                                 )
@@ -502,7 +505,7 @@ fun PDFReaderScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Previous page"
+                                    contentDescription = stringResource(R.string.previous_page)
                                 )
                             }
 
@@ -532,7 +535,7 @@ fun PDFReaderScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = "Next page"
+                                    contentDescription = stringResource(R.string.next_page)
                                 )
                             }
                         }
@@ -590,7 +593,7 @@ fun PDFReaderScreen(
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = error ?: "Unknown error",
+                                text = error ?: stringResource(R.string.unknown_error),
                                 color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodyMedium
                             )
@@ -837,7 +840,7 @@ private fun SearchBar(
                 OutlinedTextField(
                     value = query,
                     onValueChange = onQueryChange,
-                    placeholder = { Text("Search in page...") },
+                    placeholder = { Text(stringResource(R.string.search_in_page_hint)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { onQueryChange(query) }),
@@ -859,17 +862,17 @@ private fun SearchBar(
                     )
 
                     IconButton(onClick = onPrevious, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.KeyboardArrowUp, "Previous match",
+                        Icon(Icons.Default.KeyboardArrowUp, stringResource(R.string.previous_match),
                             modifier = Modifier.size(20.dp))
                     }
                     IconButton(onClick = onNext, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.KeyboardArrowDown, "Next match",
+                        Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.next_match),
                             modifier = Modifier.size(20.dp))
                     }
                 }
 
                 IconButton(onClick = onClearSearch) {
-                    Icon(Icons.Default.Close, "Close search", modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.Close, stringResource(R.string.close_search), modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -884,11 +887,11 @@ private fun OutlineDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Table of Contents", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.table_of_contents), fontWeight = FontWeight.Bold) },
         text = {
             if (outline.isEmpty()) {
                 Text(
-                    text = "This document has no outline.",
+                    text = stringResource(R.string.no_outline),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -923,7 +926,7 @@ private fun OutlineDialog(
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    text = item.title.ifBlank { "Untitled" },
+                                    text = item.title.ifBlank { stringResource(R.string.untitled) },
                                     style = if (item.depth == 0)
                                         MaterialTheme.typography.bodyMedium
                                     else
@@ -934,7 +937,7 @@ private fun OutlineDialog(
                                 )
                                 if (item.pageIndex >= 0) {
                                     Text(
-                                        text = "Page ${item.pageIndex + 1}",
+                                        text = stringResource(R.string.page_number, item.pageIndex + 1),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -947,7 +950,7 @@ private fun OutlineDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(stringResource(R.string.close))
             }
         }
     )
@@ -960,21 +963,21 @@ private fun MetadataDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Document Info", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.document_info), fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.fillMaxWidth()) {
-                MetadataRow(label = "Title", value = metadata.title)
+                MetadataRow(label = stringResource(R.string.title), value = metadata.title)
                 HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
-                MetadataRow(label = "Author", value = metadata.author)
+                MetadataRow(label = stringResource(R.string.author), value = metadata.author)
                 HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
-                MetadataRow(label = "Subject", value = metadata.subject)
+                MetadataRow(label = stringResource(R.string.subject), value = metadata.subject)
                 HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
-                MetadataRow(label = "Keywords", value = metadata.keywords)
+                MetadataRow(label = stringResource(R.string.keywords), value = metadata.keywords)
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(stringResource(R.string.close))
             }
         }
     )
@@ -991,13 +994,13 @@ private fun GlobalSearchDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Search All Pages", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.search_all_pages), fontWeight = FontWeight.Bold) },
         text = {
             Column {
                 OutlinedTextField(
                     value = query,
                     onValueChange = onQueryChange,
-                    placeholder = { Text("Type to search...") },
+                    placeholder = { Text(stringResource(R.string.type_to_search_hint)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -1015,7 +1018,7 @@ private fun GlobalSearchDialog(
                     }
                 } else if (results.isEmpty() && query.isNotBlank()) {
                     Text(
-                        "No matches found.",
+                        stringResource(R.string.no_matches_found),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1033,7 +1036,7 @@ private fun GlobalSearchDialog(
                         grouped.forEach { (pageIndex, matches) ->
                             item {
                                 Text(
-                                    "Page ${pageIndex + 1} (${matches.size})",
+                                    stringResource(R.string.page_matches, pageIndex + 1, matches.size),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary,
@@ -1061,7 +1064,7 @@ private fun GlobalSearchDialog(
                                         )
                                         Spacer(Modifier.width(6.dp))
                                         Text(
-                                            text = "Char ${match.charIndex}–${match.charIndex + match.charCount}",
+                                            text = stringResource(R.string.char_range, match.charIndex, match.charIndex + match.charCount),
                                             style = MaterialTheme.typography.bodySmall
                                         )
                                     }
@@ -1074,7 +1077,7 @@ private fun GlobalSearchDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(stringResource(R.string.close))
             }
         }
     )
@@ -1091,11 +1094,11 @@ private fun ShareExportDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Share Document", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.share_document), fontWeight = FontWeight.Bold) },
         text = {
             Column {
                 Text(
-                    "Export the current page or the full document:",
+                    stringResource(R.string.export_choice),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1113,8 +1116,8 @@ private fun ShareExportDialog(
                         Icon(Icons.Default.Pageview, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(12.dp))
                         Column {
-                            Text("Print Document", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text("Print all pages via the system print dialog", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.print_document), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.print_all_pages_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -1133,8 +1136,8 @@ private fun ShareExportDialog(
                         Icon(Icons.Default.Pageview, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(12.dp))
                         Column {
-                            Text("Current Page as PNG", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text("Share a screenshot of the current page", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.current_page_as_png), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.current_page_png_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -1153,8 +1156,8 @@ private fun ShareExportDialog(
                         Icon(Icons.Default.Description, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(12.dp))
                         Column {
-                            Text("Full Document as PDF", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text("Share the complete document", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.full_document_as_pdf), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.full_document_pdf_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -1173,8 +1176,8 @@ private fun ShareExportDialog(
                         Icon(Icons.Default.Description, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(12.dp))
                         Column {
-                            Text("Export as Word (.docx)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text("Convert the document text to an editable Word file", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.export_as_word), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.export_word_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -1193,8 +1196,8 @@ private fun ShareExportDialog(
                         Icon(Icons.Default.Description, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(12.dp))
                         Column {
-                            Text("Export as Text (.txt)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text("Save the document text as a plain-text file", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.export_as_text), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.export_text_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -1202,7 +1205,7 @@ private fun ShareExportDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.cancel))
             }
         }
     )
@@ -1246,7 +1249,7 @@ private fun shareFile(
             addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(
-            android.content.Intent.createChooser(intent, "Share via")
+            android.content.Intent.createChooser(intent, context.getString(R.string.share_via))
         )
     } catch (e: Exception) {
         android.util.Log.w("PDFReaderScreen", "Share intent failed: ${e.message}")
@@ -1267,7 +1270,7 @@ private fun MetadataRow(
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
-            text = value ?: "Not available",
+            text = value ?: stringResource(R.string.not_available),
             style = MaterialTheme.typography.bodyMedium,
             color = if (value != null) MaterialTheme.colorScheme.onSurface
                     else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1286,11 +1289,11 @@ private fun BookmarkListDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Bookmarks", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.bookmarks), fontWeight = FontWeight.Bold) },
         text = {
             if (bookmarks.isEmpty()) {
                 Text(
-                    text = "No bookmarks yet. Tap the bookmark icon to save the current page.",
+                    text = stringResource(R.string.no_bookmarks_yet),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1319,13 +1322,13 @@ private fun BookmarkListDialog(
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = bookmark.label.ifBlank { "Page ${bookmark.pageIndex + 1}" },
+                                        text = bookmark.label.ifBlank { stringResource(R.string.page_number, bookmark.pageIndex + 1) },
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Medium
                                     )
                                     if (bookmark.label.isNotBlank()) {
                                         Text(
-                                            text = "Page ${bookmark.pageIndex + 1}",
+                                            text = stringResource(R.string.page_number, bookmark.pageIndex + 1),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -1334,7 +1337,7 @@ private fun BookmarkListDialog(
                                 IconButton(onClick = { onRemove(bookmark) }) {
                                     Icon(
                                         Icons.Default.Close,
-                                        contentDescription = "Remove bookmark",
+                                        contentDescription = stringResource(R.string.remove_bookmark),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -1347,7 +1350,7 @@ private fun BookmarkListDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(stringResource(R.string.close))
             }
         }
     )
@@ -1405,7 +1408,7 @@ private fun TTSSpeedBar(
             IconButton(onClick = onStop, modifier = Modifier.size(32.dp)) {
                 Icon(
                     Icons.Default.Stop,
-                    contentDescription = "Stop",
+                    contentDescription = stringResource(R.string.stop),
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(20.dp)
                 )
@@ -1437,12 +1440,12 @@ private fun ThumbnailSidebar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "Pages",
+                    stringResource(R.string.pages),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 IconButton(onClick = onClose, modifier = Modifier.size(24.dp)) {
-                    Icon(Icons.Default.Close, "Close thumbnails", modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Close, stringResource(R.string.close_thumbnails), modifier = Modifier.size(16.dp))
                 }
             }
             HorizontalDivider()
@@ -1473,7 +1476,7 @@ private fun ThumbnailSidebar(
                             if (bitmap != null) {
                                 Image(
                                     bitmap = bitmap.asImageBitmap(),
-                                    contentDescription = "Page ${index + 1}",
+                                    contentDescription = stringResource(R.string.page_number, index + 1),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(max = 140.dp),
@@ -1522,7 +1525,7 @@ private fun TextReflowPanel(
     if (lines.isEmpty()) {
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
             Text(
-                text = "No text content found on this page.",
+                text = stringResource(R.string.no_text_content),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1569,7 +1572,7 @@ private fun ExtractedImagesDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Extracted Images", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.extracted_images), fontWeight = FontWeight.Bold) },
         text = {
             Column {
                 if (isLoading) {
@@ -1581,7 +1584,7 @@ private fun ExtractedImagesDialog(
                     }
                 } else if (images.isEmpty()) {
                     Text(
-                        "No embedded images found on this page.",
+                        stringResource(R.string.no_embedded_images),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1611,7 +1614,7 @@ private fun ExtractedImagesDialog(
                                 ) {
                                     Image(
                                         bitmap = img.bitmap.asImageBitmap(),
-                                        contentDescription = "Image ${index + 1}",
+                                        contentDescription = stringResource(R.string.image_index, index + 1),
                                         modifier = Modifier
                                             .size(80.dp)
                                             .clip(RoundedCornerShape(4.dp)),
@@ -1620,7 +1623,7 @@ private fun ExtractedImagesDialog(
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(
-                                            "Image ${index + 1}",
+                                            stringResource(R.string.image_index, index + 1),
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.Medium
                                         )
@@ -1632,7 +1635,7 @@ private fun ExtractedImagesDialog(
                                     }
                                     Icon(
                                         Icons.Default.Description,
-                                        contentDescription = "Save/Share",
+                                        contentDescription = stringResource(R.string.save_share),
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -1645,7 +1648,7 @@ private fun ExtractedImagesDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(stringResource(R.string.close))
             }
         }
     )
@@ -1661,42 +1664,42 @@ private fun StatsDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Document Statistics", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.document_statistics), fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.fillMaxWidth()) {
                 // Current page stats
                 Text(
-                    "Page ${currentPage + 1} of $pageCount",
+                    stringResource(R.string.page_x_of_y, currentPage + 1, pageCount),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(Modifier.height(8.dp))
                 if (pageStats != null) {
-                    StatRow("Characters", "${pageStats.charCount}")
-                    StatRow("Words", "${pageStats.wordCount}")
+                    StatRow(stringResource(R.string.characters), "${pageStats.charCount}")
+                    StatRow(stringResource(R.string.words), "${pageStats.wordCount}")
                     val readingTime = (pageStats.wordCount / 200f).coerceAtLeast(1f).toInt()
-                    StatRow("Reading time", "~${readingTime} sec")
+                    StatRow(stringResource(R.string.reading_time), stringResource(R.string.reading_time_sec, readingTime))
                 }
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
                 // Estimated totals
                 Text(
-                    "Estimated totals (all pages)",
+                    stringResource(R.string.estimated_totals),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(Modifier.height(8.dp))
                 if (totalStats != null) {
-                    StatRow("Characters", "${totalStats.charCount}")
-                    StatRow("Words", "${totalStats.wordCount}")
+                    StatRow(stringResource(R.string.characters), "${totalStats.charCount}")
+                    StatRow(stringResource(R.string.words), "${totalStats.wordCount}")
                     val totalReadingTime = (totalStats.wordCount / 200f).coerceAtLeast(1f).toInt()
                     val minutes = totalReadingTime / 60
                     val seconds = totalReadingTime % 60
                     StatRow(
-                        "Reading time",
+                        stringResource(R.string.reading_time),
                         if (minutes > 0) "~${minutes}m ${seconds}s"
                         else "~${seconds}s"
                     )
@@ -1705,7 +1708,7 @@ private fun StatsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(stringResource(R.string.close))
             }
         }
     )
@@ -1752,13 +1755,13 @@ private fun SmartActionBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-            Text("Suggestions:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.suggestions), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
 
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
                     SuggestionChip(
                         onClick = onAutoFill,
-                        label = { Text("AI Auto-Fill") },
+                        label = { Text(stringResource(R.string.ai_auto_fill)) },
                         icon = { Icon(Icons.Default.AutoAwesome, null, Modifier.size(14.dp)) }
                     )
                 }

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF All Rounder — Product Tour</title>
+<meta name="description" content="PDF All Rounder: a complete, privacy-first PDF reader, editor, scanner and converter for Android. 100% on-device processing.">
+<style>
+  :root { --bg:#0d0f14; --panel:#171a22; --line:#262b36; --ink:#e8eaf0; --muted:#8b93a3; --accent:#DD202A; --accent2:#ff525b; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html { scroll-behavior:smooth; }
+  body { background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  a { color:var(--accent2); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+</style>
+<style>
+  .wrap { max-width:1060px; margin:0 auto; padding:0 22px; }
+  .hero { padding:38px 22px 8px; text-align:center; }
+  .hero img.banner { width:100%; max-width:1024px; border-radius:18px; border:1px solid var(--line); box-shadow:0 18px 44px rgba(0,0,0,.5); }
+  .hero h1 { font-size:clamp(26px,4.5vw,40px); font-weight:800; margin-top:26px; }
+  .hero h1 span { color:var(--accent2); }
+  .hero p.tag { color:var(--muted); font-size:15.5px; margin-top:10px; max-width:640px; margin-left:auto; margin-right:auto; line-height:1.6; }
+  .cta { margin-top:22px; display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+  .cta a { padding:11px 22px; border-radius:999px; font-size:14px; font-weight:700; }
+  .cta a.primary { background:linear-gradient(135deg,var(--accent),#b3121f); color:#fff; }
+  .cta a.ghost { border:1px solid var(--line); color:var(--ink); }
+  section { padding:46px 0 6px; }
+  section h2 { font-size:22px; font-weight:800; margin-bottom:6px; }
+  section h2 span { color:var(--accent2); }
+  section .sub { color:var(--muted); font-size:13.5px; margin-bottom:22px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:16px; }
+  .tile { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px; }
+  .tile .ico { font-size:26px; }
+  .tile h3 { font-size:15.5px; margin:10px 0 6px; }
+  .tile p { color:var(--muted); font-size:13px; line-height:1.55; }
+  .shots { display:flex; gap:14px; overflow-x:auto; padding:4px 2px 10px; scroll-snap-type:x mandatory; }
+  .shots .s { flex:0 0 auto; scroll-snap-align:center; width:172px; border-radius:14px; overflow:hidden; border:1px solid var(--line); }
+  .shots .s img { width:172px; height:383px; display:block; object-fit:cover; }
+  .shots .s small { display:block; text-align:center; padding:7px 4px; color:var(--muted); font-size:11px; background:var(--panel); }
+  .privacy { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:24px; margin-bottom:26px; }
+  .privacy h3 { font-size:16px; margin-bottom:8px; }
+  .privacy p { color:var(--muted); font-size:13.5px; line-height:1.6; }
+  .privacy code { display:inline-block; margin-top:10px; font-size:12.5px; color:#9fd0ff; background:#0e1626; border:1px solid #22314d; padding:8px 12px; border-radius:8px; word-break:break-all; }
+  footer { text-align:center; color:#5c6472; font-size:12px; padding:34px 20px 40px; border-top:1px solid var(--line); margin-top:30px; }
+</style>
+</head>
+<body>
+<div class="hero">
+  <img class="banner" src="feature-graphic.png" alt="PDF All Rounder — Reader, Editor, Scanner, Converter">
+  <h1>Your phone becomes a complete <span>PDF office</span></h1>
+  <p class="tag">Read, annotate, scan, merge, split, encrypt and convert PDFs — fast and 100% on-device. No cloud uploads, no waiting, no limits on your documents.</p>
+  <div class="cta">
+    <a class="primary" href="#features">Explore the features</a>
+    <a class="ghost" href="#screens">See it in action</a>
+    <a class="ghost" href="https://dingdongames-ship-it.github.io/pdf-all-rounder/" target="_blank" rel="noopener">Privacy policy</a>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <h2><span>Everything</span> you need, in one app</h2>
+    <p class="sub">A native C++ (PDFium) engine keeps rendering lightning-fast — even for large documents.</p>
+    <div class="grid">
+      <div class="tile"><div class="ico">📖</div><h3>Reader</h3><p>Lightning-fast native rendering, pinch-to-zoom, page slider, thumbnails, bookmarks, search with highlight, read-aloud (TTS), document statistics and password-protected PDF support.</p></div>
+      <div class="tile"><div class="ico">✏️</div><h3>Editor &amp; Annotations</h3><p>Draw freehand with color and stroke controls, highlight, underline, strikethrough, text boxes, signatures and watermarks — saved directly into the PDF.</p></div>
+      <div class="tile"><div class="ico">📷</div><h3>Scanner &amp; OCR</h3><p>Turn your camera into a document scanner with live OCR overlay, auto edge detection, flattening and enhancement — export scans to PDF instantly.</p></div>
+      <div class="tile"><div class="ico">🔧</div><h3>Tools &amp; Converters</h3><p>Merge or split PDFs, reorder and rotate pages, convert images and text to PDF, extract text from Word, Excel and PowerPoint, and export to Word (.docx).</p></div>
+      <div class="tile"><div class="ico">🔒</div><h3>Security &amp; Privacy</h3><p>AES-256 encryption, password protection, biometric lock for sensitive files and a trash bin with recoverable deletions. Your files never leave your phone.</p></div>
+      <div class="tile"><div class="ico">🤖</div><h3>Smart Features</h3><p>On-device translation (ML Kit), optional AI chat assistant for document questions, and edge detection powered by on-device ML — all offline-capable.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="screens">
+  <div class="wrap">
+    <h2><span>See</span> it in action</h2>
+    <p class="sub">Real screens captured from a Pixel 10 Pro XL · 1344×2992 portrait.</p>
+    <div class="shots">
+      <div class="s"><img src="screenshots/01-library.png" alt="Library"><small>Library</small></div>
+      <div class="s"><img src="screenshots/02-reader.png" alt="Reader / Editor"><small>Reader / Editor</small></div>
+      <div class="s"><img src="screenshots/03-tools.png" alt="Tools"><small>Tools</small></div>
+      <div class="s"><img src="screenshots/04-settings.png" alt="Settings"><small>Settings</small></div>
+      <div class="s"><img src="screenshots/05-recycle-bin.png" alt="Recycle Bin"><small>Recycle Bin</small></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="privacy">
+      <h3>🔐 Privacy-first by design</h3>
+      <p>PDF All Rounder processes every document locally on your device. There is no account, no cloud storage, and your files are never uploaded. The optional AI chat sends only the text you type, under Google's terms. Read the full policy:</p>
+      <code>https://dingdongames-ship-it.github.io/pdf-all-rounder/</code>
+    </div>
+  </div>
+</section>
+
+<footer>
+  © 2026 PDF All Rounder · <a href="https://play.google.com/console" target="_blank" rel="noopener">Available on Google Play</a> · Processes documents 100% on-device.<br>
+  Questions: <a href="mailto:dingdonggames@gmail.com">dingdonggames@gmail.com</a>
+</footer>
+</body>
+</html>

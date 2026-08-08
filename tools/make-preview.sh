@@ -71,11 +71,16 @@ cat > "$SHOTS/preview.html" <<EOF
 <title>PDF All Rounder — Store Screenshots</title>
 $SHARED_CSS
 <style>
-  header { padding: 28px 24px 18px; display:flex; align-items:center; gap:14px; max-width:1200px; margin:0 auto; }
-  header img { width:56px; height:56px; border-radius:14px; box-shadow:0 4px 14px rgba(0,0,0,.45); }
+  header { padding: 28px 24px 18px; display:flex; align-items:center; gap:16px; max-width:1200px; margin:0 auto; }
+  header img { width:72px; height:72px; border-radius:18px; box-shadow:0 4px 18px rgba(0,0,0,.55); }
   header h1 { font-size:21px; font-weight:800; letter-spacing:.2px; }
   header h1 span { color:var(--accent2); }
   header p { color:var(--muted); font-size:12.5px; margin-top:3px; }
+  .icShow { display:flex; align-items:center; justify-content:center; gap:34px; padding:10px 28px 6px; flex-wrap:wrap; }
+  .icShow img { width:132px; height:132px; border-radius:30px; box-shadow:0 18px 44px rgba(0,0,0,.6); }
+  .icShow .cap { max-width:380px; }
+  .icShow .cap b { display:block; font-size:16px; }
+  .icShow .cap small { color:var(--muted); font-size:12.5px; line-height:1.55; display:block; margin-top:4px; }
   .strip { display:flex; gap:22px; overflow-x:auto; padding:8px 28px 26px; scroll-snap-type:x mandatory; }
   .strip::-webkit-scrollbar { height:8px; }
   .strip::-webkit-scrollbar-thumb { background:#333a48; border-radius:4px; }
@@ -100,6 +105,13 @@ $SHARED_CSS
     <p>Captured from Pixel 10 Pro XL emulator · 1344×2992 portrait · all within Play Store spec (320–3840px)</p>
   </div>
 </header>
+<div class="icShow">
+  <img src="$P_ICON" alt="PDF All Rounder app icon">
+  <div class="cap">
+    <b>Meet the new app icon</b>
+    <small>Your documents, front and center — the PDF document with the red badge and the ALL ROUNDER wordmark, ready for the launcher and the Play Store listing.</small>
+  </div>
+</div>
 <div class="strip">
   <div class="card">
     <div class="frame"><img src="$P_1" alt="Library"><div class="cap">1 · Library — browse &amp; open your documents</div></div>
@@ -144,7 +156,9 @@ $SHARED_CSS
   .wrap { max-width:1060px; margin:0 auto; padding:0 22px; }
   .hero { padding:38px 22px 8px; text-align:center; }
   .hero img.banner { width:100%; max-width:1024px; border-radius:18px; border:1px solid var(--line); box-shadow:0 18px 44px rgba(0,0,0,.5); }
-  .hero h1 { font-size:clamp(26px,4.5vw,40px); font-weight:800; margin-top:26px; }
+  .hero .appIcon { width:128px; height:128px; border-radius:29px; box-shadow:0 18px 44px rgba(0,0,0,.6); display:inline-block; }
+  .hero .appIcon img { width:128px; height:128px; border-radius:29px; display:block; }
+  .hero h1 { font-size:clamp(26px,4.5vw,40px); font-weight:800; margin-top:24px; }
   .hero h1 span { color:var(--accent2); }
   .hero p.tag { color:var(--muted); font-size:15.5px; margin-top:10px; max-width:640px; margin-left:auto; margin-right:auto; line-height:1.6; }
   .cta { margin-top:22px; display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
@@ -174,6 +188,7 @@ $SHARED_CSS
 <body>
 <div class="hero">
   <img class="banner" src="$G_GRAPHIC" alt="PDF All Rounder — Reader, Editor, Scanner, Converter">
+  <div class="appIcon"><img src="$G_ICON" alt="PDF All Rounder app icon"></div>
   <h1>Your phone becomes a complete <span>PDF office</span></h1>
   <p class="tag">Read, annotate, scan, merge, split, encrypt and convert PDFs — fast and 100% on-device. No cloud uploads, no waiting, no limits on your documents.</p>
   <div class="cta">

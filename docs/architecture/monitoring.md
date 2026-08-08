@@ -38,6 +38,17 @@
 ## Known follow-ups
 
 - Baseline-profile regeneration evidence (before/after cold-start numbers)
-  to be committed with the profile — `specs/004-baseline-profiles`.
-- Instrumented (androidTest) smoke coverage is not yet present; the on-device
-  smoke procedure is documented in `specs/003-page-preload-haptics/quickstart.md`.
+  to be committed with the profile — `specs/004-baseline-profiles`. Attempted
+  on the API 37 preview emulator (Aug 2026): the benchmark harness's
+  `GrantPermissionRule` fails there because `pm grant` for the app's
+  `MANAGE_EXTERNAL_STORAGE` is rejected on the preview OS. Regenerate on a
+  stable API 29–36 emulator (`:benchmark:connectedDebugAndroidTest`) or wire
+  the `com.android.baselineprofile` Gradle plugin to get the
+  `generateBaselineProfile` task. The committed starter profile remains safe
+  for release builds in the meantime.
+- UI smoke coverage of the library + file menu now runs in the JVM unit-test
+  phase (`ReaderScreenSmokeTest`, Robolectric + Compose `createComposeRule`)
+  — chosen over an instrumented test because Espresso's idle-wait breaks on
+  API 33+ / preview emulators (`InputManager.getInstance` removed). The
+  on-device smoke procedure is documented in
+  `specs/003-page-preload-haptics/quickstart.md`.

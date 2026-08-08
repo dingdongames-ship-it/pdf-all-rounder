@@ -87,6 +87,14 @@ android {
         }
     }
 
+    testOptions {
+        unitTests {
+            // Process the merged app manifest + src/test/AndroidManifest.xml so
+            // Robolectric Compose UI tests can resolve ComponentActivity.
+            isIncludeAndroidResources = true
+        }
+    }
+
     buildTypes {
         debug {
             isMinifyEnabled = false
@@ -246,6 +254,10 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockk)
     testImplementation(libs.robolectric)
+    // Compose UI tests run under Robolectric (fast, deterministic, and CI-safe
+    // vs. Espresso which breaks on API 33+ / preview emulators).
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Robolectric test overlay manifest. With testOptions.unitTests.includeAndroidResources
+    enabled, Robolectric merges this (higher priority) over the app's real manifest for
+    all JVM unit tests:
+
+      * application android:name overrides PDFAllRounderApp — its onCreate loads the
+        native PDFium library, which is not loadable on the JVM. Every Robolectric
+        test (not just Compose ones) gets a plain Application instead.
+      * ComponentActivity is declared so Compose UI tests (createComposeRule) can
+        launch androidx.activity.ComponentActivity.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application
+        android:name="android.app.Application"
+        tools:replace="android:name">
+        <activity
+            android:name="androidx.activity.ComponentActivity"
+            android:exported="true" />
+    </application>
+
+</manifest>

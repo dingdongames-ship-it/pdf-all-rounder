@@ -41,12 +41,14 @@ data class MergeSplitUiState(
     val selectedDocPaths: Set<String> = emptySet(),
     val mergeOutputPath: String = "",
     val isMerging: Boolean = false,
+    val mergeSucceeded: Boolean = false,
     val mergeResult: String = "",
     // Split state
     val splitSourcePath: String = "",
     val splitSourcePageCount: Int = 0,
     val splitOutputs: List<SplitOutput> = emptyList(),
     val isSplitting: Boolean = false,
+    val splitSucceeded: Boolean = false,
     val splitResult: String = ""
 )
 
@@ -109,6 +111,7 @@ class MergeSplitViewModel(application: Application) : AndroidViewModel(applicati
             if (ok) InAppReviewManager.maybeLaunchReview()
             _uiState.value = _uiState.value.copy(
                 isMerging = false,
+                mergeSucceeded = ok,
                 mergeResult = if (ok) "Merged ${paths.size} files → $outputPath" else "Merge failed"
             )
         }
@@ -209,6 +212,7 @@ class MergeSplitViewModel(application: Application) : AndroidViewModel(applicati
             if (ok) InAppReviewManager.maybeLaunchReview()
             _uiState.value = _uiState.value.copy(
                 isSplitting = false,
+                splitSucceeded = ok,
                 splitResult = if (ok) "Split into ${state.splitOutputs.size} files" else "Split failed"
             )
         }

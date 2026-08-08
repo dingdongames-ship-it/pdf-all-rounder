@@ -27,6 +27,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import com.pdfallrounder.app.presentation.haptics.HapticConfirmation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.io.File
@@ -40,6 +41,7 @@ fun SignatureScreen(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val hapticConfirmation = remember { HapticConfirmation(haptic) }
     val points = remember { mutableStateListOf<Pair<Float, Float>>() }
     var hasDrawn by remember { mutableStateOf(false) }
 
@@ -132,9 +134,12 @@ fun SignatureScreen(
 
             Button(
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    hapticConfirmation.begin()
                     val signaturePath = saveSignatureToCache(context, points)
-                    if (signaturePath != null) onSignatureSaved(signaturePath)
+                    if (signaturePath != null) {
+                        hapticConfirmation.emitOnSuccess(true)
+                        onSignatureSaved(signaturePath)
+                    }
                 },
                 modifier = Modifier.fillMaxWidth().height(56.dp),
                 enabled = hasDrawn,

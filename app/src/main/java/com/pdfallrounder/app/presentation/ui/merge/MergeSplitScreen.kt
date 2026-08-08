@@ -1,7 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.merge
 
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import com.pdfallrounder.app.presentation.haptics.HapticConfirmation
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -136,6 +136,17 @@ private fun MergeTab(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val mergeConfirmation = remember { HapticConfirmation(haptic) }
+    var prevMerging by remember { mutableStateOf(false) }
+
+    // Completion-time confirmation: tick only when the merge run finishes
+    // successfully (isMerging true→false with a "Merged …" result) — spec 003.
+    LaunchedEffect(state.isMerging) {
+        if (prevMerging && !state.isMerging) {
+            mergeConfirmation.emitOnSuccess(state.mergeSucceeded)
+        }
+        prevMerging = state.isMerging
+    }
 
     Column(
         modifier = Modifier
@@ -246,8 +257,12 @@ private fun MergeTab(
         // Merge button — premium feature
         Button(
             onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                if (isPremium) viewModel.mergeDocuments() else onUpgrade()
+                if (isPremium) {
+                    mergeConfirmation.begin()
+                    viewModel.mergeDocuments()
+                } else {
+                    onUpgrade()
+                }
             },
             modifier = Modifier.fillMaxWidth(),
             enabled = state.selectedDocPaths.size >= 2 && state.mergeOutputPath.isNotBlank() && !state.isMerging,
@@ -296,7 +311,18 @@ private fun SplitTab(
     onUpgrade: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    val splitConfirmation = remember { HapticConfirmation(haptic) }
+    var prevSplitting by remember { mutableStateOf(false) }
     var outputDir by remember { mutableStateOf("") }
+
+    // Completion-time confirmation: tick only when the split run finishes
+    // successfully (isSplitting true→false with a "Split into …" result).
+    LaunchedEffect(state.isSplitting) {
+        if (prevSplitting && !state.isSplitting) {
+            splitConfirmation.emitOnSuccess(state.splitSucceeded)
+        }
+        prevSplitting = state.isSplitting
+    }
 
     Column(
         modifier = Modifier
@@ -384,8 +410,12 @@ private fun SplitTab(
         // Split button — premium feature
         Button(
             onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                if (isPremium) viewModel.splitDocument() else onUpgrade()
+                if (isPremium) {
+                    splitConfirmation.begin()
+                    viewModel.splitDocument()
+                } else {
+                    onUpgrade()
+                }
             },
             modifier = Modifier.fillMaxWidth(),
             enabled = state.splitSourcePath.isNotBlank() && state.splitOutputs.isNotEmpty()

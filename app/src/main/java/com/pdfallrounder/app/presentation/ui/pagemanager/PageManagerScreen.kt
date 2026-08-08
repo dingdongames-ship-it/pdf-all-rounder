@@ -1,7 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.pagemanager
 
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import com.pdfallrounder.app.presentation.haptics.HapticConfirmation
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -79,6 +79,7 @@ fun PageManagerScreen(
     val statusMessage by viewModel.statusMessage.collectAsState()
     val selectedPages by viewModel.selectedPages.collectAsState()
     val haptic = LocalHapticFeedback.current
+    val hapticConfirmation = remember { HapticConfirmation(haptic) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(documentPath) {
@@ -161,11 +162,15 @@ fun PageManagerScreen(
                             icon = Icons.Default.KeyboardArrowUp,
                             label = "Move Up",
                             onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                hapticConfirmation.begin()
+                                // movePageBackward is a synchronous in-memory reorder
+                                // (no-op on an invalid selection), so a tick after the
+                                // call means the move committed (spec 003, H1).
                                 val first = selectedPages.minOrNull()
                                 if (first != null) {
                                     viewModel.movePageBackward(first)
                                     viewModel.clearSelection()
+                                    hapticConfirmation.emitOnSuccess(true)
                                 }
                             }
                         )
@@ -173,11 +178,15 @@ fun PageManagerScreen(
                             icon = Icons.Default.KeyboardArrowDown,
                             label = "Move Down",
                             onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                hapticConfirmation.begin()
+                                // movePageForward is a synchronous in-memory reorder
+                                // (no-op on an invalid selection), so a tick after the
+                                // call means the move committed (spec 003, H1).
                                 val first = selectedPages.maxOrNull()
                                 if (first != null) {
                                     viewModel.movePageForward(first)
                                     viewModel.clearSelection()
+                                    hapticConfirmation.emitOnSuccess(true)
                                 }
                             }
                         )

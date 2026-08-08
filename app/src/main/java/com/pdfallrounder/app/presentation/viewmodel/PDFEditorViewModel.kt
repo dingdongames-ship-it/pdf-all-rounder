@@ -231,10 +231,12 @@ class PDFEditorViewModel : ViewModel() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Bitmap>): Boolean = size > 20
     }
 
-    /** LRU Page Cache — keeps at most 5 full-res page bitmaps for instant flipping. */
-    private val pageBitmapCache = object : LinkedHashMap<Int, Bitmap>(5, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Bitmap>): Boolean = size > 5
-    }
+    /** LRU Page Cache — keeps at most 5 full-res page bitmaps for instant flipping (spec 003). */
+    private val pageBitmapCache = LruPageBitmapCache(capacity = 5)
+
+    /** Preload generation token — each navigation abandons stale ±2 preparation (spec 003). */
+    @Volatile
+    private var preloadGeneration = 0
 
     /** Render thumbnails for all pages at ~100px wide. Call after document opens. */
     fun renderAllThumbnails() {
@@ -370,6 +372,7 @@ class PDFEditorViewModel : ViewModel() {
 
     fun goToPage(page: Int) {
         if (page < 0 || page >= _pageCount.value) return
+        preloadGeneration += 1
         _currentPage.value = page
         viewModelScope.launch {
             _isLoading.value = true
@@ -377,21 +380,28 @@ class PDFEditorViewModel : ViewModel() {
             _isLoading.value = false
             
             // Predictive Pre-Rendering: render next and previous page into memory
-            preloadNeighboringPages(page)
+            preloadNeighboringPages(page, preloadGeneration)
         }
         refreshAnnotations()
     }
 
-    private fun preloadNeighboringPages(centerPage: Int) {
+    private fun preloadNeighboringPages(centerPage: Int, generation: Int) {
         viewModelScope.launch(Dispatchers.IO) {
+            // The editor renders at full page resolution (no zoom state), so the
+            // look-ahead scale matches renderCurrentPage exactly (spec 003 R4).
+            val zoom = 1f
             val neighbors = listOf(centerPage - 2, centerPage - 1, centerPage + 1, centerPage + 2)
             for (p in neighbors) {
-                if (p in 0 until renderer.pageCount && !pageBitmapCache.containsKey(p)) {
+                // Abandon stale preparation from a previous navigation (FR-003).
+                if (generation != preloadGeneration) return@launch
+                if (p in 0 until renderer.pageCount && !pageBitmapCache.contains(p)) {
                     val size = renderer.getPageSize(p)
                     if (size.first > 0) {
-                        val bmp = renderer.renderPage(p, size.first, size.second)
+                        val w = (size.first * zoom).toInt().coerceAtLeast(1)
+                        val h = (size.second * zoom).toInt().coerceAtLeast(1)
+                        val bmp = renderer.renderPage(p, w, h)
                         if (bmp != null) {
-                            pageBitmapCache[p] = bmp
+                            pageBitmapCache.put(p, bmp)
                         }
                     }
                 }
@@ -679,6 +689,7 @@ class PDFEditorViewModel : ViewModel() {
 
     override fun onCleared() {
         super.onCleared()
+        pageBitmapCache.clear()
         kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { renderer.close() }
     }
 
@@ -688,9 +699,10 @@ class PDFEditorViewModel : ViewModel() {
         val page = _currentPage.value
         if (renderer.documentHandle == 0L) return
 
-        val cached = pageBitmapCache[page]
+        val cached = pageBitmapCache.get(page)
         if (cached != null) {
             _pageBitmap.value = cached
+            pageBitmapCache.markDisplayed(cached)
             _currentPageSize.value = renderer.getPageSize(page)
             return
         }
@@ -700,7 +712,9 @@ class PDFEditorViewModel : ViewModel() {
         if (size.first <= 0 || size.second <= 0) return
         val bitmap = renderer.renderPage(page, size.first, size.second)
         if (bitmap != null) {
-            pageBitmapCache[page] = bitmap
+            // Mark displayed atomically with the put so a stale preloader
+            // can never recycle the frame about to be published.
+            pageBitmapCache.put(page, bitmap, display = true)
         }
         _pageBitmap.value = bitmap
     }

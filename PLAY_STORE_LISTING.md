@@ -2,6 +2,8 @@
 
 > Generated for the **Play Store release preparation** of `PDF All Rounder` v1.0.0 (versionCode 1).
 > Copy the sections below directly into the Google Play Console forms.
+> **Last verified: Aug 8, 2026** — release AAB rebuilt + signature-checked, unit tests at 146,
+> real Pixel-10-Pro-XL screenshots captured (see Section 6).
 
 ---
 
@@ -164,7 +166,7 @@ accesses and how it is handled.
 
 | # | Item | Status / Action |
 |---|---|---|
-| 1 | **AAB bundle** (`bundleRelease`) | ✅ Builds clean — see `app/build/outputs/bundle/release/app-release.aab` |
+| 1 | **AAB bundle** (`bundleRelease`) | ✅ **Rebuilt Aug 8, 2026** (`BUILD SUCCESSFUL` in ~1m45s) — `app/build/outputs/bundle/release/app-release.aab` (94.7 MB; per-device split is ~15–25 MB). Signed with `app/release-keystore.jks` (upload key — **back it up**), minified + shrunk, ABIs `arm64-v8a` + `armeabi-v7a` (emulator-only `x86_64` excluded), `isDebuggable=false` |
 | 2 | **versionCode / versionName** | ✅ `1` / `1.0.0` in `app/build.gradle.kts` |
 | 3 | **Release signing** | ✅ Signed with `app/keystore.properties` (CN=PDF All Rounder); **back up the keystore + passwords — they cannot be recovered** |
 | 4 | **R8 / ProGuard** | ✅ `isMinifyEnabled = true`, `isShrinkResources = true` for release |
@@ -179,7 +181,7 @@ accesses and how it is handled.
 | 10 | **Target audience** | ⚠️ Set "13+" or "Everyone", no ads personalization for children; configure US state privacy (US Privacy) + GDPR consent via AdMob |
 | 11 | **Gemini API key** | ⚠️ Optional — add `GEMINI_API_KEY=...` to `local.properties` **or** fetch from a backend before release (key in BuildConfig is extractable from the APK) |
 | 12 | **App icon / feature graphic** | ⚠️ Provide 512×512 icon (current is the default template) + 1024×500 feature graphic |
-| 13 | **Screenshots** | ⚠️ Add ≥2 phone screenshots (16:9 or 9:16, 320–3840 px) — the repo has `smoke_editor.png` / `smoke_editor2.png` as starting points |
+| 13 | **Screenshots** | ✅ **Real captures ready** — `store-assets/screenshots/01-library.png` … `05-recycle-bin.png` (1344×2992, 9:16-ish, within 320–3840 px spec) captured from the Pixel 10 Pro XL emulator, plus branded 1080×1920 JPGs (`screenshot-1-reader.jpg` … `screenshot-5-ai.jpg`). Upload ≥2 |
 | 14 | **Category** | ✅ Productivity (or Tools) |
 | 15 | **Ads consent SDK** | ⚠️ Optional — use the Google UMP SDK for GDPR/EU/UK consent in the free tier |
 | 16 | **Backup policy** | ✅ `android:allowBackup="false"` — documents are never backed up to Google cloud |
@@ -222,16 +224,26 @@ accesses and how it is handled.
 |---|---|---|---|
 | App Icon | `store-assets/app-icon-512.png` | 512×512 PNG, 32-bit | ✅ generated (brand gradient + PDF motif) |
 | Feature Graphic | `store-assets/feature-graphic-1024x500.png` | 1024×500 PNG | ✅ generated |
+| Store icon | `store-assets/play-store-icon.png` | 512×512 | ✅ brand icon (red `#DD202A` + PDF motif) |
+| Real capture 1 — Library | `store-assets/screenshots/01-library.png` | 1344×2992 | ✅ Pixel 10 Pro XL emulator |
+| Real capture 2 — Reader/Editor | `store-assets/screenshots/02-reader.png` | 1344×2992 | ✅ Pixel 10 Pro XL emulator |
+| Real capture 3 — Tools | `store-assets/screenshots/03-tools.png` | 1344×2992 | ✅ Pixel 10 Pro XL emulator |
+| Real capture 4 — Settings | `store-assets/screenshots/04-settings.png` | 1344×2992 | ✅ Pixel 10 Pro XL emulator |
+| Real capture 5 — Recycle Bin | `store-assets/screenshots/05-recycle-bin.png` | 1344×2992 | ✅ Pixel 10 Pro XL emulator |
 | Screenshot 1 — Reader | `store-assets/screenshots/screenshot-1-reader.jpg` | 1080×1920 (9:16) | ✅ branded from real capture |
 | Screenshot 2 — Annotate | `store-assets/screenshots/screenshot-2-annotate.jpg` | 1080×1920 | ✅ branded from real capture |
 | Screenshot 3 — Scanner/OCR | `store-assets/screenshots/screenshot-3-scanner.jpg` | 1080×1920 | ✅ branded from real capture |
 | Screenshot 4 — Converters | `store-assets/screenshots/screenshot-4-convert.jpg` | 1080×1920 | ✅ branded from real capture |
 | Screenshot 5 — AI Chat | `store-assets/screenshots/screenshot-5-ai.jpg` | 1080×1920 | ✅ branded from real capture |
+| **Screenshot gallery page** | `store-assets/screenshots/preview.html` | self-contained | ✅ polished (horizontal scroll, hover captions) |
+| **Product tour page** | `store-assets/tour.html` | self-contained | ✅ hero + feature grid + screens + privacy link |
 
-> ⚠️ **Best practice:** the screenshots composite the smoke-test captures
-> (`smoke_editor*.png`, `scripts/smoke_screen.png`). For the best conversion
-> rate, replace them with fresh high-res captures of the actual Reader,
-> Editor, Scanner, Converters and AI Chat screens before launch.
+> The **real 1344×2992 captures** (01–05) are used by the gallery and the product
+> tour pages and are within Play Store's 320–3840 px spec. The branded JPGs
+> composite the older smoke-test captures — swap in fresh high-res captures of
+> Reader, Editor, Scanner, Converters and AI Chat before launch for the best
+> conversion rate. Regenerate both pages any time with:
+> `bash tools/make-preview.sh <project-root> [--lean]`.
 
 ## 7. Final Launch Steps (developer actions)
 
@@ -255,11 +267,13 @@ accesses and how it is handled.
 
 | Area | Status |
 |---|---|
-| Code builds to signed AAB | ✅ |
-| Unit tests (108) | ✅ 0 failures |
-| Versioning & R8 | ✅ |
+| Code builds to signed AAB | ✅ rebuilt + verified Aug 8, 2026 |
+| Unit tests (146) | ✅ 0 failures (incl. Compose smoke test, cache/haptics, Room migration) |
+| Versioning & R8 | ✅ v1.0.0 (versionCode 1), minify + shrink verified |
 | Listing metadata (this file) | ✅ |
-| Privacy policy + data safety | ✅ drafted (must be hosted) |
-| AdMob real IDs | ⚠️ replace test IDs |
+| Privacy policy + data safety | ✅ drafted + hosted at https://dingdongames-ship-it.github.io/pdf-all-rounder/ |
+| Store screenshots / gallery / tour page | ✅ real Pixel captures + branded JPGs + HTML pages |
+| AdMob real IDs | ⚠️ replace test IDs (`AndroidManifest.xml` + `AdIds.kt`) |
 | All-files-access declaration | ⚠️ pending in Play Console |
-| Icon / feature graphic / screenshots | ⚠️ pending |
+| Localization (in-app picker) | ⚠️ deferred — 145 UI strings still hardcoded (see README/nfr.md) |
+| Baseline profile | ⚠️ starter profile committed; regeneration blocked on API 37 preview emulator (use stable API 29–36 image) |

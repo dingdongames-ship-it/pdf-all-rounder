@@ -43,6 +43,7 @@ fun SettingsScreen(
     onOpenTrash: () -> Unit,
     onOpenLanguage: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onOpenTerms: () -> Unit,
     onShareApp: () -> Unit,
     onRateApp: () -> Unit
 ) {
@@ -106,7 +107,7 @@ fun SettingsScreen(
                 SettingsItem(Icons.AutoMirrored.Filled.Chat, stringResource(R.string.feedback), onClick = {})
                 SettingsItem(Icons.Default.RocketLaunch, stringResource(R.string.new_version), showNewBadge = true, onClick = {})
                 SettingsItem(Icons.Default.Shield, stringResource(R.string.privacy_policy), onClick = onOpenPrivacy)
-                SettingsItem(Icons.AutoMirrored.Filled.Notes, stringResource(R.string.terms_of_use), onClick = {})
+                SettingsItem(Icons.AutoMirrored.Filled.Notes, stringResource(R.string.terms_of_use), onClick = onOpenTerms)
             }
 
             // ── Version Info ──

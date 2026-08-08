@@ -19,7 +19,6 @@ import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.MergeType
 import androidx.compose.material.icons.automirrored.filled.Notes
-import androidx.compose.material.icons.automirrored.filled.TextSnippet
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -680,27 +679,16 @@ private fun ActionSheetContent(
             .fillMaxWidth()
             .padding(24.dp)
     ) {
-        Text(stringResource(R.string.manage), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SheetActionCard(Icons.Default.UploadFile, stringResource(R.string.import_files), Color(0xFFE3F2FD), Color(0xFF1E88E5), Modifier.weight(1f))
-            SheetActionCard(Icons.Default.PictureAsPdf, stringResource(R.string.create_pdf), Color(0xFFFBE9E7), Color(0xFFD32F2F), Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(12.dp))
-        SheetActionCard(Icons.Default.CreateNewFolder, stringResource(R.string.create_folder), Color(0xFFFFF8E1), Color(0xFFFBC02D), Modifier.fillMaxWidth())
-
-        Spacer(Modifier.height(32.dp))
-
+        // Only SHIPPED create-actions appear here (v1.0.0). Unbuilt entries
+        // (Word/PPT conversion, PDF to image) were removed so the UI never
+        // shows dead cards that the store listing doesn't promise.
         Text(stringResource(R.string.create_files), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(16.dp))
         
         val gridItems = listOf(
             Triple(Icons.Default.Image, stringResource(R.string.image_to_pdf), onOpenImageToPdf),
             Triple(Icons.Default.DocumentScanner, stringResource(R.string.scan_to_pdf), onOpenScanner),
-            Triple(Icons.AutoMirrored.Filled.Article, stringResource(R.string.word_to_pdf), {}),
-            Triple(Icons.AutoMirrored.Filled.TextSnippet, stringResource(R.string.pdf_to_word), {}),
-            Triple(Icons.Default.PhotoLibrary, stringResource(R.string.pdf_to_long_image), {}),
-            Triple(Icons.Default.Photo, stringResource(R.string.pdf_to_image), {})
+            Triple(Icons.Default.PostAdd, stringResource(R.string.add_text), onOpenTextToPdf)
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -743,31 +731,6 @@ private fun ActionSheetContent(
         }
         
         Spacer(Modifier.height(16.dp))
-    }
-}
-
-@Composable
-private fun SheetActionCard(
-    icon: ImageVector,
-    title: String,
-    bgColor: Color,
-    iconColor: Color,
-    modifier: Modifier
-) {
-    Surface(
-        modifier = modifier.height(56.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = bgColor,
-        border = BorderStroke(1.dp, iconColor.copy(alpha = 0.1f))
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(icon, null, tint = iconColor, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(12.dp))
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
-        }
     }
 }
 

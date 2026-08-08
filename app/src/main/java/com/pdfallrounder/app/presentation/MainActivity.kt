@@ -539,6 +539,16 @@ class MainActivity : FragmentActivity() {
                                     )
                                 }
                             },
+                            onOpenTerms = {
+                                runCatching {
+                                    startActivity(
+                                        Intent(
+                                            Intent.ACTION_VIEW,
+                                            Uri.parse("https://dingdongames-ship-it.github.io/pdf-all-rounder/terms.html")
+                                        )
+                                    )
+                                }
+                            },
                             onShareApp = {
                                 runCatching {
                                     val send = Intent(Intent.ACTION_SEND).apply {

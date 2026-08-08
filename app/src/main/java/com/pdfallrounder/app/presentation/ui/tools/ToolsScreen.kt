@@ -47,33 +47,24 @@ fun ToolsScreen(
     onOpenUnlock: () -> Unit,
     onOpenTrash: () -> Unit
 ) {
+    // Only SHIPPED tools are shown. Unbuilt tiles (Word/PPT conversion, PDF to
+    // image, ID card, image to text, edit text, annotate, compress, watermark,
+    // import files, create PDF) were removed for the v1.0.0 launch so the store
+    // listing never claims features that don't work yet — ship them wired as a
+    // post-launch update instead of dead cards.
     val convertTools = listOf(
         ToolItem(stringResource(R.string.image_to_pdf), Icons.Default.Image, Color(0xFFF44336), onOpenImageToPdf),
-        ToolItem(stringResource(R.string.scan_to_pdf), Icons.Default.DocumentScanner, Color(0xFF4CAF50), onOpenScanner),
-        ToolItem(stringResource(R.string.id_card), Icons.Default.Badge, Color(0xFFFF9800), {}),
-        ToolItem(stringResource(R.string.word_to_pdf), Icons.AutoMirrored.Filled.Article, Color(0xFF2196F3), {}),
-        ToolItem(stringResource(R.string.pdf_to_word), Icons.AutoMirrored.Filled.TextSnippet, Color(0xFF9C27B0), {}),
-        ToolItem(stringResource(R.string.ppt_to_pdf), Icons.Default.Slideshow, Color(0xFFFF5722), {}),
-        ToolItem(stringResource(R.string.pdf_to_image), Icons.Default.Collections, Color(0xFFE91E63), {}),
-        ToolItem(stringResource(R.string.pdf_to_long_image), Icons.Default.PhotoLibrary, Color(0xFFFFC107), {}),
-        ToolItem(stringResource(R.string.image_to_text), Icons.Default.QrCodeScanner, Color(0xFF00BCD4), {}, showAdBadge = true)
+        ToolItem(stringResource(R.string.scan_to_pdf), Icons.Default.DocumentScanner, Color(0xFF4CAF50), onOpenScanner)
     )
 
     val editTools = listOf(
-        ToolItem(stringResource(R.string.edit_text), Icons.Default.TextFields, Color(0xFF2196F3), {}),
-        ToolItem(stringResource(R.string.annotate), Icons.Default.Edit, Color(0xFF9C27B0), {}),
         ToolItem(stringResource(R.string.sign), Icons.Default.HistoryEdu, Color(0xFF4CAF50), onOpenSignature),
         ToolItem(stringResource(R.string.merge_pdf), Icons.AutoMirrored.Filled.MergeType, Color(0xFFFF9800), onOpenMerge),
         ToolItem(stringResource(R.string.split_pdf), Icons.AutoMirrored.Filled.CallSplit, Color(0xFFF44336), onOpenMerge),
-        ToolItem(stringResource(R.string.compress_pdf), Icons.Default.Compress, Color(0xFF009688), {}),
-        ToolItem(stringResource(R.string.add_text), Icons.Default.PostAdd, Color(0xFF3F51B5), onOpenTextToPdf),
-        ToolItem(stringResource(R.string.add_watermark), Icons.AutoMirrored.Filled.BrandingWatermark, Color(0xFF673AB7), {})
+        ToolItem(stringResource(R.string.add_text), Icons.Default.PostAdd, Color(0xFF3F51B5), onOpenTextToPdf)
     )
 
     val manageTools = listOf(
-        ToolItem(stringResource(R.string.import_files), Icons.Default.FolderOpen, Color(0xFF2196F3), {}),
-        ToolItem(stringResource(R.string.create_pdf), Icons.Default.PictureAsPdf, Color(0xFFF44336), {}),
-        // Print lives in the reader (needs an open document) — no dead card here.
         ToolItem(stringResource(R.string.lock_pdf), Icons.Default.Lock, Color(0xFF00BCD4), onOpenLock),
         ToolItem(stringResource(R.string.unlock_pdf), Icons.Default.LockOpen, Color(0xFF8BC34A), onOpenUnlock),
         ToolItem(stringResource(R.string.recycle_bin), Icons.Default.Delete, Color(0xFF4CAF50), onOpenTrash)

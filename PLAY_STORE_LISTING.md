@@ -50,8 +50,7 @@ modern, glassmorphism Material Design interface and full dark/AMOLED theme.
 - Merge or split PDFs, reorder, rotate and delete pages
 - Convert images to PDF
 - Convert text to PDF
-- Extract text from Word, Excel and PowerPoint files
-- Export content to Word (.docx)
+- Lock or unlock PDFs with AES-256 encryption
 - Print-ready output with safe file handling
 
 🔒 SECURITY & PRIVACY
@@ -175,7 +174,8 @@ accesses and how it is handled.
 | 5c | **API fingerprint registration (Gemini)** | ⚠️ Restrict the optional Gemini API key in Google AI Studio using the **App Signing Key SHA-1** from Play Console → App integrity → Play app signing (live builds use Google's key, not the local upload key). Local upload-key fingerprints: SHA-1 `0F:DB:FB:3B:2B:4D:AC:A2:4C:8E:53:77:AF:A5:12:09:E9:62:15:43`, SHA-256 `72:4C:B6:EF:78:EA:C9:D1:2A:12:54:5B:17:7E:FE:0C:41:78:07:1A:73:C7:28:C2:59:CB:D9:F4:82:A2:77:DC` |
 | 6 | **All files access (MANAGE_EXTERNAL_STORAGE)** | ⚠️ Play Console → App content → **All files access declaration** must be completed and approved. Justify as a **document/file manager** use case. |
 | 6b | **14-day Closed Testing (personal accounts)** | ⚠️ **MANDATORY** for personal accounts created after Nov 13, 2023: 12+ opted-in testers must keep the app installed for 14 consecutive days before Production access. |
-| 7 | **Privacy Policy URL** | ⚠️ Host the Section 2 text at an HTTPS URL and enter it in Play Console |
+| 7 | **Privacy Policy URL** | ✅ **Live** — hosted at `https://dingdongames-ship-it.github.io/pdf-all-rounder/` (GitHub Pages from `docs/index.html`) |
+| 7b | **Terms of Use URL** | ✅ **Live** — hosted at `https://dingdongames-ship-it.github.io/pdf-all-rounder/terms.html` (`docs/terms.html`), wired to Settings → Terms of Use |
 | 8 | **Data Safety form** | ⚠️ Submit answers from Section 3 |
 | 9 | **Content rating (IARC)** | ⚠️ Complete the questionnaire (expect "Everyone" — no violence, no mature content) |
 | 10 | **Target audience** | ⚠️ Set "13+" or "Everyone", no ads personalization for children; configure US state privacy (US Privacy) + GDPR consent via AdMob |
@@ -185,6 +185,7 @@ accesses and how it is handled.
 | 14 | **Category** | ✅ Productivity (or Tools) |
 | 15 | **Ads consent SDK** | ⚠️ Optional — use the Google UMP SDK for GDPR/EU/UK consent in the free tier |
 | 16 | **Backup policy** | ✅ `android:allowBackup="false"` — documents are never backed up to Google cloud |
+| 17 | **No claimed-but-missing features** | ✅ **Fixed Aug 8, 2026** — the 13 unbuilt Tools tiles (Word/PPT conversion, PDF to image, ID card, image-to-text, edit-text, annotate, compress, watermark, import/create) and the dead library action-sheet cards were **hidden** for v1.0.0. The store description above now claims only shipped features. Ship the hidden tools wired as a post-launch update. |
 
 ---
 
@@ -262,6 +263,44 @@ accesses and how it is handled.
    declaration** (justify MANAGE_EXTERNAL_STORAGE as a file manager for local
    PDF viewing/saving), IARC content rating, and target audience.
 5. Roll out: Internal testing → Closed testing → Production.
+
+## 7b. AdMob Go-Live Swap Guide (2 edits, ~5 minutes)
+
+> The app currently uses **Google's official TEST IDs** so dev builds render ads safely.
+> Google will reject/break a production build that still uses test IDs — swap both
+> before uploading the final AAB. There are exactly **two swap points**, both already
+> marked in code with `⚠️ GO-LIVE SWAP POINT` comments.
+
+### Step 0 — Get your real IDs (AdMob console, ~5 min)
+1. Go to [apps.admob.com](https://apps.admob.com) and sign in with **dingdonggames@gmail.com**.
+2. **Apps → Add app** → select **Android** → enter the package name `com.pdfallrounder.app`
+   → link it to the Play listing when prompted (or do it later in AdMob → Settings).
+3. Once the app exists, open **App settings → App ID** — copy the value
+   (format `ca-app-pub-XXXXXXXXXXXX~YYYYYYYYYY`). This is **Swap #1**.
+4. **Ad units → Create ad unit → Banner** — name it `banner_main`, size **Adaptive**,
+   copy the unit ID (format `ca-app-pub-XXXXXXXXXXXX/YYYYYYYYYY`). This is **Swap #2**.
+
+### Swap #1 — App ID in the manifest
+- File: `app/src/main/AndroidManifest.xml`
+- Find: `<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" ...>`
+- Replace `android:value="ca-app-pub-3940256099942544~3347511713"` with your real App ID.
+
+### Swap #2 — Banner unit in code
+- File: `app/src/main/java/com/pdfallrounder/app/presentation/ui/ad/AdIds.kt`
+- Find `const val PRODUCTION_BANNER_AD_UNIT = ""` — paste your real banner unit ID
+  between the quotes. The app automatically serves `PRODUCTION_BANNER_AD_UNIT`
+  once non-empty (falls back to the test unit while empty).
+
+### Verify after the swap
+```bash
+./gradlew :app:assembleDebug
+# then run the app — ads must fill with real creatives (not "test ad" labels)
+```
+
+> ⚠️ Real IDs only work after the app is registered in AdMob AND (for release builds)
+> the AAB is uploaded to Play Console. Keep test IDs until you're ready to ship.
+
+---
 
 ## 8. Release Readiness Score
 

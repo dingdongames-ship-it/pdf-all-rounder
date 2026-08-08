@@ -62,9 +62,6 @@
     <string name="no_documents_found">No Documents Found</string>
     <string name="try_scanning_again">Try Scanning Again</string>
     <string name="manage">Manage</string>
-    <string name="import_files">Import files</string>
-    <string name="create_pdf">Create PDF</string>
-    <string name="create_folder">Create folder</string>
     <string name="create_files">Create files</string>
 
     <!-- Document details -->
@@ -83,19 +80,9 @@
     <!-- Tools screen -->
     <string name="image_to_pdf">Image to PDF</string>
     <string name="scan_to_pdf">Scan to PDF</string>
-    <string name="id_card">ID card</string>
-    <string name="word_to_pdf">Word to PDF</string>
-    <string name="pdf_to_word">PDF to Word</string>
-    <string name="ppt_to_pdf">PPT to PDF</string>
-    <string name="pdf_to_image">PDF to Image</string>
-    <string name="pdf_to_long_image">PDF to Long Image</string>
-    <string name="image_to_text">Image to Text</string>
-    <string name="edit_text">Edit Text</string>
-    <string name="annotate">Annotate</string>
     <string name="sign">Sign</string>
     <string name="merge_pdf">Merge PDF</string>
     <string name="split_pdf">Split PDF</string>
-    <string name="compress_pdf">Compress PDF</string>
     <string name="add_text">Add Text</string>
     <string name="add_watermark">Add Watermark</string>
     <string name="lock_pdf">Lock PDF</string>

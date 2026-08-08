@@ -275,5 +275,5 @@ accesses and how it is handled.
 | Store screenshots / gallery / tour page | ✅ real Pixel captures + branded JPGs + HTML pages |
 | AdMob real IDs | ⚠️ replace test IDs (`AndroidManifest.xml` + `AdIds.kt`) |
 | All-files-access declaration | ⚠️ pending in Play Console |
-| Localization (in-app picker) | ⚠️ deferred — 145 UI strings still hardcoded (see README/nfr.md) |
+| Localization (in-app picker) | ✅ all ~330 UI strings extracted to strings.xml (en); add locale resources for translations |
 | Baseline profile | ⚠️ starter profile committed; regeneration blocked on API 37 preview emulator (use stable API 29–36 image) |

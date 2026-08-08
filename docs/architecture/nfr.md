@@ -31,9 +31,12 @@ AGP 9.3.1, Gradle 9.6.1, `versionCode 1` / `versionName 1.0.0`.
 
 - Compose UI with Material3; interactive icons carry `contentDescription`
   (library cards, file menu).
-- **Known gap**: ~145 UI strings are still hardcoded in composables and
-  `res/values/strings.xml` holds only 2 strings — the in-app language picker
-  cannot localize until strings are extracted + locale resources added
+- **Status (Aug 8, 2026)**: all ~330 user-facing UI strings are extracted into
+  `res/values/strings.xml` (English default locale) — the in-app language picker
+  can now localize. What remains is adding per-locale `values-<lang>/strings.xml`
+  resources (via Google Play's translation service or manual PRs). Log tags,
+  native language names, date formats, and ViewModel result strings (matched
+  via `startsWith`) stay hardcoded by design.
   (dedicated follow-up).
 
 ## Privacy & compliance

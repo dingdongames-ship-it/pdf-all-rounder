@@ -1,5 +1,7 @@
 *.iml
 .gradle
+/build/
+features/*/build/
 /local.properties
 /.idea
 .DS_Store
@@ -17,6 +19,7 @@ local.properties
 *.keystore
 *.jks
 keystore.properties
+app/play-service-account.json
 !gradle/wrapper/gradle-wrapper.jar
 # Decompiled reference APK
 New folder/

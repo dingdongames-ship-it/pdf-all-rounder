@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:dist="http://schemas.android.com/apk/distribution"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- On-demand module: downloaded the first time the user translates. -->
+
+    <dist:module
+        dist:instant="false"
+        dist:title="@string/feature_translate_title">
+        <dist:delivery>
+            <dist:on-demand />
+        </dist:delivery>
+        <dist:fusing dist:include="false" />
+        <!-- <dist:fusing dist:include="false" /> is REQUIRED explicitly: fusing
+             the module into the base/debug APK duplicates the ML Kit translate
+             classes + MlKitInitProvider when the split is installed on top and
+             crashes at startup. The module is delivered as a real on-demand
+             split; the base ships playstore-dynamic-feature-support so ML Kit
+             components in the split register lazily instead of eagerly. -->
+    </dist:module>
+
+    <application>
+        <!-- When the translate split is installed next to the base, this
+             service declaration would OVERRIDE the base's MlKitComponent-
+             DiscoveryService in the merged manifest, leaving the discovery set
+             without CommonComponentRegistrar (which provides ModelFileHelper)
+             and crashing MlKitInitProvider at startup. The base ships
+             playstore-dynamic-feature-support, which registers a deferred
+             ComponentLoader for feature components instead, so the split must
+             NOT declare ML Kit discovery itself. -->
+        <service
+            android:name="com.google.mlkit.common.internal.MlKitComponentDiscoveryService"
+            tools:node="remove" />
+
+        <activity
+            android:name=".TranslationActivity"
+            android:exported="false" />
+    </application>
+</manifest>

@@ -37,6 +37,9 @@ kotlin {
 }
 
 android {
+    // This module is the dynamic-feature base: on-demand modules (e.g.
+    // :features:translate) extend it and ship their own splits.
+    dynamicFeatures += listOf(":features:translate")
     namespace = "com.pdfallrounder.app"
     compileSdk = 36
 
@@ -44,8 +47,8 @@ android {
         applicationId = "com.pdfallrounder.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 4
+        versionName = "1.0.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -176,6 +179,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material3.windowSizeClass)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.compose.foundation)
     debugImplementation(libs.androidx.compose.ui.tooling)
@@ -233,14 +237,25 @@ dependencies {
     implementation(libs.coil.compose)
 
     // ── ML Kit (Document scanning / OCR + on-device translation) ──
-    implementation(libs.google.mlkit.text.recognition)
-    implementation(libs.google.mlkit.translate)
+    implementation(libs.google.play.mlkit.text.recognition)
+    // ML Kit inside the on-demand :features:translate split needs this in the BASE APK,
+    // otherwise the feature's MlKitInitProvider crashes at startup with a
+    // MissingDependencyException (ML Kit components split across APKs).
+    implementation(libs.google.mlkit.playstore.dynamic.feature.support) {
+        // This beta (the latest published) depends on the deprecated monolithic
+        // com.google.android.play:core:1.10.0, which collides with the app's
+        // modular feature-delivery / review artifacts. feature-delivery 2.1.0
+        // already provides the same splitinstall / SplitCompat classes at runtime.
+        exclude(group = "com.google.android.play", module = "core")
+    }
 
     // ── Monetization (subscriptions + ads) ──
     implementation(libs.android.billing.ktx)
     implementation(libs.google.play.services.ads)
     implementation(libs.play.review.ktx)
     implementation(libs.android.installreferrer)
+    // On-demand module delivery (SplitInstallManager) for :features:translate
+    implementation(libs.play.feature.delivery)
 
     // ── Security ──
     implementation(libs.androidx.biometric)
@@ -264,4 +279,19 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     // Room schema migration tests (MigrationTestHelper + exported JSON schemas)
     androidTestImplementation(libs.androidx.room.testing)
+}
+
+// ── Play Console upload automation (Gradle Play Publisher) ──
+// Enabled only when the service-account key is present (app/play-service-account.json,
+// gitignored — see docs/AUTOMATED_UPLOADS.md for how to create it). Without the key
+// the plugin stays off so local builds are unaffected.
+// Usage with the key in place:  ./gradlew publishReleaseBundle
+// GPP defaults to the "internal" track — the internal-testing channel.
+val playServiceAccountFile = rootProject.file("app/play-service-account.json")
+if (playServiceAccountFile.exists()) {
+    apply(plugin = "com.github.triplet.play")
+    configure<com.github.triplet.gradle.play.PlayPublisherExtension> {
+        serviceAccountCredentials.set(playServiceAccountFile)
+        // Release notes live in app/src/main/play/release-notes/<lang>/<track>.txt
+    }
 }

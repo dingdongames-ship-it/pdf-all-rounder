@@ -25,4 +25,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "PDFAllRounder"
 include(":app")
+include(":features:translate")
 include(":benchmark")

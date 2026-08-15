@@ -1,0 +1,1 @@
+Initial release of PDF All Rounder: Edit and Read. Read, edit, sign, merge, split, lock, unlock, and convert PDFs. Scan documents to PDF, add text and annotations, and get help from the built-in AI chat assistant.

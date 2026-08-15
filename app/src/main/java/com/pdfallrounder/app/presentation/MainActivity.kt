@@ -9,12 +9,12 @@ import android.os.Environment
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.viewModels
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.FragmentActivity
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmarks
@@ -29,6 +29,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.WindowSizeClass
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import com.pdfallrounder.app.data.local.preferences.ThemeMode
 import com.pdfallrounder.app.data.local.preferences.ThemePreferences
 import com.pdfallrounder.app.data.premium.BillingManager
@@ -58,6 +62,7 @@ import com.pdfallrounder.app.presentation.ui.security.SecurityMode
 import com.pdfallrounder.app.presentation.ui.tools.SignatureScreen
 import com.pdfallrounder.app.presentation.ui.tools.ToolsScreen
 import com.pdfallrounder.app.presentation.viewmodel.FileListViewModel
+import com.pdfallrounder.app.presentation.viewmodel.MergeSplitTab
 import com.pdfallrounder.app.presentation.viewmodel.SettingsViewModel
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -75,7 +80,7 @@ private sealed class Screen {
     data class DocumentViewer(val path: String) : Screen()
     data class PageManager(val path: String) : Screen()
     data object Scanner : Screen()
-    data object MergeSplit : Screen()
+    data class MergeSplit(val initialTab: MergeSplitTab) : Screen()
     data object TrashBin : Screen()
     data object Settings : Screen()
     data object Paywall : Screen()
@@ -85,6 +90,19 @@ private sealed class Screen {
     data object Signature : Screen()
     data object LockPdf : Screen()
     data object UnlockPdf : Screen()
+}
+
+/** Where system back should land for [screen], or null to exit the app. */
+private fun Screen.backTarget(firstRun: Boolean): Screen? = when (this) {
+    is Screen.Splash, is Screen.FileList -> null
+    is Screen.Language -> if (firstRun) null else Screen.Settings
+    is Screen.Onboarding -> Screen.Language
+    is Screen.Recent, is Screen.Bookmarks, is Screen.Tools, is Screen.DocumentViewer,
+    is Screen.Editor, is Screen.PageManager, is Screen.MergeSplit, is Screen.TrashBin,
+    is Screen.Scanner, is Screen.Settings, is Screen.AiChat, is Screen.Paywall -> Screen.FileList
+    is Screen.Reader -> Screen.Editor(path)
+    is Screen.ImageToPdf, is Screen.TextToPdf, is Screen.Signature, is Screen.LockPdf,
+    is Screen.UnlockPdf -> Screen.Tools
 }
 
 private val LightColors = lightColorScheme(
@@ -159,6 +177,7 @@ class MainActivity : FragmentActivity() {
         fileListViewModel.onPermissionResult(granted)
     }
 
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -167,6 +186,7 @@ class MainActivity : FragmentActivity() {
         // FR-009: never prompt users who installed via an ad click (Play policy).
         InAppReviewManager.checkAdClickSource(this)
         setContent {
+            val windowSizeClass = calculateWindowSizeClass(this)
             val themeMode by themePreferences.themeModeFlow.collectAsState(initial = ThemeMode.SYSTEM)
             val (isDark, useAmoled) = when (themeMode) {
                 ThemeMode.LIGHT -> false to false
@@ -226,9 +246,15 @@ class MainActivity : FragmentActivity() {
             }
         }
 
+        // System back: land on the same destination as the screen's own back
+        // button instead of exiting the app from a nested tool/editor screen.
+        BackHandler(enabled = screen.backTarget(isFirstRun) != null) {
+            screen.backTarget(isFirstRun)?.let { screen = it }
+        }
+
         Scaffold(
             bottomBar = {
-                if (showBottomNav) {
+                if (showBottomNav && !useNavRail) {
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surface,
                         tonalElevation = 8.dp
@@ -236,7 +262,7 @@ class MainActivity : FragmentActivity() {
                         NavigationBarItem(
                             selected = screen == Screen.FileList,
                             onClick = { screen = Screen.FileList },
-                            icon = { Icon(Icons.Default.Description, null) },
+                            icon = { Icon(Icons.Default.Description, "All files") },
                             label = { Text("All files") },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = Color.Red,
@@ -249,7 +275,7 @@ class MainActivity : FragmentActivity() {
                         NavigationBarItem(
                             selected = screen == Screen.Recent,
                             onClick = { screen = Screen.Recent },
-                            icon = { Icon(Icons.Default.History, null) },
+                            icon = { Icon(Icons.Default.History, "Recent") },
                             label = { Text("Recent") },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = Color.Red,
@@ -262,7 +288,7 @@ class MainActivity : FragmentActivity() {
                         NavigationBarItem(
                             selected = screen == Screen.Bookmarks,
                             onClick = { screen = Screen.Bookmarks },
-                            icon = { Icon(Icons.Default.BookmarkBorder, null) },
+                            icon = { Icon(Icons.Default.BookmarkBorder, "Bookmarks") },
                             label = { Text("Bookmarks") },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = Color.Red,
@@ -275,7 +301,7 @@ class MainActivity : FragmentActivity() {
                         NavigationBarItem(
                             selected = screen == Screen.Tools,
                             onClick = { screen = Screen.Tools },
-                            icon = { Icon(Icons.Default.Widgets, null) },
+                            icon = { Icon(Icons.Default.Widgets, "Tools") },
                             label = { Text("Tools") },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = Color.Red,
@@ -307,11 +333,79 @@ class MainActivity : FragmentActivity() {
                 )
             }
 
-            Surface(
-                modifier = Modifier.fillMaxSize().padding(innerPadding),
-                color = MaterialTheme.colorScheme.background
-            ) {
-                when (val current = screen) {
+            androidx.compose.foundation.layout.Row(modifier = Modifier.fillMaxSize()) {
+                if (useNavRail) {
+                    NavigationRail(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        header = {
+                            Icon(
+                                Icons.Default.Description,
+                                null,
+                                tint = Color.Red,
+                                modifier = Modifier.padding(vertical = 12.dp)
+                            )
+                        }
+                    ) {
+                        NavigationRailItem(
+                            selected = screen == Screen.FileList,
+                            onClick = { screen = Screen.FileList },
+                            icon = { Icon(Icons.Default.Description, "All files") },
+                            label = { Text("All files") },
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = Color.Red,
+                                selectedTextColor = Color.Red,
+                                unselectedIconColor = Color.Gray,
+                                unselectedTextColor = Color.Gray,
+                                indicatorColor = Color.Transparent
+                            )
+                        )
+                        NavigationRailItem(
+                            selected = screen == Screen.Recent,
+                            onClick = { screen = Screen.Recent },
+                            icon = { Icon(Icons.Default.History, "Recent") },
+                            label = { Text("Recent") },
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = Color.Red,
+                                selectedTextColor = Color.Red,
+                                unselectedIconColor = Color.Gray,
+                                unselectedTextColor = Color.Gray,
+                                indicatorColor = Color.Transparent
+                            )
+                        )
+                        NavigationRailItem(
+                            selected = screen == Screen.Bookmarks,
+                            onClick = { screen = Screen.Bookmarks },
+                            icon = { Icon(Icons.Default.BookmarkBorder, "Bookmarks") },
+                            label = { Text("Bookmarks") },
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = Color.Red,
+                                selectedTextColor = Color.Red,
+                                unselectedIconColor = Color.Gray,
+                                unselectedTextColor = Color.Gray,
+                                indicatorColor = Color.Transparent
+                            )
+                        )
+                        NavigationRailItem(
+                            selected = screen == Screen.Tools,
+                            onClick = { screen = Screen.Tools },
+                            icon = { Icon(Icons.Default.Widgets, "Tools") },
+                            label = { Text("Tools") },
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = Color.Red,
+                                selectedTextColor = Color.Red,
+                                unselectedIconColor = Color.Gray,
+                                unselectedTextColor = Color.Gray,
+                                indicatorColor = Color.Transparent
+                            )
+                        )
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier.weight(1f).fillMaxHeight().padding(innerPadding),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    when (val current = screen) {
                     is Screen.Splash -> {
                         SplashScreen(onFinished = { 
                             screen = if (isFirstRun) Screen.Language else Screen.FileList
@@ -342,7 +436,7 @@ class MainActivity : FragmentActivity() {
                             onSearchQuery = { fileListViewModel.setSearchQuery(it) },
                             onOpenScanner = { screen = Screen.Scanner },
                             onOpenSettings = { screen = Screen.Settings },
-                            onOpenMergeSplit = { screen = Screen.MergeSplit },
+                            onOpenMergeSplit = { screen = Screen.MergeSplit(MergeSplitTab.MERGE) },
                             onOpenTrash = { screen = Screen.TrashBin },
                             onOpenAI = { screen = Screen.AiChat(null) },
                             onDeleteDocument = { doc -> fileListViewModel.moveToTrash(doc) },
@@ -367,7 +461,7 @@ class MainActivity : FragmentActivity() {
                             onSearchQuery = { fileListViewModel.setSearchQuery(it) },
                             onOpenScanner = { screen = Screen.Scanner },
                             onOpenSettings = { screen = Screen.Settings },
-                            onOpenMergeSplit = { screen = Screen.MergeSplit },
+                            onOpenMergeSplit = { screen = Screen.MergeSplit(MergeSplitTab.MERGE) },
                             onOpenTrash = { screen = Screen.TrashBin },
                             onOpenAI = { screen = Screen.AiChat(null) },
                             onDeleteDocument = { doc -> fileListViewModel.moveToTrash(doc) },
@@ -391,7 +485,7 @@ class MainActivity : FragmentActivity() {
                             onSearchQuery = { fileListViewModel.setSearchQuery(it) },
                             onOpenScanner = { screen = Screen.Scanner },
                             onOpenSettings = { screen = Screen.Settings },
-                            onOpenMergeSplit = { screen = Screen.MergeSplit },
+                            onOpenMergeSplit = { screen = Screen.MergeSplit(MergeSplitTab.MERGE) },
                             onOpenTrash = { screen = Screen.TrashBin },
                             onOpenAI = { screen = Screen.AiChat(null) },
                             onDeleteDocument = { doc -> fileListViewModel.moveToTrash(doc) },
@@ -407,7 +501,8 @@ class MainActivity : FragmentActivity() {
                         ToolsScreen(
                             onBack = { screen = Screen.FileList },
                             onOpenScanner = { screen = Screen.Scanner },
-                            onOpenMerge = { screen = Screen.MergeSplit },
+                            onOpenMerge = { screen = Screen.MergeSplit(MergeSplitTab.MERGE) },
+                            onOpenSplit = { screen = Screen.MergeSplit(MergeSplitTab.SPLIT) },
                             onOpenAI = { screen = Screen.AiChat(null) },
                             onOpenImageToPdf = { screen = Screen.ImageToPdf },
                             onOpenTextToPdf = { screen = Screen.TextToPdf },
@@ -420,7 +515,8 @@ class MainActivity : FragmentActivity() {
                             },
                             onOpenTrash = { 
                                 checkBiometricAndNavigate(Screen.TrashBin) { screen = it }
-                            }
+                            },
+                            onUpgrade = { screen = Screen.Paywall }
                         )
                     }
                     is Screen.ImageToPdf -> {
@@ -503,6 +599,7 @@ class MainActivity : FragmentActivity() {
                     }
                     is Screen.MergeSplit -> {
                         MergeSplitScreen(
+                            initialTab = current.initialTab,
                             onBack = { screen = Screen.FileList },
                             isPremium = isPremium,
                             onUpgrade = { screen = Screen.Paywall }
@@ -594,10 +691,12 @@ class MainActivity : FragmentActivity() {
                         PaywallScreen(
                             onBack = { screen = Screen.FileList },
                             onSubscribeMonthly = {
-                                billingManager.launchPurchase(this@MainActivity, PremiumRepository.SUB_MONTHLY)
+                                val pid = if (isEligibleForDiscount) PremiumRepository.SUB_MONTHLY_DISCOUNTED else PremiumRepository.SUB_MONTHLY
+                                billingManager.launchPurchase(this@MainActivity, pid)
                             },
                             onSubscribeYearly = {
-                                billingManager.launchPurchase(this@MainActivity, PremiumRepository.SUB_YEARLY)
+                                val pid = if (isEligibleForDiscount) PremiumRepository.SUB_YEARLY_DISCOUNTED else PremiumRepository.SUB_YEARLY
+                                billingManager.launchPurchase(this@MainActivity, pid)
                             },
                             onStartTrial = {
                                 lifecycleScope.launch {

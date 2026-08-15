@@ -72,12 +72,18 @@ import java.io.File
 fun MergeSplitScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    initialTab: MergeSplitTab = MergeSplitTab.MERGE,
     isPremium: Boolean = true,
     onUpgrade: () -> Unit = {},
     viewModel: MergeSplitViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
     val documents by viewModel.allDocuments.collectAsState()
+
+    // Preselect the tab the tool was opened from (Merge PDF vs Split PDF).
+    // Re-runs on each entry because the ViewModel is activity-scoped and
+    // retains the last tab between visits.
+    LaunchedEffect(initialTab) { viewModel.setTab(initialTab) }
 
     Scaffold(
         topBar = {

@@ -98,7 +98,7 @@ fun ReaderScreen(
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 22.sp)
                         )
                         Text(
-                            stringResource(R.string.reader),
+                            stringResource(R.string.all_rounder),
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,

@@ -1,12 +1,14 @@
 package com.pdfallrounder.app.presentation.ui.reader
 
 import com.pdfallrounder.app.R
+import com.pdfallrounder.app.features.TranslationFeatureLauncher
 
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Translate
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -180,8 +182,38 @@ fun PDFReaderScreen(
     val isExtracting by viewModel.isExtracting.collectAsState()
     var showImageExtractionDialog by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
+    var translateState by remember { mutableStateOf<TranslationFeatureLauncher.State?>(null) }
     val haptic = LocalHapticFeedback.current
 
+    // On-demand translation module status (install progress / failure).
+    when (translateState) {
+        TranslationFeatureLauncher.State.DOWNLOADING -> {
+            AlertDialog(
+                onDismissRequest = { translateState = null },
+                title = { Text(stringResource(R.string.translate_page)) },
+                text = { Text(stringResource(R.string.downloading_translation_module)) },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = { translateState = null }) {
+                        Text(stringResource(R.string.ok))
+                    }
+                }
+            )
+        }
+        TranslationFeatureLauncher.State.FAILED -> {
+            AlertDialog(
+                onDismissRequest = { translateState = null },
+                title = { Text(stringResource(R.string.translate_page)) },
+                text = { Text(stringResource(R.string.translation_module_failed)) },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = { translateState = null }) {
+                        Text(stringResource(R.string.ok))
+                    }
+                }
+            )
+        }
+        TranslationFeatureLauncher.State.LAUNCHED -> translateState = null
+        null -> Unit
+    }
     // Form field edit dialog (shown when user taps a form field)
     if (selectedFormField != null) {
         val field = selectedFormField!!
@@ -382,6 +414,7 @@ fun PDFReaderScreen(
                             }
                             DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                                 // ... (Dropdown items)
+
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.bookmarks)) },
                                     onClick = { showMenu = false; showBookmarksDialog = true },
@@ -394,6 +427,7 @@ fun PDFReaderScreen(
                                         leadingIcon = { Icon(Icons.AutoMirrored.Filled.Toc, null) }
                                     )
                                 }
+
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.extract_images)) },
                                     onClick = { showMenu = false; viewModel.extractImagesFromCurrentPage(); showImageExtractionDialog = true },
@@ -406,31 +440,50 @@ fun PDFReaderScreen(
                                         leadingIcon = { Icon(Icons.Default.Info, null) }
                                     )
                                 }
+
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.statistics)) },
                                     onClick = { showMenu = false; viewModel.computeStats(); showStatsDialog = true },
                                     leadingIcon = { Icon(Icons.Default.QueryStats, null) }
                                 )
+
                                 DropdownMenuItem(
                                     text = { Text(if (isSpeaking) stringResource(R.string.stop_reading) else stringResource(R.string.read_aloud)) },
                                     onClick = { showMenu = false; viewModel.toggleSpeech() },
                                     leadingIcon = { Icon(if (isSpeaking) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp, null) }
                                 )
+
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.translate_page)) },
+                                    onClick = {
+                                        showMenu = false
+                                        TranslationFeatureLauncher.openTranslation(
+                                            context,
+                                            viewModel.getCurrentPageText(),
+                                            onState = { translateState = it }
+                                        )
+                                    },
+                                    leadingIcon = { Icon(Icons.Default.Translate, null) }
+                                )
+
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.search_all_pages)) },
                                     onClick = { showMenu = false; viewModel.openGlobalSearch() },
                                     leadingIcon = { Icon(Icons.Default.Pageview, null) }
                                 )
+
                                 DropdownMenuItem(
                                     text = { Text(if (isReflowActive) stringResource(R.string.exit_reflow) else stringResource(R.string.text_reflow)) },
                                     onClick = { showMenu = false; viewModel.toggleReflow() },
                                     leadingIcon = { Icon(Icons.AutoMirrored.Filled.TextSnippet, null) }
                                 )
+
                                 DropdownMenuItem(
                                     text = { Text(if (showThumbnailsPanel) stringResource(R.string.hide_thumbnails) else stringResource(R.string.show_thumbnails)) },
                                     onClick = { showMenu = false; showThumbnailsPanel = !showThumbnailsPanel },
                                     leadingIcon = { Icon(Icons.AutoMirrored.Filled.ViewSidebar, null) }
                                 )
+
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.share)) },
                                     onClick = { showMenu = false; showShareSheet = true },

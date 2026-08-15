@@ -8,6 +8,10 @@
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
     <string name="ok">OK</string>
+    <string name="translate_page">Translate page</string>
+    <string name="downloading_translation_module">Downloading the translation module…</string>
+    <string name="translation_module_failed">Couldn’t load the translation module. Check your connection and try again.</string>
+    <string name="feature_translate_title">Translation</string>
     <string name="apply">Apply</string>
     <string name="save">Save</string>
     <string name="delete">Delete</string>
@@ -28,9 +32,10 @@
     <string name="assistant">Assistant</string>
 
     <!-- Brand / app titles -->
-    <string name="all_pdf">All PDF </string>
-    <string name="all_pdf_reader">All PDF Reader</string>
+    <string name="all_pdf">PDF All </string>
+    <string name="all_pdf_reader">PDF All Rounder</string>
     <string name="reader">Reader</string>
+    <string name="all_rounder">Rounder</string>
     <string name="editor">Editor</string>
     <string name="premium">Premium</string>
     <string name="actions">Actions</string>

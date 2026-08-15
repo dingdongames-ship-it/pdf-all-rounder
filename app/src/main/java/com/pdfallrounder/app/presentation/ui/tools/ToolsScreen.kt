@@ -39,13 +39,15 @@ fun ToolsScreen(
     onBack: () -> Unit,
     onOpenScanner: () -> Unit,
     onOpenMerge: () -> Unit,
+    onOpenSplit: () -> Unit,
     onOpenAI: () -> Unit,
     onOpenImageToPdf: () -> Unit,
     onOpenTextToPdf: () -> Unit,
     onOpenSignature: () -> Unit,
     onOpenLock: () -> Unit,
     onOpenUnlock: () -> Unit,
-    onOpenTrash: () -> Unit
+    onOpenTrash: () -> Unit,
+    onUpgrade: () -> Unit
 ) {
     // Only SHIPPED tools are shown. Unbuilt tiles (Word/PPT conversion, PDF to
     // image, ID card, image to text, edit text, annotate, compress, watermark,
@@ -60,7 +62,7 @@ fun ToolsScreen(
     val editTools = listOf(
         ToolItem(stringResource(R.string.sign), Icons.Default.HistoryEdu, Color(0xFF4CAF50), onOpenSignature),
         ToolItem(stringResource(R.string.merge_pdf), Icons.AutoMirrored.Filled.MergeType, Color(0xFFFF9800), onOpenMerge),
-        ToolItem(stringResource(R.string.split_pdf), Icons.AutoMirrored.Filled.CallSplit, Color(0xFFF44336), onOpenMerge),
+        ToolItem(stringResource(R.string.split_pdf), Icons.AutoMirrored.Filled.CallSplit, Color(0xFFF44336), onOpenSplit),
         ToolItem(stringResource(R.string.add_text), Icons.Default.PostAdd, Color(0xFF3F51B5), onOpenTextToPdf)
     )
 
@@ -76,20 +78,20 @@ fun ToolsScreen(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.all_pdf), fontWeight = FontWeight.Bold)
-                        Text(stringResource(R.string.reader), color = Color.Red, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.all_rounder), color = Color.Red, fontWeight = FontWeight.Bold)
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
                 actions = {
-                    IconButton(onClick = { /* Premium */ }) {
-                        Icon(Icons.Default.WorkspacePremium, null, tint = Color(0xFFFFB300))
+                    IconButton(onClick = onUpgrade) {
+                        Icon(Icons.Default.WorkspacePremium, stringResource(R.string.premium), tint = Color(0xFFFFB300))
                     }
-                    IconButton(onClick = { /* Scan */ }) {
-                        Icon(Icons.Default.DocumentScanner, null)
+                    IconButton(onClick = onOpenScanner) {
+                        Icon(Icons.Default.DocumentScanner, stringResource(R.string.scan_to_pdf))
                     }
                 }
             )

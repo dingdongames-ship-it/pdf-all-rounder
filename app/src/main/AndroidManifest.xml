@@ -41,7 +41,7 @@
              Swap point #2 is PRODUCTION_BANNER_AD_UNIT in AdIds.kt. -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
+            android:value="ca-app-pub-8970544529928890~4800616677" />
 
         <activity
             android:name=".presentation.MainActivity"

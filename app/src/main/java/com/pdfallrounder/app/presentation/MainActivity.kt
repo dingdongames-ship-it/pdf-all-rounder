@@ -202,24 +202,27 @@ class MainActivity : FragmentActivity() {
             }
 
             MaterialTheme(colorScheme = colorScheme) {
-                AppContent()
+                AppContent(windowSizeClass)
             }
         }
     }
 
     @Composable
-    private fun AppContent() {
+    private fun AppContent(windowSizeClass: WindowSizeClass) {
         var screen by remember { mutableStateOf<Screen>(Screen.Splash) }
         var showAdPopup by remember { mutableStateOf(false) }
         var showUpdatePopup by remember { mutableStateOf(false) }
         
         val showBottomNav = screen in listOf(Screen.FileList, Screen.Recent, Screen.Bookmarks, Screen.Tools)
+        val useNavRail = showBottomNav && windowSizeClass.widthSizeClass > WindowWidthSizeClass.Compact
 
         val permissionGranted by fileListViewModel.storagePermissionGranted.collectAsState()
         val documents by fileListViewModel.documents.collectAsState()
         val isScanning by fileListViewModel.isScanning.collectAsState()
         val favoriteCount by fileListViewModel.favoriteCount.collectAsState()
         val isPremium by premiumRepository.isPremiumOrTrial.collectAsState(initial = false)
+        val isEligibleForDiscount by premiumRepository.isEligibleForFirstTimeDiscount.collectAsState(initial = true)
+        val first500PromoAvailable by premiumRepository.isFirst500PromoAvailable.collectAsState(initial = false)
         val isFirstRun by themePreferences.isFirstRunFlow.collectAsState(initial = true)
         val biometricEnabled by themePreferences.biometricLockEnabledFlow.collectAsState(initial = false)
 
@@ -706,13 +709,22 @@ class MainActivity : FragmentActivity() {
                                 }
                             },
                             onRestore = { billingManager.restorePurchases() },
-                            trialAlreadyStarted = trialStarted
+                            onClaimFirst500 = {
+                                lifecycleScope.launch {
+                                    premiumRepository.claimFirst500Promo()
+                                    screen = Screen.FileList
+                                }
+                            },
+                            trialAlreadyStarted = trialStarted,
+                            isEligibleForDiscount = isEligibleForDiscount,
+                            first500PromoAvailable = first500PromoAvailable
                         )
                     }
                 }
             }
         }
     }
+}
 
     override fun onStart() {
         super.onStart()

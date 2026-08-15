@@ -89,13 +89,21 @@ class BillingManager(
             QueryProductDetailsParams.Product.newBuilder()
                 .setProductId(PremiumRepository.SUB_YEARLY)
                 .setProductType(BillingClient.ProductType.SUBS)
+                .build(),
+            QueryProductDetailsParams.Product.newBuilder()
+                .setProductId(PremiumRepository.SUB_MONTHLY_DISCOUNTED)
+                .setProductType(BillingClient.ProductType.SUBS)
+                .build(),
+            QueryProductDetailsParams.Product.newBuilder()
+                .setProductId(PremiumRepository.SUB_YEARLY_DISCOUNTED)
+                .setProductType(BillingClient.ProductType.SUBS)
                 .build()
         )
         billingClient.queryProductDetailsAsync(
             QueryProductDetailsParams.newBuilder().setProductList(products).build()
-        ) { _, details ->
+        ) { _, result ->
             productDetails.clear()
-            details.forEach { productDetails[it.productId] = it }
+            result.productDetailsList.forEach { productDetails[it.productId] = it }
         }
     }
 

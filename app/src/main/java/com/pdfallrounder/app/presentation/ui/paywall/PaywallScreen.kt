@@ -65,8 +65,11 @@ fun PaywallScreen(
     onSubscribeMonthly: () -> Unit,
     onSubscribeYearly: () -> Unit,
     onStartTrial: () -> Unit,
+    onClaimFirst500: () -> Unit,
     onRestore: () -> Unit,
     trialAlreadyStarted: Boolean,
+    isEligibleForDiscount: Boolean,
+    first500PromoAvailable: Boolean,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -157,6 +160,36 @@ fun PaywallScreen(
                 Spacer(Modifier.height(16.dp))
             }
 
+            // First-500 launch promo banner (100% OFF for first-time installs)
+            if (first500PromoAvailable) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFE1F5FE),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Star, null, tint = Color(0xFF0277BD))
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                "100% OFF - First 500 users",
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF01579B)
+                            )
+                            Text(
+                                "Claim free access for the first 500 installations.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF01579B)
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+
             // Feature list
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -201,10 +234,14 @@ fun PaywallScreen(
                         )
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.primary
+                            color = if (first500PromoAvailable) Color(0xFF0277BD)
+                                    else if (isEligibleForDiscount) Color(0xFF4CAF50)
+                                    else MaterialTheme.colorScheme.primary
                         ) {
                             Text(
-                                PremiumRepository.YEARLY_DISCOUNT,
+                                if (first500PromoAvailable) PremiumRepository.FIRST_500_DISCOUNT
+                                else if (isEligibleForDiscount) PremiumRepository.YEARLY_DISCOUNT
+                                else PremiumRepository.YEARLY_PRICE_FULL_DISCOUNT,
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
@@ -214,22 +251,36 @@ fun PaywallScreen(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        PremiumRepository.YEARLY_PRICE,
+                        if (first500PromoAvailable) PremiumRepository.FIRST_500_PRICE
+                        else if (isEligibleForDiscount) PremiumRepository.YEARLY_PRICE_DISCOUNTED
+                        else PremiumRepository.YEARLY_PRICE,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        stringResource(R.string.best_value_yearly),
+                        if (first500PromoAvailable) "Limited launch offer - first 500 installs"
+                        else if (isEligibleForDiscount) "Introductory offer for first-time users"
+                        else stringResource(R.string.best_value_yearly),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(10.dp))
                     Button(
-                        onClick = { if (trialAlreadyStarted) onSubscribeYearly() else onStartTrial() },
+                        onClick = {
+                            when {
+                                first500PromoAvailable -> onClaimFirst500()
+                                trialAlreadyStarted -> onSubscribeYearly()
+                                else -> onStartTrial()
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            if (trialAlreadyStarted) stringResource(R.string.subscribe_yearly) else stringResource(R.string.start_free_trial),
+                            when {
+                                first500PromoAvailable -> "Claim 100% OFF - Free"
+                                trialAlreadyStarted -> stringResource(R.string.subscribe_yearly)
+                                else -> stringResource(R.string.start_free_trial)
+                            },
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -244,28 +295,57 @@ fun PaywallScreen(
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        stringResource(R.string.monthly),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            stringResource(R.string.monthly),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (first500PromoAvailable || isEligibleForDiscount) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (first500PromoAvailable) Color(0xFF0277BD) else Color(0xFF4CAF50)
+                            ) {
+                                Text(
+                                    if (first500PromoAvailable) PremiumRepository.FIRST_500_DISCOUNT
+                                    else PremiumRepository.MONTHLY_DISCOUNT,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        PremiumRepository.MONTHLY_PRICE,
+                        if (first500PromoAvailable) PremiumRepository.FIRST_500_PRICE
+                        else if (isEligibleForDiscount) PremiumRepository.MONTHLY_PRICE_DISCOUNTED
+                        else PremiumRepository.MONTHLY_PRICE,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        stringResource(R.string.flexible_monthly),
+                        if (first500PromoAvailable) "Limited launch offer - first 500 installs"
+                        else if (isEligibleForDiscount) "Introductory offer for first-time users"
+                        else stringResource(R.string.flexible_monthly),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(10.dp))
                     OutlinedButton(
-                        onClick = onSubscribeMonthly,
+                        onClick = { if (first500PromoAvailable) onClaimFirst500() else onSubscribeMonthly() },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(stringResource(R.string.subscribe_monthly), fontWeight = FontWeight.Bold)
+                        Text(
+                            if (first500PromoAvailable) "Claim 100% OFF - Free"
+                            else stringResource(R.string.subscribe_monthly),
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }

@@ -25,7 +25,7 @@ object AdIds {
      * Format: ca-app-pub-XXXXXXXXXXXXXXXX/YYYYYYYYYY
      * Leave empty ("") to keep using the TEST unit in development.
      */
-    const val PRODUCTION_BANNER_AD_UNIT = ""
+    const val PRODUCTION_BANNER_AD_UNIT = "ca-app-pub-8970544529928890/8911252079"
 
     /**
      * The ad unit actually served: falls back to the Google test unit until

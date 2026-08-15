@@ -24,17 +24,70 @@ class PremiumRepository(private val context: Context) {
         const val TRIAL_DAYS = 3L
         const val SUB_MONTHLY = "premium_monthly"
         const val SUB_YEARLY = "premium_yearly"
+        const val SUB_MONTHLY_DISCOUNTED = "premium_monthly_discounted"
+        const val SUB_YEARLY_DISCOUNTED = "premium_yearly_discounted"
+        
         const val YEARLY_PRICE = "₹5,100.00/year"
         const val MONTHLY_PRICE = "₹990.00/month"
-        const val YEARLY_DISCOUNT = "58% OFF"
+
+        // First-time launch offer: yearly 90% OFF, monthly 70% OFF.
+        const val YEARLY_PRICE_DISCOUNTED = "₹510.00/year"
+        const val MONTHLY_PRICE_DISCOUNTED = "₹297.00/month"
+        const val YEARLY_DISCOUNT = "90% OFF"
+        const val MONTHLY_DISCOUNT = "70% OFF"
+        const val FIRST_TIME_DISCOUNT = "90% OFF"
+
+        // Returning-user badge (regular annual savings vs monthly).
+        const val YEARLY_PRICE_FULL_DISCOUNT = "58% OFF"
+
+        // First-500 launch promo: 100% OFF (free) for first-time installs only.
+        // NOTE: a hard global cap of 500 redemptions cannot be enforced purely
+        // client-side (each install has its own DataStore). Set this flag to
+        // false once 500 users have claimed it, or enforce the cap server-side
+        // / via Play Console promo codes for a strict limit.
+        const val FIRST_500_PROMO_ACTIVE = true
+        const val FIRST_500_DISCOUNT = "100% OFF"
+        const val FIRST_500_PRICE = "Free"
     }
 
     private val keyPremium = booleanPreferencesKey("is_premium")
     private val keyTrialStartedAt = longPreferencesKey("trial_started_at")
+    private val keyHasPurchasedBefore = booleanPreferencesKey("has_purchased_before")
+    private val keyFirst500Claimed = booleanPreferencesKey("first_500_claimed")
 
     /** Whether the user has an active paid subscription. */
     val isPremium: Flow<Boolean> =
         context.premiumDataStore.data.map { it[keyPremium] ?: false }
+
+    /** Whether the user is eligible for the first-time launch discount. */
+    val isEligibleForFirstTimeDiscount: Flow<Boolean> =
+        context.premiumDataStore.data.map { data ->
+            val hasPurchased = data[keyHasPurchasedBefore] ?: false
+            val trialStarted = data[keyTrialStartedAt] != null
+            !hasPurchased && !trialStarted
+        }
+
+    /**
+     * Whether the first-500 100% OFF promo is still available for this user:
+     * the promo must be switched on, the user must be a first-time user, and
+     * they must not have already claimed it.
+     */
+    val isFirst500PromoAvailable: Flow<Boolean> =
+        context.premiumDataStore.data.map { data ->
+            FIRST_500_PROMO_ACTIVE &&
+                !(data[keyHasPurchasedBefore] ?: false) &&
+                (data[keyTrialStartedAt] == null) &&
+                !(data[keyFirst500Claimed] ?: false)
+        }
+
+    /** Records that the user claimed the first-500 100% OFF promo (free access). */
+    suspend fun claimFirst500Promo() {
+        context.premiumDataStore.edit {
+            it[keyFirst500Claimed] = true
+            it[keyPremium] = true
+            it[keyHasPurchasedBefore] = true
+        }
+    }
 
     /** Whether the 3-day trial is active (started and not expired). */
     val trialActive: Flow<Boolean> =
@@ -49,7 +102,10 @@ class PremiumRepository(private val context: Context) {
 
     /** Grant full premium (called by the billing listener on a successful purchase). */
     suspend fun unlockPremium() {
-        context.premiumDataStore.edit { it[keyPremium] = true }
+        context.premiumDataStore.edit { 
+            it[keyPremium] = true
+            it[keyHasPurchasedBefore] = true
+        }
     }
 
     /** Whether a trial has ever been started (regardless of expiry). */

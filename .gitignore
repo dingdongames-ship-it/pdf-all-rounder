@@ -32,3 +32,9 @@ smoke_*.png
 .kotlin/
 scripts/read-gh-cred.ps1
 scripts/dump-gh-blob.ps1
+# Fastlane runtime artifacts
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/
+fastlane/test_output/
+fastlane/.env

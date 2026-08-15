@@ -78,6 +78,62 @@ Or the raw GPP tasks:
 
 GPP builds the release AAB from source, uploads it, and starts the internal-testing rollout.
 
+## Alternative: Fastlane (one-command upload)
+
+A [Fastlane](https://fastlane.tools) setup ships in `fastlane/` as an
+alternative to the raw GPP tasks — same service account, same internal-testing
+track, with automatic version bumping.
+
+### One-time install (this machine has no Ruby yet)
+
+```bash
+# Install Ruby (e.g. RubyInstaller for Windows, or your distro package),
+# then inside the project:
+cd fastlane
+gem install bundler
+bundle install          # installs fastlane from the Gemfile
+```
+
+### Usage
+
+```bash
+bundle exec fastlane bump                # bump patch 1.0.3 -> 1.0.4 (code 5), no build
+bundle exec fastlane build               # assemble the release AAB only
+bundle exec fastlane upload              # upload the EXISTING AAB to internal (no rebuild)
+bundle exec fastlane release             # bump patch -> build -> upload (one command)
+bundle exec fastlane release bump:minor  # bump minor -> build -> upload
+bundle exec fastlane release bump:major  # bump major -> build -> upload
+bundle exec fastlane release skip_bump:true   # build+upload without touching versions
+```
+
+What `fastlane release` does:
+
+1. Reads `versionCode` / `versionName` from `app/build.gradle.kts` and bumps
+   them (patch by default).
+2. Runs `gradlew :app:bundleRelease` (the same R8/minify + 16 KB-aligned
+   release AAB the audit verifies).
+3. Uploads `app/build/outputs/bundle/release/app-release.aab` to the
+   **internal** track with `upload_to_play_store`, reading release notes from
+   `app/src/main/play/release-notes/en-US/internal.txt` and marking the
+   release `completed` so testers get it immediately.
+
+Credentials come from `fastlane/Appfile` → `app/play-service-account.json`
+(the same gitignored key GPP uses). Metadata/screenshots are not touched —
+this lane only pushes the binary + changelog, so it can't clobber your Play
+listing.
+
+### When to use which
+
+| Tool | Best for |
+|------|----------|
+| `./scripts/release.sh` | No Ruby installed yet; already verified end-to-end |
+| `bundle exec fastlane release` | One command with version bump + upload, richer lane control |
+| `./gradlew publishReleaseBundle` | Raw GPP, minimal moving parts |
+
+Both GPP and Fastlane reject an already-used version code — always let the
+lane bump the code (never reuse a code that exists on any track).
+
+
 ## Known caveats (verified)
 
 - **`bootstrapListing` fails with "Please migrate to the new publishing API" (403).**

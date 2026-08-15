@@ -38,9 +38,9 @@ class PDFScannerViewModel(
     // in production they are created as before. The enhancement call sites fall
     // back to the raw bitmap when the native path is unavailable.
     private val documentProcessor: DocumentProcessor? =
-        if (PDFAllRounderApp.isReady) DocumentProcessor() else null
+        if (PDFAllRounderApp.isReady && !PDFAllRounderApp.isRobolectric) DocumentProcessor() else null
     private val edgeDetector: EdgeDetector? =
-        if (PDFAllRounderApp.isReady) EdgeDetector(PDFAllRounderApp.instance) else null
+        if (PDFAllRounderApp.isReady && !PDFAllRounderApp.isRobolectric) EdgeDetector(PDFAllRounderApp.instance) else null
     
     // ...
     // only initialized when OCR is first used (analyzeFrame). The delegate

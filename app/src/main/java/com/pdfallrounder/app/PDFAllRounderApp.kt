@@ -45,10 +45,13 @@ class PDFAllRounderApp : Application() {
         }
         
         // Load all native libraries (OpenCV, PDFium bridge)
-        NativeLibLoader.load()
+        if (!isRobolectric) {
+            NativeLibLoader.load()
+            
+            // PDFium library initialisation — once per process
+            com.pdfallrounder.app.native.PDFBridge.nativeInit()
+        }
         
-        // PDFium library initialisation — once per process
-        com.pdfallrounder.app.native.PDFBridge.nativeInit()
         // AdMob
         com.google.android.gms.ads.MobileAds.initialize(this)
     }
@@ -65,5 +68,9 @@ class PDFAllRounderApp : Application() {
         /** True once [instance] has been assigned by [onCreate]. */
         val isReady: Boolean
             get() = ::instance.isInitialized
+
+        /** True if running under Robolectric unit tests. */
+        val isRobolectric: Boolean
+            get() = android.os.Build.FINGERPRINT == "robolectric" || android.os.Build.DEVICE == "robolectric"
     }
 }

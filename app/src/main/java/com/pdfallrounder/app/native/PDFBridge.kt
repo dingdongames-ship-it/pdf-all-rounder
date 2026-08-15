@@ -23,7 +23,9 @@ object PDFBridge {
     // ── Lifecycle ──
 
     init {
-        System.loadLibrary("pdf_all_rounder_native")
+        if (android.os.Build.FINGERPRINT != "robolectric") {
+            System.loadLibrary("pdf_all_rounder_native")
+        }
     }
 
     /** Initialise the PDFium library. Must be called once before any other function. */

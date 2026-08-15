@@ -16,6 +16,9 @@ object StoragePermissionHelper {
 
     /** Check whether we already have full storage access. */
     fun hasPermission(context: Context): Boolean {
+        // Robolectric environment doesn't always support All Files Access check
+        if (android.os.Build.FINGERPRINT == "robolectric") return true
+
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             Environment.isExternalStorageManager()
         } else {

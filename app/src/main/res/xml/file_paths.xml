@@ -5,4 +5,5 @@
     <files-path name="internal_files" path="." />
     <files-path name="imported_files" path="imported/" />
     <external-files-path name="external_app_files" path="." />
+    <external-cache-path name="external_cache" path="." />
 </paths>

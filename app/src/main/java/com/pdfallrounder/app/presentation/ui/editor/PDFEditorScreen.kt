@@ -415,6 +415,8 @@ fun PDFEditorScreen(
                                 pendingTextPosition = Pair(x, y)
                                 textInputDialogText = ""
                             },
+                            onSwipeNext = { viewModel.nextPage() },
+                            onSwipePrevious = { viewModel.previousPage() },
                             modifier = Modifier.fillMaxSize()
                         )
 
@@ -854,13 +856,17 @@ private fun PDFPageWithAnnotations(
     onUnderlineCompleted: (RectF) -> Unit = {},
     onStrikethroughCompleted: (RectF) -> Unit = {},
     onTextPlaced: (Pair<Float, Float>) -> Unit = {},
+    onSwipeNext: () -> Unit = {},
+    onSwipePrevious: () -> Unit = {}
 ) {
     Box(modifier = modifier) {
-        // Layer 1: PDF page bitmap with pinch-to-zoom and pan
+        // Layer 1: PDF page bitmap with pinch-to-zoom, pan, and page swipe
         ComposePdfPage(
             bitmap = bitmap,
             modifier = Modifier.fillMaxSize(),
-            onTransformChanged = onTransformChanged
+            onTransformChanged = onTransformChanged,
+            onSwipeNext = onSwipeNext,
+            onSwipePrevious = onSwipePrevious
         )
 
         // Layer 2: Annotation overlay (draws on top of the PDF)

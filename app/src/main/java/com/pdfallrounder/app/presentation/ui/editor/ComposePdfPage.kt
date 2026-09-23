@@ -2,24 +2,18 @@ package com.pdfallrounder.app.presentation.ui.editor
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
-import kotlin.math.max
-import kotlin.math.min
 
 /**
  * Describes exactly where the PDF bitmap is rendered on screen.
@@ -61,17 +55,20 @@ data class RenderTransform(
 }
 
 /**
- * Pure Compose Canvas PDF page renderer with pinch-to-zoom and pan.
+ * Pure Compose Canvas PDF page renderer with pinch-to-zoom, pan, double-tap zoom,
+ * and page-swiping without gesture conflict.
  *
- * Initializes to fit-width zoom so the page fills the viewport on first render.
- * Emits the full [RenderTransform] via [onTransformChanged] so the annotation
- * overlay can use the exact same coordinate system.
+ * Resolves gesture contention: when not zoomed in, horizontal swipes trigger page transitions
+ * instead of being intercepted by panning. Panning is enabled when zoomed in.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ComposePdfPage(
     bitmap: Bitmap?,
     modifier: Modifier = Modifier,
-    onTransformChanged: (RenderTransform) -> Unit = {}
+    onTransformChanged: (RenderTransform) -> Unit = {},
+    onSwipeNext: () -> Unit = {},
+    onSwipePrevious: () -> Unit = {}
 ) {
     if (bitmap == null) return
 
@@ -96,6 +93,9 @@ fun ComposePdfPage(
         )
     }
 
+    val fitWidth = if (canvasW > 0 && bitmap.width > 0) canvasW / bitmap.width else 1f
+    val isZoomed = scale > fitWidth * 1.05f
+
     val transformState = rememberTransformableState { zoomChange, panChange, _ ->
         scale = (scale * zoomChange).coerceIn(0.15f, 8f)
         val scaledW = bitmap.width * scale
@@ -113,21 +113,44 @@ fun ComposePdfPage(
         emitTransform(canvasW, canvasH)
     }
 
+    var totalDragX by remember { mutableFloatStateOf(0f) }
+
     Canvas(
         modifier = modifier
             .fillMaxSize()
-            .transformable(state = transformState)
-            .pointerInput(Unit) {
+            .transformable(
+                state = transformState,
+                canPan = { isZoomed }
+            )
+            .pointerInput(bitmap, isZoomed) {
+                if (!isZoomed) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { totalDragX = 0f },
+                        onDragEnd = {
+                            if (totalDragX < -80f) {
+                                onSwipeNext()
+                            } else if (totalDragX > 80f) {
+                                onSwipePrevious()
+                            }
+                            totalDragX = 0f
+                        },
+                        onDragCancel = { totalDragX = 0f },
+                        onHorizontalDrag = { _, dragAmount ->
+                            totalDragX += dragAmount
+                        }
+                    )
+                }
+            }
+            .pointerInput(bitmap) {
                 detectTapGestures(
                     onDoubleTap = {
-                        val fitWidth = size.width.toFloat() / bitmap.width
-                        scale = if (scale <= fitWidth * 1.1f) fitWidth * 2f else fitWidth
+                        val fw = size.width.toFloat() / bitmap.width
+                        scale = if (scale <= fw * 1.1f) fw * 2f else fw
                         offset = Offset.Zero
                         emitTransform(size.width.toFloat(), size.height.toFloat())
                     }
                 )
             }
-
     ) {
         // Store canvas dimensions for the transform.
         canvasW = size.width
@@ -135,8 +158,8 @@ fun ComposePdfPage(
 
         // Initialize to fit-width on first measurement.
         if (!initialized && canvasW > 0f && bitmap.width > 0) {
-            val fitWidth = canvasW / bitmap.width
-            scale = fitWidth
+            val fw = canvasW / bitmap.width
+            scale = fw
             offset = Offset.Zero
             initialized = true
             emitTransform(canvasW, canvasH)

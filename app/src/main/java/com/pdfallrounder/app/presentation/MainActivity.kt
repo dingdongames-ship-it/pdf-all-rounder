@@ -315,6 +315,42 @@ class MainActivity : FragmentActivity() {
             )
         }
 
+        val openAiDocumentLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            uri?.let { pickedUri ->
+                val name = runCatching {
+                    contentResolver.query(
+                        pickedUri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                        null, null, null
+                    )?.use { c ->
+                        if (c.moveToFirst()) c.getString(0) else null
+                    }
+                }.getOrNull()
+
+                lifecycleScope.launch {
+                    val doc = fileListViewModel.importDocument(pickedUri, name)
+                    if (doc != null) {
+                        fileListViewModel.markOpened(doc)
+                        screen = Screen.AiAssistant(doc.path)
+                    } else {
+                        android.widget.Toast.makeText(
+                            this@MainActivity, "Couldn't open that file", android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+        }
+
+        fun launchAiDocumentPicker() {
+            val firstPdf = documents.firstOrNull { it.fileName.endsWith(".pdf", ignoreCase = true) }
+            if (firstPdf != null) {
+                screen = Screen.AiAssistant(firstPdf.path)
+            } else {
+                openAiDocumentLauncher.launch(arrayOf("application/pdf"))
+            }
+        }
+
         // Permission gate is now visible in the FileList composable below.
         // No silent auto-launch of Settings page.
 
@@ -574,7 +610,7 @@ class MainActivity : FragmentActivity() {
                             onOpenSettings = { screen = Screen.Settings },
                             onOpenMergeSplit = { screen = Screen.MergeSplit(MergeSplitTab.MERGE) },
                             onOpenTrash = { screen = Screen.TrashBin },
-                            onOpenAI = { /* Removed */ },
+                            onOpenAI = { launchAiDocumentPicker() },
                             onDeleteDocument = { doc -> fileListViewModel.moveToTrash(doc) },
                             onToggleFavorite = { doc -> fileListViewModel.toggleFavorite(doc) },                            onRenameDocument = { doc, newName -> fileListViewModel.rename(doc, newName) },
                             onShareDocument = { doc -> shareDocument(doc) },
@@ -592,7 +628,7 @@ class MainActivity : FragmentActivity() {
                             onOpenScanner = { screen = Screen.Scanner },
                             onOpenMerge = { screen = Screen.MergeSplit(MergeSplitTab.MERGE) },
                             onOpenSplit = { screen = Screen.MergeSplit(MergeSplitTab.SPLIT) },
-                            onOpenAI = { /* Removed */ },
+                            onOpenAI = { launchAiDocumentPicker() },
                             onOpenImageToPdf = { screen = Screen.ImageToPdf },
                             onOpenTextToPdf = { screen = Screen.TextToPdf },
                             onOpenSignature = { screen = Screen.Signature },

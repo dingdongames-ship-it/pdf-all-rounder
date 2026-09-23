@@ -343,12 +343,7 @@ class MainActivity : FragmentActivity() {
         }
 
         fun launchAiDocumentPicker() {
-            val firstPdf = documents.firstOrNull { it.fileName.endsWith(".pdf", ignoreCase = true) }
-            if (firstPdf != null) {
-                screen = Screen.AiAssistant(firstPdf.path)
-            } else {
-                openAiDocumentLauncher.launch(arrayOf("application/pdf"))
-            }
+            openAiDocumentLauncher.launch(arrayOf("application/pdf"))
         }
 
         // Permission gate is now visible in the FileList composable below.
@@ -542,14 +537,7 @@ class MainActivity : FragmentActivity() {
                             onOpenSettings = { screen = Screen.Settings },
                             onOpenMergeSplit = { screen = Screen.MergeSplit(MergeSplitTab.MERGE) },
                             onOpenTrash = { screen = Screen.TrashBin },
-                            onOpenAI = {
-                                val target = documents.firstOrNull { it.fileName.endsWith(".pdf", ignoreCase = true) }?.path
-                                if (target != null) {
-                                    screen = Screen.AiAssistant(target)
-                                } else {
-                                    launchDocumentPicker()
-                                }
-                            },
+                            onOpenAI = { launchAiDocumentPicker() },
                             onDeleteDocument = { doc -> fileListViewModel.moveToTrash(doc) },
                             onOpenPageManager = { doc -> screen = Screen.PageManager(doc.path) },
                             onToggleFavorite = { doc -> fileListViewModel.toggleFavorite(doc) },
@@ -577,14 +565,7 @@ class MainActivity : FragmentActivity() {
                             onOpenSettings = { screen = Screen.Settings },
                             onOpenMergeSplit = { screen = Screen.MergeSplit(MergeSplitTab.MERGE) },
                             onOpenTrash = { screen = Screen.TrashBin },
-                            onOpenAI = {
-                                val target = documents.firstOrNull { it.fileName.endsWith(".pdf", ignoreCase = true) }?.path
-                                if (target != null) {
-                                    screen = Screen.AiAssistant(target)
-                                } else {
-                                    launchDocumentPicker()
-                                }
-                            },
+                            onOpenAI = { launchAiDocumentPicker() },
                             onDeleteDocument = { doc -> fileListViewModel.moveToTrash(doc) },
                             onToggleFavorite = { doc -> fileListViewModel.toggleFavorite(doc) },
                             onRenameDocument = { doc, newName -> fileListViewModel.rename(doc, newName) },

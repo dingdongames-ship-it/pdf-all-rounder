@@ -2,146 +2,162 @@ package com.pdfallrounder.app.presentation.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.pdfallrounder.app.PDFAllRounderApp
 import com.pdfallrounder.app.data.document.SafePath
-import com.pdfallrounder.app.data.repository.PDFRepository
+import com.pdfallrounder.app.data.repository.DocumentRepositoryImpl
+import com.pdfallrounder.app.data.repository.IDocumentRepository
+import com.pdfallrounder.app.data.repository.PdfMergeSplitRepository
+import com.pdfallrounder.app.data.repository.PdfMergeSplitRepositoryImpl
 import com.pdfallrounder.app.domain.model.PDFDocument
-import com.pdfallrounder.app.native.PDFBridge
 import com.pdfallrounder.app.presentation.InAppReviewManager
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
-/** A page range for splitting: startPage and endPage (inclusive, zero-based). */
-data class PageRange(
-    val startPage: Int,
-    val endPage: Int
-) {
-    val label: String get() = if (startPage == endPage) "Page ${startPage + 1}" else "Pages ${startPage + 1}-${endPage + 1}"
+enum class MergeSplitTab { MERGE, SPLIT }
+
+data class PageRange(val startPage: Int, val endPage: Int) {
+    /** Human-readable label: "Page 1" for single page, "Pages 1-3" for range. */
+    val label: String
+        get() = if (startPage == endPage) "Page ${startPage + 1}"
+                else "Pages ${startPage + 1}-${endPage + 1}"
 }
 
-/** Represents one output file in a split operation. */
-data class SplitOutput(
-    val range: PageRange,
-    val outputPath: String = "",
-    val isComplete: Boolean = false
-)
-
-/** Tab in the merge/split UI. */
-enum class MergeSplitTab { MERGE, SPLIT }
+data class SplitOutput(val range: PageRange, val outputPath: String = "", val isComplete: Boolean = false)
 
 data class MergeSplitUiState(
     val activeTab: MergeSplitTab = MergeSplitTab.MERGE,
-    val selectedDocPaths: Set<String> = emptySet(),
+    // Merge state
+    val selectedDocPaths: List<String> = emptyList(),
     val mergeOutputPath: String = "",
     val isMerging: Boolean = false,
-    val mergeSucceeded: Boolean = false,
     val mergeResult: String = "",
+    val mergeSucceeded: Boolean = false,
     // Split state
     val splitSourcePath: String = "",
     val splitSourcePageCount: Int = 0,
     val splitOutputs: List<SplitOutput> = emptyList(),
     val isSplitting: Boolean = false,
-    val splitSucceeded: Boolean = false,
-    val splitResult: String = ""
+    val splitResult: String = "",
+    val splitSucceeded: Boolean = false
 )
 
-class MergeSplitViewModel(application: Application) : AndroidViewModel(application) {
+/**
+ * Robust ViewModel for Merge and Split operations following Clean Architecture.
+ */
+class MergeSplitViewModel(
+    application: Application,
+    private val repository: PdfMergeSplitRepository = PdfMergeSplitRepositoryImpl()
+) : AndroidViewModel(application) {
 
-    private val repository: PDFRepository by lazy {
+    private val documentRepository: IDocumentRepository by lazy {
         val app = getApplication<PDFAllRounderApp>()
-        PDFRepository(app.database.pdfDao(), app.database.bookmarkDao(), app.database.trashDao())
+        DocumentRepositoryImpl(app.database.pdfDao())
     }
-
-    val allDocuments: StateFlow<List<PDFDocument>> = repository.allDocumentsFlow
-        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     private val _uiState = MutableStateFlow(MergeSplitUiState())
     val uiState: StateFlow<MergeSplitUiState> = _uiState.asStateFlow()
 
-    // ── Tab ──
+    val allDocuments: StateFlow<List<PDFDocument>> = documentRepository.allDocumentsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun setTab(tab: MergeSplitTab) {
         _uiState.value = _uiState.value.copy(activeTab = tab)
     }
 
-    // ── Merge: document selection ──
+    // ── Merge ──
 
     fun toggleDocSelection(path: String) {
-        val current = _uiState.value.selectedDocPaths.toMutableSet()
-        if (current.contains(path)) current.remove(path) else current.add(path)
-        _uiState.value = _uiState.value.copy(selectedDocPaths = current)
+        val current = _uiState.value.selectedDocPaths
+        val next = if (path in current) current - path else current + path
+        _uiState.value = _uiState.value.copy(selectedDocPaths = next)
     }
 
     fun setMergeOutputPath(path: String) {
         _uiState.value = _uiState.value.copy(mergeOutputPath = path)
     }
 
-    /** Execute the merge operation. */
+    fun addMergeSource(path: String) {
+        val current = _uiState.value.selectedDocPaths
+        if (path !in current) {
+            _uiState.value = _uiState.value.copy(selectedDocPaths = current + path)
+        }
+    }
+
+    fun removeMergeSource(path: String) {
+        _uiState.value = _uiState.value.copy(
+            selectedDocPaths = _uiState.value.selectedDocPaths.filter { it != path }
+        )
+    }
+
     fun mergeDocuments() {
-        val state = _uiState.value
-        val paths = state.selectedDocPaths.toList()
-        val rawOutputPath = state.mergeOutputPath
-        if (paths.size < 2 || rawOutputPath.isBlank()) {
-            _uiState.value = state.copy(mergeResult = "Select at least 2 documents and an output path")
+        mergeDocuments(_uiState.value.mergeOutputPath)
+    }
+
+    fun mergeDocuments(outputPath: String) {
+        val paths = _uiState.value.selectedDocPaths
+        if (paths.size < 2) {
+            _uiState.value = _uiState.value.copy(mergeResult = "Select at least 2 files")
             return
         }
 
-        // Rule 3 hardening: normalize the output path so it cannot escape
-        // the intended directory via "../" or illegal filename characters.
-        val parent = java.io.File(rawOutputPath).parent
-        val name = java.io.File(rawOutputPath).name
-        val outputPath = SafePath.joinOutputPath(parent ?: "", name)
-        if (outputPath.isBlank()) {
-            _uiState.value = state.copy(mergeResult = "Invalid output path")
-            return
+        // SECURITY (CWE-22): Validate output path stays within a safe directory.
+        val safeOutput = if (paths.isNotEmpty()) {
+            val parentDir = java.io.File(paths.first()).parent ?: ""
+            SafePath.sanitizeOutputPath(outputPath, java.io.File(parentDir))
+        } else {
+            SafePath.sanitizeOutputPath(outputPath, java.io.File("."))
         }
 
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isMerging = true, mergeResult = "")
-            val ok = withContext(Dispatchers.IO) {
-                PDFBridge.nativeMergeDocuments(paths.toTypedArray(), outputPath)
-            }
-            if (ok) InAppReviewManager.maybeLaunchReview()
-            _uiState.value = _uiState.value.copy(
-                isMerging = false,
-                mergeSucceeded = ok,
-                mergeResult = if (ok) "Merged ${paths.size} files → $outputPath" else "Merge failed"
-            )
+            
+            repository.mergeDocuments(paths, safeOutput)
+                .onSuccess {
+                    InAppReviewManager.maybeLaunchReview()
+                    _uiState.value = _uiState.value.copy(
+                        isMerging = false,
+                        mergeSucceeded = true,
+                        mergeResult = "Merged successfully",
+                        selectedDocPaths = emptyList()
+                    )
+                }
+                .onFailure { e ->
+                    _uiState.value = _uiState.value.copy(
+                        isMerging = false,
+                        mergeSucceeded = false,
+                        mergeResult = "Merge failed: ${e.localizedMessage}"
+                    )
+                }
         }
     }
 
     // ── Split ──
 
-    /** Select a source document for splitting. Loads page count. */
     fun selectSplitSource(path: String) {
         viewModelScope.launch {
-            val pageCount = withContext(Dispatchers.IO) {
-                val handle = PDFBridge.nativeOpenDocument(path)
-                if (handle == 0L) 0 else {
-                    val count = PDFBridge.nativeGetPageCount(handle)
-                    PDFBridge.nativeCloseDocument(handle)
-                    count
+            repository.getPageCount(path)
+                .onSuccess { pageCount ->
+                    _uiState.value = _uiState.value.copy(
+                        splitSourcePath = path,
+                        splitSourcePageCount = pageCount,
+                        splitOutputs = (0 until pageCount).map { i ->
+                            SplitOutput(range = PageRange(i, i))
+                        }
+                    )
                 }
-            }
-            _uiState.value = _uiState.value.copy(
-                splitSourcePath = path,
-                splitSourcePageCount = pageCount,
-                // Default: one range per page
-                splitOutputs = (0 until pageCount).map { i ->
-                    SplitOutput(range = PageRange(i, i))
+                .onFailure { e ->
+                    _uiState.value = _uiState.value.copy(splitResult = "Error: ${e.localizedMessage}")
                 }
-            )
         }
     }
 
-    /** Update a split output range. */
     fun updateSplitRange(index: Int, startPage: Int, endPage: Int) {
         val outputs = _uiState.value.splitOutputs.toMutableList()
         if (index in outputs.indices) {
@@ -150,13 +166,11 @@ class MergeSplitViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    /** Add a new empty split output slot. */
     fun addSplitOutput() {
         val outputs = _uiState.value.splitOutputs + SplitOutput(range = PageRange(0, 0))
         _uiState.value = _uiState.value.copy(splitOutputs = outputs)
     }
 
-    /** Remove a split output slot. */
     fun removeSplitOutput(index: Int) {
         val outputs = _uiState.value.splitOutputs.toMutableList()
         if (index in outputs.indices && outputs.size > 1) {
@@ -165,13 +179,10 @@ class MergeSplitViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    /** Generate split output filenames based on source file name and directory. */
     fun generateSplitOutputs(outputDir: String, baseName: String) {
         val state = _uiState.value
-        // Rule 3 hardening: sanitize the user-typed directory and source
-        // base name so generated paths cannot traverse outside the folder.
         val cleanBase = SafePath.sanitizeFileName(baseName).ifBlank { "output" }
-        val outputs = state.splitOutputs.mapIndexed { i, out ->
+        val outputs = state.splitOutputs.map { out ->
             val ext = ".pdf"
             val fileName = if (out.range.startPage == out.range.endPage)
                 "${cleanBase}_page_${out.range.startPage + 1}$ext"
@@ -182,7 +193,6 @@ class MergeSplitViewModel(application: Application) : AndroidViewModel(applicati
         _uiState.value = state.copy(splitOutputs = outputs)
     }
 
-    /** Execute the split operation — exports each page range to its own file. */
     fun splitDocument() {
         val state = _uiState.value
         val srcPath = state.splitSourcePath
@@ -193,32 +203,36 @@ class MergeSplitViewModel(application: Application) : AndroidViewModel(applicati
 
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSplitting = true, splitResult = "")
-            val ok = withContext(Dispatchers.IO) {
-                val handle = PDFBridge.nativeOpenDocument(srcPath)
-                if (handle == 0L) return@withContext false
-
-                var allOk = true
-                for (output in state.splitOutputs) {
-                    val pages = (output.range.startPage..output.range.endPage).toList().toIntArray()
-                    val exported = PDFBridge.nativeExportPages(handle, pages, output.outputPath)
-                    if (!exported) {
-                        android.util.Log.w("MergeSplitVM", "Split export failed for ${output.outputPath}")
-                        allOk = false
-                    }
+            
+            val ranges = state.splitOutputs.map { (it.range.startPage..it.range.endPage).toList().toIntArray() }
+            val paths = state.splitOutputs.map { it.outputPath }
+            
+            repository.splitDocument(srcPath, ranges, paths)
+                .onSuccess {
+                    InAppReviewManager.maybeLaunchReview()
+                    _uiState.value = _uiState.value.copy(
+                        isSplitting = false,
+                        splitSucceeded = true,
+                        splitResult = "Split into ${state.splitOutputs.size} files"
+                    )
                 }
-                PDFBridge.nativeCloseDocument(handle)
-                allOk
-            }
-            if (ok) InAppReviewManager.maybeLaunchReview()
-            _uiState.value = _uiState.value.copy(
-                isSplitting = false,
-                splitSucceeded = ok,
-                splitResult = if (ok) "Split into ${state.splitOutputs.size} files" else "Split failed"
-            )
+                .onFailure { e ->
+                    _uiState.value = _uiState.value.copy(
+                        isSplitting = false,
+                        splitResult = "Split failed: ${e.localizedMessage}"
+                    )
+                }
         }
     }
 
-    fun clearResults() {
-        _uiState.value = _uiState.value.copy(mergeResult = "", splitResult = "")
+    companion object {
+        /** Factory that creates [MergeSplitViewModel] with just an [Application]. */
+        val Factory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>, extras: androidx.lifecycle.viewmodel.CreationExtras): T {
+                val application = extras[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as Application
+                return MergeSplitViewModel(application) as T
+            }
+        }
     }
 }

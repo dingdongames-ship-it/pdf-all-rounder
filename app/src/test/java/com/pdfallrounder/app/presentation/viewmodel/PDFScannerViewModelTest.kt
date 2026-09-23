@@ -66,7 +66,7 @@ class PDFScannerViewModelTest {
     @Test
     fun `capturePage adds bitmap to list`() = runTest(testDispatcher) {
         val bitmap = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888)
-        viewModel.capturePage(bitmap)
+        viewModel.capturePage(bitmap, "")
         advance()
 
         assertEquals(1, viewModel.capturedPages.value.size)
@@ -77,9 +77,9 @@ class PDFScannerViewModelTest {
     fun `capturePage adds multiple pages sequentially`() = runTest(testDispatcher) {
         val b1 = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
         val b2 = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888)
-        viewModel.capturePage(b1)
+        viewModel.capturePage(b1, "")
         advance()
-        viewModel.capturePage(b2)
+        viewModel.capturePage(b2, "")
         advance()
 
         assertEquals(2, viewModel.capturedPages.value.size)
@@ -90,9 +90,9 @@ class PDFScannerViewModelTest {
     fun `removePage removes correct index`() = runTest(testDispatcher) {
         val b1 = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
         val b2 = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888)
-        viewModel.capturePage(b1)
+        viewModel.capturePage(b1, "")
         advance()
-        viewModel.capturePage(b2)
+        viewModel.capturePage(b2, "")
         advance()
 
         viewModel.removePage(0)
@@ -102,7 +102,7 @@ class PDFScannerViewModelTest {
 
     @Test
     fun `removePage does nothing for invalid index`() = runTest(testDispatcher) {
-        viewModel.capturePage(Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888))
+        viewModel.capturePage(Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888), "")
         advance()
         viewModel.removePage(5) // out of bounds
         assertEquals(1, viewModel.capturedPages.value.size)
@@ -112,9 +112,9 @@ class PDFScannerViewModelTest {
     fun `movePageToFront reorders pages`() = runTest(testDispatcher) {
         val b1 = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
         val b2 = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888)
-        viewModel.capturePage(b1)
+        viewModel.capturePage(b1, "")
         advance()
-        viewModel.capturePage(b2)
+        viewModel.capturePage(b2, "")
         advance()
 
         viewModel.movePageToFront(1)
@@ -126,9 +126,9 @@ class PDFScannerViewModelTest {
     fun `movePageToFront does nothing for index 0`() = runTest(testDispatcher) {
         val b1 = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
         val b2 = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888)
-        viewModel.capturePage(b1)
+        viewModel.capturePage(b1, "")
         advance()
-        viewModel.capturePage(b2)
+        viewModel.capturePage(b2, "")
         advance()
 
         viewModel.movePageToFront(0)
@@ -138,9 +138,9 @@ class PDFScannerViewModelTest {
 
     @Test
     fun `clearPages removes all pages`() = runTest(testDispatcher) {
-        viewModel.capturePage(Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888))
+        viewModel.capturePage(Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888), "")
         advance()
-        viewModel.capturePage(Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888))
+        viewModel.capturePage(Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888), "")
         advance()
 
         viewModel.clearPages()

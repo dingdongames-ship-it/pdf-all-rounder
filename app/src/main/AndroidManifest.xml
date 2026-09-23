@@ -2,7 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Full filesystem access for document browsing (Android 11+) -->
+    <!-- Full filesystem access for document browsing (Android 11+)
+         2026 Google Play policy: MANAGE_EXTERNAL_STORAGE requires a valid
+         declaration in Play Console → App content → All files access.
+         Justified as: core document/file manager — the app browses, opens,
+         renames, merges, splits, compresses, and shares PDF and office files
+         stored across the device. No other permission provides equivalent
+         cross-directory document management. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
 
@@ -11,6 +17,7 @@
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
+
 
     <!-- Camera for document scanning -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -29,16 +36,24 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:networkSecurityConfig="@xml/network_security_config"
-        android:requestLegacyExternalStorage="true"
         android:supportsRtl="true"
         android:theme="@style/Theme.PDFAllRounder"
-        tools:targetApi="36">
+        tools:targetApi="36"
+        tools:ignore="GoogleAppIndexingWarning">
 
         <!-- AdMob APPLICATION_ID — ⚠️ GO-LIVE SWAP POINT #1 of 2.
              Currently Google's TEST app ID so dev builds render ads safely.
              Before production, replace with YOUR real app ID from
              AdMob console -> App settings -> App ID (format ca-app-pub-...~...).
-             Swap point #2 is PRODUCTION_BANNER_AD_UNIT in AdIds.kt. -->
+             Swap point #2 is PRODUCTION_BANNER_AD_UNIT in AdIds.kt.
+             2026 Google Play policy: test IDs must NOT ship in production builds.
+
+             PRE-LAUNCH CHECKLIST:
+             ☐ Swap this value to your production app ID
+             ☐ Verify AdIds.PRODUCTION_BANNER_AD_UNIT matches this app ID
+             ☐ Test ad rendering on a physical device before submitting
+             ☐ Confirm AdMob account is approved and app is registered
+             -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-8970544529928890~4800616677" />
@@ -58,9 +73,76 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/pdf" />
             </intent-filter>
+
+            <!-- Office document associations -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/msword" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                <data android:mimeType="application/vnd.ms-excel" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                <data android:mimeType="application/vnd.ms-powerpoint" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
+            </intent-filter>
+
+            <!-- Plain text association -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
+            <!-- Share intent: receive documents from other apps -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/msword" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.ms-excel" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.ms-powerpoint" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
         </activity>
 
         <!-- FileProvider for secure file sharing -->
+        <!-- Home screen widget: Recent PDFs -->
+        <receiver
+            android:name=".presentation.widget.RecentPdfWidgetReceiver"
+            android:exported="true"
+            android:permission="android.permission.APPWIDGET_UPDATE">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

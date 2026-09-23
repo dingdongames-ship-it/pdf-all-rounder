@@ -13,7 +13,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = PDFAllRounderApp::class)
+@Config(sdk = [34], application = PDFAllRounderApp::class, qualifiers = "w400dp-h1200dp")
 class AppFlowTest {
 
     @get:Rule
@@ -71,6 +71,7 @@ class AppFlowTest {
 
         // Click the "Tools" tab and verify we land on the tools screen.
         composeTestRule.onNodeWithText("Tools", ignoreCase = true).performClick()
-        composeTestRule.onNodeWithText("Merge", substring = true, ignoreCase = true).assertExists()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Merge PDF", ignoreCase = true).assertExists()
     }
 }

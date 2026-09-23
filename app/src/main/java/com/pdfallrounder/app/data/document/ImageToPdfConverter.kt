@@ -1,7 +1,7 @@
 package com.pdfallrounder.app.data.document
 
 import android.graphics.BitmapFactory
-import com.pdfallrounder.app.native.PDFBridge
+import com.pdfallrounder.app.core.nativebridge.NativePdfBridge
 import java.io.File
 import java.nio.ByteBuffer
 
@@ -13,7 +13,7 @@ object ImageToPdfConverter {
     fun convert(imagePaths: List<String>, outputPath: String): Boolean {
         if (imagePaths.isEmpty()) return false
 
-        val docHandle = PDFBridge.nativeCreateEmptyDocument()
+        val docHandle = NativePdfBridge.nativeCreateEmptyDocument()
         if (docHandle == 0L) return false
 
         var allOk = true
@@ -30,7 +30,7 @@ object ImageToPdfConverter {
             buf.get(pixels)
             bitmap.recycle()
 
-            if (!PDFBridge.nativeAddPageFromImage(docHandle, w, h, pixels)) {
+            if (!NativePdfBridge.nativeAddPageFromImage(docHandle, w, h, pixels)) {
                 allOk = false
             } else {
                 pagesAdded++
@@ -38,9 +38,9 @@ object ImageToPdfConverter {
         }
 
         return if (allOk && pagesAdded > 0) {
-            PDFBridge.nativeSaveNewDocument(docHandle, outputPath)
+            NativePdfBridge.nativeSaveNewDocument(docHandle, outputPath)
         } else {
-            PDFBridge.nativeCloseDocument(docHandle)
+            NativePdfBridge.nativeCloseDocument(docHandle)
             false
         }
     }

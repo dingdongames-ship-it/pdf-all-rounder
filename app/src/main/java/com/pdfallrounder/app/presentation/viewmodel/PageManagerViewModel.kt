@@ -3,7 +3,7 @@ package com.pdfallrounder.app.presentation.viewmodel
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.pdfallrounder.app.native.PDFBridge
+import com.pdfallrounder.app.core.nativebridge.NativePdfBridge
 import com.pdfallrounder.app.presentation.ui.reader.PDFRenderer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -81,7 +81,7 @@ class PageManagerViewModel : ViewModel() {
                 val doc = renderer.documentHandle
                 // Delete from last to first to preserve indices
                 for (pageIdx in selected) {
-                    PDFBridge.nativeDeletePage(doc, pageIdx)
+                    NativePdfBridge.nativeDeletePage(doc, pageIdx)
                 }
             }
             // Reload the document to refresh state
@@ -97,7 +97,7 @@ class PageManagerViewModel : ViewModel() {
     fun rotatePage(pageIndex: Int, degrees: Int) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
-                PDFBridge.nativeRotatePage(renderer.documentHandle, pageIndex, degrees)
+                NativePdfBridge.nativeRotatePage(renderer.documentHandle, pageIndex, degrees)
             }
             // Reload thumbnail for the rotated page
             val items = _pages.value.toMutableList()
@@ -120,7 +120,7 @@ class PageManagerViewModel : ViewModel() {
         viewModelScope.launch {
             _statusMessage.value = "Exporting ${selected.size} pages..."
             val ok = withContext(Dispatchers.IO) {
-                PDFBridge.nativeExportPages(
+                NativePdfBridge.nativeExportPages(
                     renderer.documentHandle,
                     selected.toIntArray(),
                     outputPath
@@ -136,7 +136,7 @@ class PageManagerViewModel : ViewModel() {
         viewModelScope.launch {
             _statusMessage.value = "Saving changes..."
             val ok = withContext(Dispatchers.IO) {
-                PDFBridge.nativeSaveCopy(renderer.documentHandle, outputPath)
+                NativePdfBridge.nativeSaveCopy(renderer.documentHandle, outputPath)
             }
             _statusMessage.value = if (ok) "Saved successfully" else "Save failed"
             onComplete(ok)
@@ -184,7 +184,7 @@ class PageManagerViewModel : ViewModel() {
             // Extract original indices in current visual order
             val indices = _pages.value.map { it.index }.toIntArray()
             val ok = withContext(Dispatchers.IO) {
-                PDFBridge.nativeExportPages(
+                NativePdfBridge.nativeExportPages(
                     renderer.documentHandle,
                     indices,
                     outputPath

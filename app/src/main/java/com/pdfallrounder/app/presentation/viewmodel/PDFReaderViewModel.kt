@@ -1,13 +1,14 @@
 package com.pdfallrounder.app.presentation.viewmodel
 
-import com.google.ai.client.generativeai.GenerativeModel
-import com.pdfallrounder.app.BuildConfig
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pdfallrounder.app.PDFAllRounderApp
-import com.pdfallrounder.app.data.repository.PDFRepository
-import com.pdfallrounder.app.native.PDFBridge
+import com.pdfallrounder.app.data.repository.BookmarkRepositoryImpl
+import com.pdfallrounder.app.data.repository.DocumentRepositoryImpl
+import com.pdfallrounder.app.data.repository.IBookmarkRepository
+import com.pdfallrounder.app.data.repository.IDocumentRepository
+import com.pdfallrounder.app.core.nativebridge.NativePdfBridge
 import com.pdfallrounder.app.presentation.TTSEngine
 import com.pdfallrounder.app.presentation.ui.reader.PDFRenderer
 
@@ -53,12 +54,11 @@ data class Metadata(
 class PDFReaderViewModel : ViewModel() {
 
     private val renderer = PDFRenderer()
-    private val repository: PDFRepository by lazy {
-        PDFRepository(
-            PDFAllRounderApp.instance.database.pdfDao(),
-            PDFAllRounderApp.instance.database.bookmarkDao(),
-            PDFAllRounderApp.instance.database.trashDao()
-        )
+    private val documentRepository: IDocumentRepository by lazy {
+        DocumentRepositoryImpl(PDFAllRounderApp.instance.database.pdfDao())
+    }
+    private val bookmarkRepository: IBookmarkRepository by lazy {
+        BookmarkRepositoryImpl(PDFAllRounderApp.instance.database.bookmarkDao())
     }
 
     private var currentDocumentPath: String = ""
@@ -71,7 +71,7 @@ class PDFReaderViewModel : ViewModel() {
         val page = _currentPage.value
         if (id > 0L) {
             viewModelScope.launch {
-                repository.updateLastPage(id, page)
+                documentRepository.updateLastPage(id, page)
             }
         }
     }
@@ -261,10 +261,10 @@ class PDFReaderViewModel : ViewModel() {
             if (path.isBlank()) return@launch
 
             if (_isBookmarked.value) {
-                repository.removeBookmark(path, page)
+                bookmarkRepository.removeBookmark(path, page)
                 // _isBookmarked updated via flow collection
             } else {
-                repository.addBookmark(path, page)
+                bookmarkRepository.addBookmark(path, page)
                 // _isBookmarked updated via flow collection
             }
         }
@@ -273,7 +273,7 @@ class PDFReaderViewModel : ViewModel() {
     /** Remove a specific bookmark by document path and page index. */
     fun removeBookmarkAt(docPath: String, page: Int) {
         viewModelScope.launch {
-            repository.removeBookmark(docPath, page)
+            bookmarkRepository.removeBookmark(docPath, page)
         }
     }
 
@@ -287,11 +287,11 @@ class PDFReaderViewModel : ViewModel() {
         currentDocumentPath = path
         // Load document ID for progress tracking
         viewModelScope.launch {
-            currentDocumentId = repository.getByPath(path)?.id ?: 0L
+            currentDocumentId = documentRepository.getByPath(path)?.id ?: 0L
         }
         // Observe bookmarks for this document (cancel previous to avoid leaks)
         bookmarkJob?.cancel()
-        bookmarkJob = repository.getBookmarksFlow(path)
+        bookmarkJob = bookmarkRepository.getBookmarksFlow(path)
             .onEach { list: List<com.pdfallrounder.app.data.local.db.BookmarkEntity> ->
                 _bookmarks.value = list
                 _isBookmarked.value = list.any { it.pageIndex == _currentPage.value }
@@ -315,7 +315,7 @@ class PDFReaderViewModel : ViewModel() {
                 }
                 _pageCount.value = renderer.pageCount
                 // Resume from last page or start at 0
-                val savedDoc = repository.getByPath(path)
+                val savedDoc = documentRepository.getByPath(path)
                 val resumePage = savedDoc?.lastPage?.coerceIn(0, renderer.pageCount - 1) ?: 0
                 _currentPage.value = resumePage
                 renderCurrentPage()
@@ -412,12 +412,12 @@ class PDFReaderViewModel : ViewModel() {
                 val tp = getOrLoadTextPage(pageIdx)
                 if (tp == 0L) return@withContext Pair(emptyList<Pair<Int, Int>>(), emptyList<android.graphics.RectF>())
 
-                val raw = PDFBridge.nativeSearchText(tp, query)
-                val pairs = raw?.let { arr ->
+                val raw = NativePdfBridge.nativeSearchText(tp, query)
+                val pairs = raw.let { arr ->
                     (0 until arr.size step 2).map { i ->
                         Pair(arr[i], arr[i + 1])
                     }
-                } ?: emptyList()
+                }
 
                 // Load bounding boxes for all results
                 // PDFium returns PDF Point coordinates (Y-up, origin bottom-left).
@@ -426,7 +426,7 @@ class PDFReaderViewModel : ViewModel() {
                 val pdfSize = renderer.getPageSize(pageIdx)
                 
                 val rects = if (pairs.isNotEmpty() && bitmap != null && pdfSize.first > 0) {
-                    val floats = PDFBridge.nativeGetSearchRects(tp, raw)
+                    val floats = NativePdfBridge.nativeGetSearchRects(tp, raw)
                     val scaleX = bitmap.width.toFloat() / pdfSize.first
                     val scaleY = bitmap.height.toFloat() / pdfSize.second
                     val pdfH = pdfSize.second.toFloat()
@@ -530,10 +530,10 @@ class PDFReaderViewModel : ViewModel() {
                 val allMatches = mutableListOf<GlobalSearchMatch>()
 
                 for (page in 0 until totalPages) {
-                    val tp = PDFBridge.nativeLoadTextPage(docHandle, page)
+                    val tp = NativePdfBridge.nativeLoadTextPage(docHandle, page)
                     if (tp == 0L) continue
 
-                    val raw = PDFBridge.nativeSearchText(tp, query)
+                    val raw = NativePdfBridge.nativeSearchText(tp, query)
                     if (raw.isNotEmpty()) {
                         for (i in 0 until raw.size step 2) {
                             allMatches.add(
@@ -546,7 +546,7 @@ class PDFReaderViewModel : ViewModel() {
                         }
                     }
 
-                    PDFBridge.nativeCloseTextPage(tp)
+                    NativePdfBridge.nativeCloseTextPage(tp)
                 }
 
                 allMatches
@@ -565,7 +565,7 @@ class PDFReaderViewModel : ViewModel() {
         viewModelScope.launch {
             val tp = getOrLoadTextPage(match.pageIndex)
             if (tp == 0L) return@launch
-            val raw = PDFBridge.nativeSearchText(tp, _globalSearchQuery.value)
+            val raw = NativePdfBridge.nativeSearchText(tp, _globalSearchQuery.value)
             val pairs = (0 until raw.size step 2).map { i ->
                 Pair(raw[i], raw[i + 1])
             }
@@ -587,47 +587,6 @@ class PDFReaderViewModel : ViewModel() {
     private val _hasFormFields = MutableStateFlow(false)
     val hasFormFields: StateFlow<Boolean> = _hasFormFields.asStateFlow()
 
-    private val _isAiFillingForm = MutableStateFlow(false)
-    val isAiFillingForm: StateFlow<Boolean> = _isAiFillingForm.asStateFlow()
-
-    private val generativeModel by lazy {
-        if (BuildConfig.GEMINI_API_KEY.isNotBlank()) {
-            GenerativeModel(modelName = "gemini-1.5-flash", apiKey = BuildConfig.GEMINI_API_KEY)
-        } else null
-    }
-
-    /** Use Gemini to suggest values for form fields on the current page. */
-    fun autoFillForm() {
-        val fields = _formFields.value
-        if (fields.isEmpty() || generativeModel == null) return
-
-        viewModelScope.launch {
-            _isAiFillingForm.value = true
-            try {
-                val fieldInfo = fields.joinToString("\n") { "${it.name} (${it.type})" }
-                val prompt = "Based on common document patterns, suggest values for these PDF form fields. " +
-                        "Return a JSON object where keys are field names and values are the suggested text. " +
-                        "Fields:\n$fieldInfo"
-
-                val response = generativeModel?.generateContent(prompt)
-                val jsonStr = response?.text?.substringAfter("```json")?.substringBefore("```")?.trim()
-                
-                if (jsonStr != null) {
-                    val json = org.json.JSONObject(jsonStr)
-                    fields.forEach { field ->
-                        if (json.has(field.name)) {
-                            setFormFieldValue(field, json.getString(field.name))
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                android.util.Log.w("PDFReaderVM", "AI Auto-fill failed: ${e.message}")
-            } finally {
-                _isAiFillingForm.value = false
-            }
-        }
-    }
-
     /** Load form fields for the current page. Call after document opens and on page change. */
     private fun loadFormFields() {
         viewModelScope.launch {
@@ -635,7 +594,7 @@ class PDFReaderViewModel : ViewModel() {
                 val handle = renderer.documentHandle
                 if (handle == 0L) return@withContext emptyList<com.pdfallrounder.app.domain.model.FormField>()
 
-                val raw = PDFBridge.nativeGetFormFields(handle, _currentPage.value)
+                val raw = NativePdfBridge.nativeGetFormFields(handle, _currentPage.value)
                 if (raw.isEmpty()) return@withContext emptyList()
 
                 // Raw is [name, type, value, left, top, right, bottom, ...]
@@ -678,7 +637,7 @@ class PDFReaderViewModel : ViewModel() {
     fun setFormFieldValue(field: com.pdfallrounder.app.domain.model.FormField, newValue: String) {
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) {
-                PDFBridge.nativeSetFormFieldValue(
+                NativePdfBridge.nativeSetFormFieldValue(
                     renderer.documentHandle,
                     _currentPage.value,
                     field.name,
@@ -725,7 +684,7 @@ class PDFReaderViewModel : ViewModel() {
                 val handle = renderer.documentHandle
                 if (handle == 0L) return@withContext emptyList<ExtractedImage>()
 
-                val raw = PDFBridge.nativeExtractPageImages(handle, page)
+                val raw = NativePdfBridge.nativeExtractPageImages(handle, page)
                 if (raw.isEmpty()) return@withContext emptyList()
 
                 raw.mapNotNull { pair ->
@@ -853,7 +812,7 @@ class PDFReaderViewModel : ViewModel() {
             val items = withContext(Dispatchers.IO) {
                 val handle = renderer.documentHandle
                 if (handle == 0L) return@withContext emptyList<OutlineItem>()
-                val raw = PDFBridge.nativeGetOutline(handle) ?: return@withContext emptyList()
+                val raw = NativePdfBridge.nativeGetOutline(handle)
                 // Raw is [title, page, depth, title, page, depth, ...]
                 (0 until raw.size step 3).map { i ->
                     OutlineItem(
@@ -1082,9 +1041,13 @@ class PDFReaderViewModel : ViewModel() {
         val h = (size.second * _zoom.value).toInt().coerceIn(100, 4096)
 
         val bitmap = renderer.renderPage(page, w, h) ?: return@withContext null
-        val stream = java.io.ByteArrayOutputStream()
-        bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream)
-        stream.toByteArray()
+        try {
+            val stream = java.io.ByteArrayOutputStream()
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream)
+            stream.toByteArray()
+        } finally {
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
     }
 
     /** Export the full document as a new PDF to a temp file. Returns the file path or null. */
@@ -1094,7 +1057,7 @@ class PDFReaderViewModel : ViewModel() {
 
         val cacheDir = com.pdfallrounder.app.PDFAllRounderApp.instance.cacheDir
         val outFile = java.io.File(cacheDir, "shared_document_${System.currentTimeMillis()}.pdf")
-        val success = PDFBridge.nativeExportPages(
+        val success = NativePdfBridge.nativeExportPages(
             handle,
             IntArray(renderer.pageCount) { it },
             outFile.absolutePath
@@ -1108,12 +1071,12 @@ class PDFReaderViewModel : ViewModel() {
         if (handle == 0L) return@withContext ""
         val sb = StringBuilder()
         for (page in 0 until renderer.pageCount) {
-            val tp = PDFBridge.nativeLoadTextPage(handle, page)
+            val tp = NativePdfBridge.nativeLoadTextPage(handle, page)
             if (tp != 0L) {
                 try {
-                    sb.append(PDFBridge.nativeGetPageText(tp)).append('\n')
+                    sb.append(NativePdfBridge.nativeGetPageText(tp)).append('\n')
                 } finally {
-                    PDFBridge.nativeCloseTextPage(tp)
+                    NativePdfBridge.nativeCloseTextPage(tp)
                 }
             }
         }
@@ -1177,8 +1140,7 @@ class PDFReaderViewModel : ViewModel() {
                 val docHandle = renderer.documentHandle
                 if (docHandle == 0L) return@withContext emptyList<ReflowLine>()
 
-                val raw = PDFBridge.nativeGetTextLines(docHandle, _currentPage.value)
-                    ?: return@withContext emptyList()
+                val raw = NativePdfBridge.nativeGetTextLines(docHandle, _currentPage.value)
 
                 // Raw is [text, fontSize, text, fontSize, ...]
                 // Blank text + "0" fontSize indicates paragraph break
@@ -1242,7 +1204,7 @@ class PDFReaderViewModel : ViewModel() {
             val meta = withContext(Dispatchers.IO) {
                 val handle = renderer.documentHandle
                 if (handle == 0L) return@withContext null
-                val raw = PDFBridge.nativeGetMetadata(handle) ?: return@withContext null
+                val raw = NativePdfBridge.nativeGetMetadata(handle)
                 Metadata(
                     title = raw.getOrNull(0)?.ifBlank { null },
                     author = raw.getOrNull(1)?.ifBlank { null },
@@ -1327,7 +1289,7 @@ class PDFReaderViewModel : ViewModel() {
         super.onCleared()
         // Close all cached text pages
         synchronized(textPageHandles) {
-            textPageHandles.values.forEach { PDFBridge.nativeCloseTextPage(it) }
+            textPageHandles.values.forEach { NativePdfBridge.nativeCloseTextPage(it) }
             textPageHandles.clear()
         }
         // Recycle all bitmap caches — safe here because no Compose frame is
@@ -1383,7 +1345,7 @@ class PDFReaderViewModel : ViewModel() {
         val text = withContext(Dispatchers.IO) {
             val tp = getOrLoadTextPage(_currentPage.value)
             if (tp == 0L) return@withContext ""
-            PDFBridge.nativeGetPageText(tp)
+            NativePdfBridge.nativeGetPageText(tp)
         }
         _pageText.value = text
     }
@@ -1391,7 +1353,7 @@ class PDFReaderViewModel : ViewModel() {
     private fun getOrLoadTextPage(pageIndex: Int): Long {
         return synchronized(textPageHandles) {
             textPageHandles.getOrPut(pageIndex) {
-                PDFBridge.nativeLoadTextPage(renderer.documentHandle, pageIndex)
+                NativePdfBridge.nativeLoadTextPage(renderer.documentHandle, pageIndex)
             }
         }
     }

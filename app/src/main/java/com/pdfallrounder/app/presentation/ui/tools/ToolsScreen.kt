@@ -47,7 +47,15 @@ fun ToolsScreen(
     onOpenLock: () -> Unit,
     onOpenUnlock: () -> Unit,
     onOpenTrash: () -> Unit,
-    onUpgrade: () -> Unit
+    onUpgrade: () -> Unit,
+    onOpenPdfToImage: () -> Unit = {},
+    onOpenCompressPdf: () -> Unit = {},
+    onOpenPdfToText: () -> Unit = {},
+    onOpenBatchMerge: () -> Unit = {},
+    onOpenBatchCompress: () -> Unit = {},
+    onOpenListenPdf: () -> Unit = {},
+    onOpenPrintPdf: () -> Unit = {},
+    onOpenFileToPdf: () -> Unit = {}
 ) {
     // Only SHIPPED tools are shown. Unbuilt tiles (Word/PPT conversion, PDF to
     // image, ID card, image to text, edit text, annotate, compress, watermark,
@@ -56,14 +64,22 @@ fun ToolsScreen(
     // post-launch update instead of dead cards.
     val convertTools = listOf(
         ToolItem(stringResource(R.string.image_to_pdf), Icons.Default.Image, Color(0xFFF44336), onOpenImageToPdf),
-        ToolItem(stringResource(R.string.scan_to_pdf), Icons.Default.DocumentScanner, Color(0xFF4CAF50), onOpenScanner)
+        ToolItem(stringResource(R.string.scan_to_pdf), Icons.Default.DocumentScanner, Color(0xFF4CAF50), onOpenScanner),
+        ToolItem(stringResource(R.string.pdf_to_image), Icons.Default.Photo, Color(0xFF2196F3), onOpenPdfToImage),
+        ToolItem(stringResource(R.string.compress_pdf), Icons.Default.Compress, Color(0xFF9C27B0), onOpenCompressPdf),
+        ToolItem(stringResource(R.string.pdf_to_word), Icons.Default.Description, Color(0xFF1565C0), onOpenPdfToText),
+        ToolItem(stringResource(R.string.convert_to_pdf), Icons.AutoMirrored.Filled.TextSnippet, Color(0xFF009688), onOpenFileToPdf)
     )
 
     val editTools = listOf(
         ToolItem(stringResource(R.string.sign), Icons.Default.HistoryEdu, Color(0xFF4CAF50), onOpenSignature),
         ToolItem(stringResource(R.string.merge_pdf), Icons.AutoMirrored.Filled.MergeType, Color(0xFFFF9800), onOpenMerge),
         ToolItem(stringResource(R.string.split_pdf), Icons.AutoMirrored.Filled.CallSplit, Color(0xFFF44336), onOpenSplit),
-        ToolItem(stringResource(R.string.add_text), Icons.Default.PostAdd, Color(0xFF3F51B5), onOpenTextToPdf)
+        ToolItem(stringResource(R.string.add_text), Icons.Default.PostAdd, Color(0xFF3F51B5), onOpenTextToPdf),
+        ToolItem(stringResource(R.string.listen_pdf), Icons.Default.Headphones, Color(0xFF673AB7), onOpenListenPdf),
+        ToolItem(stringResource(R.string.print_pdf), Icons.Default.Print, Color(0xFF795548), onOpenPrintPdf),
+        ToolItem(stringResource(R.string.batch_merge), Icons.AutoMirrored.Filled.MergeType, Color(0xFFFF5722), onOpenBatchMerge),
+        ToolItem(stringResource(R.string.batch_compress), Icons.Default.Compress, Color(0xFF9C27B0), onOpenBatchCompress)
     )
 
     val manageTools = listOf(
@@ -102,7 +118,7 @@ fun ToolsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .background(Color.White),
+                .background(MaterialTheme.colorScheme.surface),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -124,7 +140,7 @@ fun ToolsScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFF5F5F5)
+                    color = MaterialTheme.colorScheme.surfaceVariant
                 ) {
                     Row(
                         modifier = Modifier.padding(12.dp),
@@ -163,7 +179,7 @@ private fun ToolGridItem(tool: ToolItem) {
             Surface(
                 modifier = Modifier.size(52.dp),
                 shape = RoundedCornerShape(12.dp),
-                color = tool.color.copy(alpha = 0.08f)
+                color = tool.color.copy(alpha = 0.15f)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(tool.icon, null, tint = tool.color, modifier = Modifier.size(26.dp))

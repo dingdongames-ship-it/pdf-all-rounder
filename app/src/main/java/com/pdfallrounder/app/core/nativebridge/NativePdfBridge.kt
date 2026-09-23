@@ -1,15 +1,12 @@
-package com.pdfallrounder.app.native
+package com.pdfallrounder.app.core.nativebridge
 
-import kotlinx.coroutines.Dispatchers
+import android.graphics.Bitmap
 
 /**
  * JNI bridge to the native PDFium engine.
- *
- * ⚠️ ALL methods must be called from [Dispatchers.IO] (or a dedicated background
- * thread pool). Calling any of these on the main thread will cause
- * `CalledFromWrongThreadException`.
+ * Revised for Clean Architecture as per Phase 1 stabilization plan.
  */
-object PDFBridge {
+object NativePdfBridge {
 
     /** Error code returned by [nativeGetLastError] when no error occurred. */
     const val ERR_SUCCESS = 0
@@ -20,19 +17,16 @@ object PDFBridge {
     const val ERR_SECURITY = 5
     const val ERR_PAGE = 6
 
-    // ── Lifecycle ──
-
     init {
-        if (android.os.Build.FINGERPRINT != "robolectric") {
-            System.loadLibrary("pdf_all_rounder_native")
-        }
+        // In this project, the native lib is called pdf_all_rounder_native
+        System.loadLibrary("pdf_all_rounder_native")
     }
 
     /** Initialise the PDFium library. Must be called once before any other function. */
-    external fun nativeInit()
+    external fun nativeInitLibrary()
 
     /** Destroy the PDFium library. Call during application shutdown. */
-    external fun nativeDestroy()
+    external fun nativeDestroyLibrary()
 
     // ── Document ──
 
@@ -75,6 +69,21 @@ object PDFBridge {
         height: Int
     ): ByteArray?
 
+    /**
+     * Render a page directly into a Kotlin [Bitmap].
+     * This is much more efficient as it avoids a ByteArray copy.
+     */
+    external fun nativeRenderPageToBitmap(
+        pageHandle: Long,
+        bitmap: Bitmap,
+        startX: Int,
+        startY: Int,
+        sizeX: Int,
+        sizeY: Int,
+        rotate: Int,
+        flags: Int
+    ): Boolean
+
     /** Close a single page and release its native resources. */
     external fun nativeClosePage(pageHandle: Long)
 
@@ -86,7 +95,7 @@ object PDFBridge {
     /** Returns the version string of the linked PDFium library. */
     external fun nativeGetVersion(): String
 
-    // ── Annotation Save (Step 6) ──
+    // ── Annotation Save ──
 
     /**
      * Insert a freehand path stroke into a page.
@@ -171,13 +180,24 @@ object PDFBridge {
     ): Boolean
 
     /**
+     * Insert an image into a page.
+     * @param pixels BGRA pixel data.
+     */
+    external fun nativeInsertImage(
+        docHandle: Long,
+        pageIndex: Int,
+        pixels: ByteArray,
+        width: Int,
+        height: Int,
+        x: Float,
+        y: Float,
+        drawWidth: Float,
+        drawHeight: Float
+    ): Boolean
+
+    /**
      * Save the current document state to a new file via FPDF_SaveAsCopy.
      * The original document handle remains valid after saving.
-     * Must be called on [Dispatchers.IO].
-     *
-     * Note: PDFium's FPDF_SaveAsCopy does not support adding password
-     * encryption. For AES-256 password protection, use a third-party
-     * tool on the saved file, or implement a custom FPDF_SecurityHandler.
      */
     external fun nativeSaveCopy(
         docHandle: Long,
@@ -215,7 +235,7 @@ object PDFBridge {
      */
     external fun nativeGetSearchRects(textPageHandle: Long, searchResults: IntArray): FloatArray
 
-    // ── PDF Creation (Step 7 — Scanner) ──
+    // ── PDF Creation (Scanner) ──
 
     /** Create a new, empty PDF document. */
     external fun nativeCreateEmptyDocument(): Long
@@ -244,7 +264,7 @@ object PDFBridge {
 
     /**
      * Delete a page from the document by index.
-     * Subsequent pages shift down. Must be called on [Dispatchers.IO].
+     * Subsequent pages shift down.
      */
     external fun nativeDeletePage(docHandle: Long, pageIndex: Int): Boolean
 
@@ -281,19 +301,15 @@ object PDFBridge {
         outputPath: String
     ): Boolean
 
-    // ── Outline / Table of Contents ──
-
     /**
      * Get the PDF outline (bookmark tree) as flat arrays of [title, pageIndex, depth]
      * values. Returns empty array if no outline exists.
-     * Must be called on [Dispatchers.IO].
      */
     external fun nativeGetOutline(docHandle: Long): Array<String>
 
     /**
      * Get PDF metadata as a nullable String array [title, author, subject, keywords].
      * Each element may be null if the corresponding metadata field is missing.
-     * Must be called on [Dispatchers.IO].
      */
     external fun nativeGetMetadata(docHandle: Long): Array<String?>
 
@@ -301,7 +317,6 @@ object PDFBridge {
      * Get font information for a page.
      * Returns flat String array of [fontName, fontSize, fontName, fontSize, ...]
      * for each unique font used on the page. May return empty array.
-     * Must be called on [Dispatchers.IO].
      */
     external fun nativeGetPageFonts(docHandle: Long, pageIndex: Int): Array<String>
 
@@ -325,7 +340,6 @@ object PDFBridge {
      * Returns flat String array of [textRun, fontSize, textRun, fontSize, ...]
      * for each text run (word/phrase with uniform size) on the page.
      * Blank runs (""/"0") indicate paragraph breaks.
-     * Must be called on [Dispatchers.IO].
      */
     external fun nativeGetTextLines(docHandle: Long, pageIndex: Int): Array<String>
 
@@ -360,5 +374,86 @@ object PDFBridge {
         pageIndex: Int,
         fieldName: String,
         newValue: String
+    ): Boolean
+
+    // ── Batch Rendering (Phase 3: Architecture Nourishment) ──
+
+    /**
+     * Pre-render a range of pages into an array of Bitmaps for smooth scrolling.
+     * Pages are rendered on the native side to minimize JNI round-trips.
+     * @param docHandle Document handle
+     * @param startPage First page index (inclusive)
+     * @param endPage Last page index (exclusive)
+     * @param width Render width in pixels
+     * @param height Render height in pixels
+     * @return Array of Bitmaps, one per page. Failed pages are null.
+     */
+    external fun nativePreRenderPages(
+        docHandle: Long,
+        startPage: Int,
+        endPage: Int,
+        width: Int,
+        height: Int
+    ): Array<Bitmap?>
+
+    /**
+     * Render a page to a Bitmap with specified DPI scaling.
+     * This is more efficient than nativeRenderPageBitmap for high-DPI renders.
+     * @param pageHandle Page handle
+     * @param bitmap Target bitmap to render into (must be pre-allocated)
+     * @param dpi DPI for rendering (72 = standard, 150 = medium, 300 = print)
+     * @return true on success
+     */
+    external fun nativeRenderPageToBitmapWithDpi(
+        pageHandle: Long,
+        bitmap: Bitmap,
+        dpi: Int
+    ): Boolean
+
+    /**
+     * Get the page dimensions as a float array [width, height] in PDF points.
+     * More convenient than nativeGetPageSize for float-precision work.
+     */
+    external fun nativeGetPageDimensions(pageHandle: Long): FloatArray
+
+    // ── Enhanced Annotations (Phase 3) ──
+
+    /**
+     * Insert a rich text annotation with explicit font name and size.
+     * @param fontName PostScript font name (e.g., "Helvetica", "Times-Roman")
+     * @param fontSize Font size in PDF points
+     * @param color ARGB color value
+     * @param opacity Opacity 0.0-1.0
+     */
+    external fun nativeInsertRichText(
+        docHandle: Long,
+        pageIndex: Int,
+        text: String,
+        x: Float,
+        y: Float,
+        fontName: String,
+        fontSize: Float,
+        color: Int,
+        opacity: Float
+    ): Boolean
+
+    /**
+     * Insert a stamp/image annotation with rotation support.
+     * @param pixels BGRA pixel data
+     * @param rotation Rotation in degrees (0, 90, 180, 270)
+     * @param opacity Opacity 0.0-1.0
+     */
+    external fun nativeInsertStampImage(
+        docHandle: Long,
+        pageIndex: Int,
+        pixels: ByteArray,
+        width: Int,
+        height: Int,
+        x: Float,
+        y: Float,
+        drawWidth: Float,
+        drawHeight: Float,
+        rotation: Int,
+        opacity: Float
     ): Boolean
 }

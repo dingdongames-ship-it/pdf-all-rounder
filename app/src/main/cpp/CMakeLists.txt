@@ -38,6 +38,7 @@ target_include_directories(
 target_link_libraries(
     pdf_all_rounder_native
     log
+    jnigraphics
     pdfium
 )
 

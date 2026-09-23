@@ -11,7 +11,8 @@ enum class ScanFilter(val label: String) {
     NONE("None"),
     ENHANCE("Enhance"),
     SHADOW("Shadow Fix"),
-    BNW("B&W")
+    BNW("B&W"),
+    GRAYSCALE("Grayscale")
 }
 
 /**
@@ -69,6 +70,9 @@ object ScanFilterUtil {
                 // applied first, then contrast — the intended pipeline.
                 matrix.postConcat(contrast)
                 matrix.postConcat(sat)
+            }
+            ScanFilter.GRAYSCALE -> {
+                matrix.setSaturation(0f)
             }
             // NONE is handled by the early return above; kept for exhaustiveness
             ScanFilter.NONE -> {}

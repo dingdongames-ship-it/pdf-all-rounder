@@ -79,7 +79,7 @@ class PDFView @JvmOverloads constructor(
 
     /** Semi-transparent yellow highlight fill for search results. */
     private val highlightFill = Paint().apply {
-        color = 0x40FFFF00.toInt()
+        color = 0x40FFFF00
         style = Paint.Style.FILL
     }
 
@@ -101,6 +101,27 @@ class PDFView @JvmOverloads constructor(
         color = 0xFFFF6600.toInt()
         style = Paint.Style.STROKE
         strokeWidth = 2.5f
+    }
+
+    /** Night mode: inverts RGB channels so white pages become dark. */
+    var nightMode: Boolean = false
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    /** Paint that inverts RGB while preserving alpha — used for night mode. */
+    private val inversionPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        colorFilter = android.graphics.ColorMatrixColorFilter(
+            android.graphics.ColorMatrix(
+                floatArrayOf(
+                    -1f,  0f,  0f, 0f, 255f,
+                     0f, -1f,  0f, 0f, 255f,
+                     0f,  0f, -1f, 0f, 255f,
+                     0f,  0f,  0f, 1f,   0f
+                )
+            )
+        )
     }
 
     init {
@@ -168,7 +189,8 @@ class PDFView @JvmOverloads constructor(
         canvas.concat(transform)
 
         // Draw the page bitmap
-        canvas.drawBitmap(bitmap, 0f, 0f, bitmapPaint)
+        val paint = if (nightMode) inversionPaint else bitmapPaint
+        canvas.drawBitmap(bitmap, 0f, 0f, paint)
 
         // Draw search highlight rectangles (in PDF coordinate space)
         if (highlightRects.isNotEmpty()) {

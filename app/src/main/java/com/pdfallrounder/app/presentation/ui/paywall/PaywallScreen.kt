@@ -356,6 +356,25 @@ fun PaywallScreen(
                 Text(stringResource(R.string.restore_purchases))
             }
 
+            // 2026 Google Play Policy: in-app subscription management
+            // Opens Play Store subscription page (≤2 taps to cancel)
+            val manageSubContext = androidx.compose.ui.platform.LocalContext.current
+            TextButton(
+                onClick = {
+                    val intent = android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://play.google.com/store/account/subscriptions")
+                    )
+                    manageSubContext.startActivity(intent)
+                }
+            ) {
+                Text(
+                    stringResource(R.string.manage_subscription),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
             Text(
                 stringResource(R.string.subscription_terms),
                 style = MaterialTheme.typography.labelSmall,

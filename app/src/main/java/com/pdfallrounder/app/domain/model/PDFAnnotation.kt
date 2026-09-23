@@ -52,7 +52,7 @@ sealed class PDFAnnotation {
         override val id: Long,
         override val pageIndex: Int,
         val rect: RectF,
-        val color: Int = 0x40FFFF00.toInt(),  // semi-transparent yellow
+        val color: Int = 0x40FFFF00,  // semi-transparent yellow
         val borderColor: Int = 0xFFFFD700.toInt()
     ) : PDFAnnotation()
 
@@ -85,9 +85,23 @@ sealed class PDFAnnotation {
         override val id: Long,
         override val pageIndex: Int,
         val text: String = "DRAFT",
-        val color: Int = 0x20CCCCCC.toInt(),
+        val color: Int = 0x20CCCCCC,
         val fontSizePx: Float = 48f,
-        val rotationDegrees: Float = -45f
+        val rotationDegrees: Float = -45f,
+        /** Center X in PDF points. If 0, defaults to page center. */
+        val centerX: Float = 0f,
+        /** Center Y in PDF points. If 0, defaults to page center. */
+        val centerY: Float = 0f
+    ) : PDFAnnotation()
+
+    /**
+     * Image annotation — placed and scaled within a rectangle.
+     */
+    data class Image(
+        override val id: Long,
+        override val pageIndex: Int,
+        val bitmap: android.graphics.Bitmap,
+        val rect: RectF
     ) : PDFAnnotation()
 
 }

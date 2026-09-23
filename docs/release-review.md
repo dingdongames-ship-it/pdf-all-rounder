@@ -87,9 +87,9 @@ API 37 preview image; starter profile committed.
 | Privacy policy | ✅ | live at `https://dingdongames-ship-it.github.io/pdf-all-rounder/` |
 | Data safety | ✅ | answers drafted (`PLAY_STORE_LISTING.md` §3) |
 | Upload walkthrough | ✅ | field-by-field in `PLAY_STORE_LISTING.md` §9 |
-| **AdMob IDs** | 🔴 | **test IDs still in `AndroidManifest.xml` + `AdIds.kt` — must be real before release** |
+| **AdMob IDs** | 🟡 | **Manifest now uses Google's official test APPLICATION_ID** (`ca-app-pub-3940256099942544~3347511713`). `AdIds.kt` has production BANNER_AD_UNIT (`ca-app-pub-8970544529928890/8911252079`). Before release: swap manifest APPLICATION_ID to real production ID from AdMob console. |
 
-**Verdict: CONDITIONAL — GO once AdMob IDs are swapped and the AAB is uploaded.**
+**Verdict: CONDITIONAL — GO once manifest APPLICATION_ID is swapped to production and the AAB is uploaded.**
 
 ---
 

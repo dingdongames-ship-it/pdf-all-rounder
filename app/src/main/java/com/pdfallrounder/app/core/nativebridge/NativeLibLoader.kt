@@ -1,4 +1,4 @@
-package com.pdfallrounder.app.native
+package com.pdfallrounder.app.core.nativebridge
 
 import android.util.Log
 

@@ -1,9 +1,10 @@
 package com.pdfallrounder.app
 
 import android.app.Application
+import android.util.Log
 import com.pdfallrounder.app.data.local.db.PDFDatabase
-
-import com.pdfallrounder.app.native.NativeLibLoader
+import com.pdfallrounder.app.core.nativebridge.NativeLibLoader
+import com.pdfallrounder.app.presentation.security.SecurityGuard
 
 /**
  * Main application class for the PDF All Rounder app.
@@ -44,12 +45,29 @@ class PDFAllRounderApp : Application() {
             )
         }
         
+        // ── Security hardening ──
+        // Run all security checks early so the result is available to any
+        // component that needs it (security gate, crash analytics context).
+        if (!isRobolectric) {
+            val securityStatus = SecurityGuard.checkAll()
+            if (!BuildConfig.DEBUG && securityStatus.isCompromised) {
+                // In production: log the compromise for crash analytics
+                // and optionally block sensitive operations.
+                Log.w("PDFAllRounder", "Security compromise detected: " +
+                    "rooted=${securityStatus.isRooted}, " +
+                    "emulator=${securityStatus.isEmulator}, " +
+                    "debuggable=${securityStatus.isDebuggable}, " +
+                    "tampered=${securityStatus.isTampered}, " +
+                    "hookFramework=${securityStatus.hasHookFramework}")
+            }
+        }
+
         // Load all native libraries (OpenCV, PDFium bridge)
         if (!isRobolectric) {
             NativeLibLoader.load()
             
             // PDFium library initialisation — once per process
-            com.pdfallrounder.app.native.PDFBridge.nativeInit()
+            com.pdfallrounder.app.core.nativebridge.NativePdfBridge.nativeInitLibrary()
         }
         
         // AdMob

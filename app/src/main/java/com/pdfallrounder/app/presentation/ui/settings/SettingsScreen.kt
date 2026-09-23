@@ -45,7 +45,8 @@ fun SettingsScreen(
     onOpenPrivacy: () -> Unit,
     onOpenTerms: () -> Unit,
     onShareApp: () -> Unit,
-    onRateApp: () -> Unit
+    onRateApp: () -> Unit,
+    onDeleteData: () -> Unit = {}
 ) {
     val scrollState = rememberScrollState()
     
@@ -53,8 +54,10 @@ fun SettingsScreen(
     val notificationsEnabled by viewModel.notificationsEnabled.collectAsState()
     val securityQuestionEnabled by viewModel.securityQuestionEnabled.collectAsState()
     val biometricLockEnabled by viewModel.biometricLockEnabled.collectAsState()
+    val appLockEnabled by viewModel.appLockEnabled.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
 
     Scaffold(
         topBar = {
@@ -88,12 +91,27 @@ fun SettingsScreen(
                 SettingsItem(Icons.Default.Share, stringResource(R.string.share_app), onClick = onShareApp)
             }
 
-            // ── Main Settings Group 2 ──
+            // ── Main Settings Group 2: Security ──
             SettingsGroup {
+                SettingsSwitchItem(
+                    Icons.Default.Lock,
+                    stringResource(R.string.app_lock),
+                    appLockEnabled,
+                    stringResource(R.string.app_lock_hint),
+                    onCheckedChange = { viewModel.setAppLockEnabled(it) }
+                )
+                if (appLockEnabled) {
+                    SettingsItem(
+                        Icons.Default.Pin,
+                        stringResource(R.string.manage_pin),
+                        subtitle = if (viewModel.isPinSet()) stringResource(R.string.pin_set) else stringResource(R.string.pin_not_set),
+                        onClick = { /* PIN setup is handled by the lock screen itself */ }
+                    )
+                }
                 SettingsSwitchItem(Icons.Default.Fingerprint, stringResource(R.string.biometric_lock), biometricLockEnabled, stringResource(R.string.biometric_lock_hint), onCheckedChange = { viewModel.setBiometricLockEnabled(it) })
-                SettingsSwitchItem(Icons.Default.Lock, stringResource(R.string.security_question), securityQuestionEnabled, stringResource(R.string.security_question_hint), onCheckedChange = { viewModel.setSecurityQuestionEnabled(it) })
+                SettingsSwitchItem(Icons.Default.Shield, stringResource(R.string.security_question), securityQuestionEnabled, stringResource(R.string.security_question_hint), onCheckedChange = { viewModel.setSecurityQuestionEnabled(it) })
                 SettingsSelectorItem(Icons.Default.Palette, stringResource(R.string.theme), themeMode.name.lowercase().replaceFirstChar { it.uppercase() }, onClick = {})
-                SettingsSelectorItem(Icons.Default.Language, stringResource(R.string.language_options), "English", onClick = onOpenLanguage)
+                SettingsSelectorItem(Icons.Default.Language, stringResource(R.string.language_options), java.util.Locale.getDefault().displayLanguage.replaceFirstChar { it.uppercase() }, onClick = onOpenLanguage)
                 SettingsSelectorItem(Icons.AutoMirrored.Filled.ChromeReaderMode, stringResource(R.string.default_reader), "", onClick = {})
                 SettingsSwitchItem(Icons.Default.Notifications, stringResource(R.string.notifications), notificationsEnabled, onCheckedChange = { viewModel.setNotificationsEnabled(it) })
             }
@@ -108,6 +126,22 @@ fun SettingsScreen(
                 SettingsItem(Icons.Default.RocketLaunch, stringResource(R.string.new_version), showNewBadge = true, onClick = {})
                 SettingsItem(Icons.Default.Shield, stringResource(R.string.privacy_policy), onClick = onOpenPrivacy)
                 SettingsItem(Icons.AutoMirrored.Filled.Notes, stringResource(R.string.terms_of_use), onClick = onOpenTerms)
+            }
+
+            // ── Privacy & Data Group (Google Play compliance) ──
+            SettingsGroup {
+                SettingsItem(
+                    Icons.Default.DeleteForever,
+                    stringResource(R.string.delete_my_data),
+                    subtitle = stringResource(R.string.delete_my_data_hint),
+                    onClick = { onDeleteData() }
+                )
+                SettingsItem(
+                    Icons.Default.Description,
+                    stringResource(R.string.data_safety_info),
+                    subtitle = stringResource(R.string.data_safety_info_hint),
+                    onClick = onOpenPrivacy
+                )
             }
 
             // ── Version Info ──
@@ -176,6 +210,7 @@ fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
 fun SettingsItem(
     icon: ImageVector,
     title: String,
+    subtitle: String? = null,
     showNewBadge: Boolean = false,
     onClick: () -> Unit
 ) {
@@ -188,7 +223,12 @@ fun SettingsItem(
     ) {
         Icon(icon, null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.width(16.dp))
-        Text(title, modifier = Modifier.weight(1f), fontSize = 15.sp)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp)
+            if (subtitle != null) {
+                Text(subtitle, fontSize = 12.sp, color = Color.Gray)
+            }
+        }
         if (showNewBadge) {
             Surface(
                 color = Color.Red,

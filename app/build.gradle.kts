@@ -15,22 +15,9 @@ if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
 }
 
-// Optional Gemini API key — read from local.properties or env, never committed.
-// Used by the AI chat feature; when absent the assistant degrades to offline mode.
-fun geminiApiKey(): String {
-    val props = Properties()
-    val localProps = rootProject.file("local.properties")
-    if (localProps.exists()) {
-        localProps.inputStream().use { props.load(it) }
-    }
-    return props.getProperty("GEMINI_API_KEY")
-        ?: System.getenv("GEMINI_API_KEY")
-        ?: ""
-}
-
 // JVM toolchain — JDK 26 (installed from the extracted OpenJDK 26 folder)
 kotlin {
-    jvmToolchain(26)
+    jvmToolchain(21)
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_21)
     }
@@ -47,8 +34,8 @@ android {
         applicationId = "com.pdfallrounder.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 6
+        versionName = "1.0.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -60,9 +47,6 @@ android {
                 arguments += listOf("-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
             }
         }
-
-        // Gemini API key (optional, from local.properties / env). Empty in CI.
-        buildConfigField("String", "GEMINI_API_KEY", "\"${geminiApiKey()}\"")
     }
 
     // NDK r28 — required for 16 KB page-size compliance: r28 compiles CMake
@@ -189,6 +173,8 @@ dependencies {
 
     // ── Navigation ──
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.glance.material3)
 
     // ── DataStore ──
     implementation(libs.androidx.datastore.preferences)
@@ -226,15 +212,13 @@ dependencies {
         exclude(group = "com.google.ai.edge.litert", module = "litert-api")
     }
 
-    // ── Gemini AI ──
-    implementation(libs.google.generative.ai)
-
     // ── iText ──
     implementation(libs.itext.pdf)
 
     // ── OpenCV (Manual integration often required, but using the lib for now) ──
     implementation(libs.opencv.android)
     implementation(libs.coil.compose)
+    implementation(libs.lottie.compose)
 
     // ── ML Kit (Document scanning / OCR + on-device translation) ──
     implementation(libs.google.play.mlkit.text.recognition)
@@ -254,6 +238,8 @@ dependencies {
     implementation(libs.google.play.services.ads)
     implementation(libs.play.review.ktx)
     implementation(libs.android.installreferrer)
+    // GDPR/UMP consent SDK — required for personalized ads in EEA/UK
+    implementation(libs.user.messaging.platform)
     // On-demand module delivery (SplitInstallManager) for :features:translate
     implementation(libs.play.feature.delivery)
 

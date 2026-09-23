@@ -46,8 +46,11 @@ class BillingManager(
     var isConnected = false
         private set
 
-    /** Product details cache for the paywall price cards. */
-    val productDetails = mutableMapOf<String, ProductDetails>()
+    /** Product details cache for the paywall price cards.
+     *  Uses a synchronized map because billing callbacks run on Binder threads
+     *  while UI reads happen on the main thread. */
+    val productDetails: MutableMap<String, ProductDetails> =
+        java.util.Collections.synchronizedMap(mutableMapOf())
 
     /** Set when restore was requested before billing connected. */
     private var pendingRestore = false

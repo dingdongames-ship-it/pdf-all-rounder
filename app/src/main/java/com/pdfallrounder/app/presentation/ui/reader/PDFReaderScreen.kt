@@ -2,6 +2,7 @@ package com.pdfallrounder.app.presentation.ui.reader
 
 import com.pdfallrounder.app.R
 import com.pdfallrounder.app.features.TranslationFeatureLauncher
+import com.pdfallrounder.app.presentation.ui.components.GoToPageDialog
 
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.SuggestionChip
@@ -64,6 +65,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.TextSnippet
 import androidx.compose.material.icons.automirrored.filled.ViewSidebar
@@ -118,6 +121,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pdfallrounder.app.presentation.viewmodel.PDFReaderViewModel
 import kotlinx.coroutines.launch
 import com.pdfallrounder.app.presentation.ui.ad.AdBanner
+import com.pdfallrounder.app.presentation.ui.ad.AnchoredBottomBanner
 import androidx.compose.material.icons.automirrored.filled.Toc
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Image
@@ -182,6 +186,8 @@ fun PDFReaderScreen(
     val isExtracting by viewModel.isExtracting.collectAsState()
     var showImageExtractionDialog by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
+    var showGoToPageDialog by remember { mutableStateOf(false) }
+    var isImmersiveMode by remember { mutableStateOf(false) }
     var translateState by remember { mutableStateOf<TranslationFeatureLauncher.State?>(null) }
     val haptic = LocalHapticFeedback.current
 
@@ -303,6 +309,8 @@ fun PDFReaderScreen(
         ReaderBackground.DARK -> Color(0xFF1E1E1E)     // Dark gray
         ReaderBackground.AMOLED -> Color(0xFF000000)   // Pure black
     }
+
+    val isNightMode = readerBackground == ReaderBackground.DARK || readerBackground == ReaderBackground.AMOLED
 
     val needsPassword by viewModel.needsPassword.collectAsState()
     val passwordError by viewModel.passwordError.collectAsState()
@@ -485,6 +493,27 @@ fun PDFReaderScreen(
                                 )
 
                                 DropdownMenuItem(
+                                    text = { Text(if (isImmersiveMode) "Exit fullscreen" else stringResource(R.string.fullscreen)) },
+                                    onClick = { showMenu = false; isImmersiveMode = !isImmersiveMode },
+                                    leadingIcon = { Icon(
+                                        if (isImmersiveMode) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                                        null
+                                    ) }
+                                )
+
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.go_to_page)) },
+                                    onClick = { showMenu = false; showGoToPageDialog = true },
+                                    leadingIcon = { Icon(Icons.Default.Pageview, null) }
+                                )
+
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.print_pdf)) },
+                                    onClick = { showMenu = false; PrintPdfHelper.printPdf(context, documentPath, documentPath.substringAfterLast('/')) },
+                                    leadingIcon = { Icon(Icons.Default.Share, null) }
+                                )
+
+                                DropdownMenuItem(
                                     text = { Text(stringResource(R.string.share)) },
                                     onClick = { showMenu = false; showShareSheet = true },
                                     leadingIcon = { Icon(Icons.Default.Share, null) }
@@ -497,21 +526,10 @@ fun PDFReaderScreen(
                         titleContentColor = MaterialTheme.colorScheme.onSurface
                     )
                 )
-                
-                // Suggestive AI - Smart Action Bar
-                SmartActionBar(
-                    onAutoFill = { viewModel.autoFillForm() },
-                    isForm = hasFormFields
-                )
             }
         },
         bottomBar = {
             Column {
-                if (!isPremium) {
-                    Surface(tonalElevation = 8.dp) {
-                        AdBanner(Modifier.fillMaxWidth())
-                    }
-                }
                 // TTS mini-player (visible when speaking)
                 if (isSpeaking) {
                     TTSSpeedBar(
@@ -594,6 +612,11 @@ fun PDFReaderScreen(
                         }
                     }
                 }
+
+                // Securely anchored bottom banner: zero overlap with navigation controls
+                if (!isPremium) {
+                    AnchoredBottomBanner()
+                }
             }
         },
         modifier = modifier
@@ -653,12 +676,36 @@ fun PDFReaderScreen(
                         }
                     }
                     else -> {
+                        if (isImmersiveMode) {
+                            // Immersive reader mode — auto-hiding bars, tap-to-toggle
+                            com.pdfallrounder.app.presentation.ui.reader.ImmersiveReaderOverlay(
+                                currentPage = currentPage,
+                                totalPages = pageCount,
+                                brightness = 1f,
+                                isFullScreen = true,
+                                onBack = { isImmersiveMode = false },
+                                onBrightnessChange = { /* TODO: wire to window brightness */ },
+                                onToggleFullScreen = { isImmersiveMode = false },
+                                onPageJump = { /* TODO: wire to viewModel */ },
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                PDFPageView(
+                                    bitmap = pageBitmap,
+                                    highlightRects = searchHighlightRects,
+                                    currentHighlightIndex = currentSearchResultIdx,
+                                    onZoomChanged = { zoom -> viewModel.setZoom(zoom) },
+                                    nightMode = isNightMode,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        } else {
                         Box(modifier = Modifier.fillMaxSize()) {
                             PDFPageView(
                                 bitmap = pageBitmap,
                                 highlightRects = searchHighlightRects,
                                 currentHighlightIndex = currentSearchResultIdx,
                                 onZoomChanged = { zoom -> viewModel.setZoom(zoom) },
+                                nightMode = isNightMode,
                                 modifier = Modifier.fillMaxSize()
                             )
 
@@ -706,6 +753,7 @@ fun PDFReaderScreen(
                                 }
                             }
                         }
+                        } // end else (non-immersive mode)
                     }
                 }
             }
@@ -745,6 +793,18 @@ fun PDFReaderScreen(
                 MetadataDialog(
                     metadata = currentMetadata,
                     onDismiss = { showMetadataDialog = false }
+                )
+            }
+
+            if (showGoToPageDialog && pageCount > 0) {
+                GoToPageDialog(
+                    totalPages = pageCount,
+                    currentPage = currentPage,
+                    onDismiss = { showGoToPageDialog = false },
+                    onGoToPage = { page ->
+                        viewModel.goToPage(page)
+                        showGoToPageDialog = false
+                    }
                 )
             }
 
@@ -1789,46 +1849,12 @@ private fun StatRow(label: String, value: String) {
 }
 
 @Composable
-private fun SmartActionBar(
-    onAutoFill: () -> Unit,
-    isForm: Boolean
-) {
-    // Only the AI Auto-Fill action is wired today; the Sign / Translate
-    // suggestions are not implemented as in-reader actions, so the bar
-    // shows no dead chips.
-    if (!isForm) return
-
-    Surface(
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(stringResource(R.string.suggestions), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item {
-                    SuggestionChip(
-                        onClick = onAutoFill,
-                        label = { Text(stringResource(R.string.ai_auto_fill)) },
-                        icon = { Icon(Icons.Default.AutoAwesome, null, Modifier.size(14.dp)) }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun PDFPageView(
     bitmap: Bitmap?,
     highlightRects: List<android.graphics.RectF> = emptyList(),
     currentHighlightIndex: Int = -1,
     onZoomChanged: (Float) -> Unit,
+    nightMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     if (bitmap == null) return
@@ -1840,6 +1866,7 @@ private fun PDFPageView(
                 this.highlightRects = highlightRects
                 this.currentHighlightIndex = currentHighlightIndex
                 this.onZoomChanged = { zoom -> onZoomChanged(zoom) }
+                this.nightMode = nightMode
             }
         },
         update = { view ->
@@ -1847,6 +1874,7 @@ private fun PDFPageView(
             view.highlightRects = highlightRects
             view.currentHighlightIndex = currentHighlightIndex
             view.onZoomChanged = { zoom -> onZoomChanged(zoom) }
+            view.nightMode = nightMode
         },
         modifier = modifier
     )

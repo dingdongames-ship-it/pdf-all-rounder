@@ -26,7 +26,7 @@ import org.robolectric.annotation.Config
  * transitions, not just compilation.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = PDFAllRounderApp::class)
+@Config(sdk = [34], application = PDFAllRounderApp::class, qualifiers = "w400dp-h1200dp")
 class BehavioralFixesTest {
 
     @get:Rule
@@ -55,6 +55,7 @@ class BehavioralFixesTest {
             composeTestRule.onAllNodesWithText("Tools", ignoreCase = true).fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.onNodeWithText("Tools", ignoreCase = true).performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.waitUntil(timeoutMillis = 10_000) {
             composeTestRule.onAllNodesWithText("Merge PDF", ignoreCase = true).fetchSemanticsNodes().isNotEmpty()
         }

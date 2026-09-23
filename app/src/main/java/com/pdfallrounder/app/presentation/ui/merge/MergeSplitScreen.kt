@@ -42,6 +42,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -56,10 +57,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.pdfallrounder.app.data.document.SafePath
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pdfallrounder.app.domain.model.PDFDocument
 import com.pdfallrounder.app.presentation.viewmodel.MergeSplitTab
@@ -71,14 +75,19 @@ import java.io.File
 @Composable
 fun MergeSplitScreen(
     onBack: () -> Unit,
+    onPdfCreated: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     initialTab: MergeSplitTab = MergeSplitTab.MERGE,
     isPremium: Boolean = true,
     onUpgrade: () -> Unit = {},
-    viewModel: MergeSplitViewModel = viewModel()
+    viewModel: MergeSplitViewModel = viewModel(
+        factory = MergeSplitViewModel.Factory
+    )
 ) {
     val state by viewModel.uiState.collectAsState()
-    val documents by viewModel.allDocuments.collectAsState()
+    val allDocs by viewModel.allDocuments.collectAsState()
+    // Filter to PDF files only for merge operations
+    val documents = allDocs.filter { it.path.endsWith(".pdf", ignoreCase = true) }
 
     // Preselect the tab the tool was opened from (Merge PDF vs Split PDF).
     // Re-runs on each entry because the ViewModel is activity-scoped and
@@ -124,8 +133,8 @@ fun MergeSplitScreen(
 
             // Content
             when (state.activeTab) {
-                MergeSplitTab.MERGE -> MergeTab(state, documents, viewModel, isPremium, onUpgrade)
-                MergeSplitTab.SPLIT -> SplitTab(state, viewModel, isPremium, onUpgrade)
+                MergeSplitTab.MERGE -> MergeTab(state, documents, viewModel, isPremium, onUpgrade, onPdfCreated)
+                MergeSplitTab.SPLIT -> SplitTab(state, viewModel, isPremium, onUpgrade, onPdfCreated)
             }
         }
     }
@@ -141,7 +150,8 @@ private fun MergeTab(
     documents: List<PDFDocument>,
     viewModel: MergeSplitViewModel,
     isPremium: Boolean,
-    onUpgrade: () -> Unit
+    onUpgrade: () -> Unit,
+    onPdfCreated: (String) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -153,6 +163,7 @@ private fun MergeTab(
     LaunchedEffect(state.isMerging) {
         if (prevMerging && !state.isMerging) {
             mergeConfirmation.emitOnSuccess(state.mergeSucceeded)
+            if (state.mergeSucceeded) onPdfCreated(state.mergeOutputPath)
         }
         prevMerging = state.isMerging
     }
@@ -240,12 +251,15 @@ private fun MergeTab(
         val fileName = remember(state.selectedDocPaths) {
             if (state.selectedDocPaths.size >= 2) {
                 val first = File(state.selectedDocPaths.first()).nameWithoutExtension
-                "${first}_merged.pdf"
+                // SECURITY (CWE-22): Sanitize filename from user-controlled path.
+                val safeFirst = SafePath.sanitizeFileName(first).ifBlank { "merged" }
+                "${safeFirst}_merged.pdf"
             } else "merged.pdf"
         }
         val defaultOutput = remember(state.selectedDocPaths) {
             if (state.selectedDocPaths.isNotEmpty()) {
-                (File(state.selectedDocPaths.first()).parent ?: "") + "/$fileName"
+                val parentDir = File(state.selectedDocPaths.first()).parent ?: ""
+                SafePath.sanitizeOutputPath(fileName, File(parentDir))
             } else ""
         }
 
@@ -255,7 +269,11 @@ private fun MergeTab(
 
         OutlinedTextField(
             value = state.mergeOutputPath,
-            onValueChange = { viewModel.setMergeOutputPath(it) },
+            onValueChange = {
+                // SECURITY: Sanitize user-edited output path to prevent traversal.
+                val sanitized = SafePath.sanitizeOutputPath(it, context.cacheDir)
+                viewModel.setMergeOutputPath(sanitized)
+            },
             label = { Text(stringResource(R.string.output_path)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
@@ -294,15 +312,19 @@ private fun MergeTab(
 
         // Result message
         if (state.mergeResult.isNotBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = state.mergeResult,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (state.mergeResult.startsWith("Merge failed"))
-                    MaterialTheme.colorScheme.error
-                else
-                    MaterialTheme.colorScheme.primary
-            )
+            Spacer(Modifier.height(12.dp))
+            Surface(
+                color = if (state.mergeSucceeded) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = state.mergeResult,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (state.mergeSucceeded) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
         }
     }
 }
@@ -317,7 +339,8 @@ private fun SplitTab(
     state: com.pdfallrounder.app.presentation.viewmodel.MergeSplitUiState,
     viewModel: MergeSplitViewModel,
     isPremium: Boolean,
-    onUpgrade: () -> Unit
+    onUpgrade: () -> Unit,
+    onPdfCreated: (String) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     val splitConfirmation = remember { HapticConfirmation(haptic) }
@@ -329,6 +352,7 @@ private fun SplitTab(
     LaunchedEffect(state.isSplitting) {
         if (prevSplitting && !state.isSplitting) {
             splitConfirmation.emitOnSuccess(state.splitSucceeded)
+            if (state.splitSucceeded) onPdfCreated("") // output path not single for split
         }
         prevSplitting = state.isSplitting
     }
@@ -448,15 +472,19 @@ private fun SplitTab(
 
         // Result message
         if (state.splitResult.isNotBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = state.splitResult,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (state.splitResult.startsWith("Split failed"))
-                    MaterialTheme.colorScheme.error
-                else
-                    MaterialTheme.colorScheme.primary
-            )
+            Spacer(Modifier.height(12.dp))
+            Surface(
+                color = if (state.splitSucceeded) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = state.splitResult,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (state.splitSucceeded) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
         }
     }
 }

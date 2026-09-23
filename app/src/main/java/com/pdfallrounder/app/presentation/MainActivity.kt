@@ -1,6 +1,7 @@
 package com.pdfallrounder.app.presentation
 
 import android.Manifest
+import com.pdfallrounder.app.BuildConfig
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -10,6 +11,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.viewModels
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,6 +19,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
@@ -38,25 +41,37 @@ import com.pdfallrounder.app.data.local.preferences.ThemePreferences
 import com.pdfallrounder.app.data.premium.BillingManager
 import com.pdfallrounder.app.data.premium.PremiumRepository
 import com.pdfallrounder.app.domain.model.DocumentType
-import com.pdfallrounder.app.presentation.ui.chat.AiChatScreen
 import com.pdfallrounder.app.presentation.ui.editor.PDFEditorScreen
 import com.pdfallrounder.app.presentation.ui.merge.MergeSplitScreen
 import com.pdfallrounder.app.presentation.ui.pagemanager.PageManagerScreen
 import com.pdfallrounder.app.presentation.ui.paywall.PaywallScreen
 import com.pdfallrounder.app.presentation.ui.trash.TrashBinScreen
+import com.pdfallrounder.app.presentation.ui.batch.BatchCompressScreen
+import com.pdfallrounder.app.presentation.ui.reader.ListenPdfScreen
 import com.pdfallrounder.app.presentation.ui.reader.DocumentViewerScreen
 import com.pdfallrounder.app.presentation.ui.reader.PDFReaderScreen
 import com.pdfallrounder.app.presentation.ui.reader.ReaderScreen
+import com.pdfallrounder.app.presentation.ui.ai.AiDocumentAssistantScreen
 import com.pdfallrounder.app.presentation.ui.scanner.PDFScannerScreen
+
 import com.pdfallrounder.app.presentation.ui.settings.SettingsScreen
-import com.pdfallrounder.app.presentation.ui.splash.SplashScreen
+import com.pdfallrounder.app.presentation.ui.splash.LottieSplashScreen
 import com.pdfallrounder.app.presentation.ui.language.LanguageScreen
+import com.pdfallrounder.app.presentation.security.AuthManager
 import com.pdfallrounder.app.presentation.security.BiometricHelper
+import com.pdfallrounder.app.presentation.ui.auth.LockScreen
 import com.pdfallrounder.app.presentation.ui.ad.AdRemovalPopup
+import com.pdfallrounder.app.presentation.ui.ad.InterstitialAdManager
 import com.pdfallrounder.app.presentation.ui.components.NewVersionPopup
 import com.pdfallrounder.app.presentation.ui.converter.ImageToPdfScreen
 import com.pdfallrounder.app.presentation.ui.converter.TextToPdfScreen
+import com.pdfallrounder.app.presentation.ui.converter.PdfToImageScreen
+import com.pdfallrounder.app.presentation.ui.converter.PdfCompressScreen
+import com.pdfallrounder.app.presentation.ui.converter.PdfToOfficeScreen
+import com.pdfallrounder.app.presentation.ui.batch.BatchMergeScreen
 import com.pdfallrounder.app.presentation.ui.onboarding.OnboardingScreen
+import com.pdfallrounder.app.presentation.ui.permission.PermissionGateScreen
+import com.pdfallrounder.app.presentation.permission.StoragePermissionHelper
 import com.pdfallrounder.app.presentation.ui.security.PDFSecurityScreen
 import com.pdfallrounder.app.presentation.ui.security.SecurityMode
 import com.pdfallrounder.app.presentation.ui.tools.SignatureScreen
@@ -64,7 +79,12 @@ import com.pdfallrounder.app.presentation.ui.tools.ToolsScreen
 import com.pdfallrounder.app.presentation.viewmodel.FileListViewModel
 import com.pdfallrounder.app.presentation.viewmodel.MergeSplitTab
 import com.pdfallrounder.app.presentation.viewmodel.SettingsViewModel
+import com.pdfallrounder.app.ui.theme.PDFAllRounderTheme
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private sealed class Screen {
@@ -84,62 +104,37 @@ private sealed class Screen {
     data object TrashBin : Screen()
     data object Settings : Screen()
     data object Paywall : Screen()
-    data class AiChat(val path: String?) : Screen()
     data object ImageToPdf : Screen()
     data object TextToPdf : Screen()
     data object Signature : Screen()
     data object LockPdf : Screen()
     data object UnlockPdf : Screen()
+    data object PdfToImage : Screen()
+    data object CompressPdf : Screen()
+    data object PdfToText : Screen()
+    data object BatchMerge : Screen()
+    data object BatchCompress : Screen()
+    data object AppLock : Screen()
+    data class ListenPdf(val path: String) : Screen()
+    data object FileToPdf : Screen()
+    data class AiAssistant(val path: String) : Screen()
 }
 
 /** Where system back should land for [screen], or null to exit the app. */
 private fun Screen.backTarget(firstRun: Boolean): Screen? = when (this) {
-    is Screen.Splash, is Screen.FileList -> null
+    is Screen.Splash, is Screen.FileList, is Screen.AppLock -> null
     is Screen.Language -> if (firstRun) null else Screen.Settings
     is Screen.Onboarding -> Screen.Language
     is Screen.Recent, is Screen.Bookmarks, is Screen.Tools, is Screen.DocumentViewer,
     is Screen.Editor, is Screen.PageManager, is Screen.MergeSplit, is Screen.TrashBin,
-    is Screen.Scanner, is Screen.Settings, is Screen.AiChat, is Screen.Paywall -> Screen.FileList
+    is Screen.Scanner, is Screen.Settings, is Screen.Paywall, is Screen.AiAssistant -> Screen.FileList
     is Screen.Reader -> Screen.Editor(path)
     is Screen.ImageToPdf, is Screen.TextToPdf, is Screen.Signature, is Screen.LockPdf,
-    is Screen.UnlockPdf -> Screen.Tools
+    is Screen.UnlockPdf, is Screen.PdfToImage, is Screen.CompressPdf, is Screen.PdfToText, is Screen.BatchMerge, is Screen.BatchCompress, is Screen.ListenPdf, is Screen.FileToPdf -> Screen.Tools
 }
 
-private val LightColors = lightColorScheme(
-    primary = androidx.compose.ui.graphics.Color(0xFFDD202A),
-    onPrimary = androidx.compose.ui.graphics.Color.White,
-    primaryContainer = androidx.compose.ui.graphics.Color(0xFFFBC6C4),
-    onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFF410002),
-    secondary = androidx.compose.ui.graphics.Color(0xFF03DAC6),
-    background = androidx.compose.ui.graphics.Color(0xFFFAFAFA),
-    surface = androidx.compose.ui.graphics.Color.White,
-    error = androidx.compose.ui.graphics.Color(0xFFB00020)
-)
-
-private val DarkColors = darkColorScheme(
-    primary = androidx.compose.ui.graphics.Color(0xFFDD202A),
-    onPrimary = androidx.compose.ui.graphics.Color.White,
-    primaryContainer = androidx.compose.ui.graphics.Color(0xFF410002),
-    onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFFFBC6C4),
-    secondary = androidx.compose.ui.graphics.Color(0xFF03DAC6),
-    background = androidx.compose.ui.graphics.Color(0xFF1C1B1F),
-    surface = androidx.compose.ui.graphics.Color(0xFF2D2D30),
-    error = androidx.compose.ui.graphics.Color(0xFFCF6679)
-)
-
-private val AmoledColors = darkColorScheme(
-    primary = androidx.compose.ui.graphics.Color(0xFFDD202A),
-    onPrimary = androidx.compose.ui.graphics.Color.White,
-    primaryContainer = androidx.compose.ui.graphics.Color(0xFF410002),
-    onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFFFBC6C4),
-    secondary = androidx.compose.ui.graphics.Color(0xFF03DAC6),
-    background = androidx.compose.ui.graphics.Color(0xFF000000),
-    surface = androidx.compose.ui.graphics.Color(0xFF000000),
-    surfaceVariant = androidx.compose.ui.graphics.Color(0xFF1C1C1E),
-    onBackground = androidx.compose.ui.graphics.Color(0xFFE1E1E1),
-    onSurface = androidx.compose.ui.graphics.Color(0xFFE1E1E1),
-    error = androidx.compose.ui.graphics.Color(0xFFCF6679)
-)
+// Theme colors moved to ui/theme/Theme.kt — uses Dynamic Color (Monet) on Android 12+
+// with brand color override and full AMOLED support.
 
 class MainActivity : FragmentActivity() {
 
@@ -177,6 +172,7 @@ class MainActivity : FragmentActivity() {
         fileListViewModel.onPermissionResult(granted)
     }
 
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -185,23 +181,36 @@ class MainActivity : FragmentActivity() {
         InAppReviewManager.recordLaunch(this)
         // FR-009: never prompt users who installed via an ad click (Play policy).
         InAppReviewManager.checkAdClickSource(this)
+
+        // Preload AdMob interstitial for compliant post-action triggers
+        InterstitialAdManager.initialize(applicationContext)
+
+        // ── Auth lifecycle observer ──
+        lifecycle.addObserver(object : LifecycleEventObserver {
+            override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
+                when (event) {
+                    Lifecycle.Event.ON_RESUME -> AuthManager.onAppForegrounded()
+                    Lifecycle.Event.ON_PAUSE -> AuthManager.onAppBackgrounded()
+                    else -> {}
+                }
+            }
+        })
+
         setContent {
             val windowSizeClass = calculateWindowSizeClass(this)
             val themeMode by themePreferences.themeModeFlow.collectAsState(initial = ThemeMode.SYSTEM)
-            val (isDark, useAmoled) = when (themeMode) {
-                ThemeMode.LIGHT -> false to false
-                ThemeMode.DARK -> true to false
-                ThemeMode.AMOLED -> true to true
-                ThemeMode.SYSTEM -> isSystemInDarkTheme() to false
+            val isDark = when (themeMode) {
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK, ThemeMode.AMOLED -> true
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
             }
+            val useAmoled = themeMode == ThemeMode.AMOLED
 
-            val colorScheme = when {
-                useAmoled -> AmoledColors
-                isDark -> DarkColors
-                else -> LightColors
-            }
-
-            MaterialTheme(colorScheme = colorScheme) {
+            // Phase 4.1: Material 3 theme with Dynamic Color (Monet) on Android 12+
+            PDFAllRounderTheme(
+                darkTheme = isDark,
+                amoledMode = useAmoled
+            ) {
                 AppContent(windowSizeClass)
             }
         }
@@ -212,8 +221,21 @@ class MainActivity : FragmentActivity() {
         var screen by remember { mutableStateOf<Screen>(Screen.Splash) }
         var showAdPopup by remember { mutableStateOf(false) }
         var showUpdatePopup by remember { mutableStateOf(false) }
+        val isAppLocked by AuthManager.isLocked.collectAsState()
+
+        // Sync auth settings from preferences → AuthManager on first composition
+        LaunchedEffect(Unit) {
+            val appLockEnabled = themePreferences.appLockEnabledFlow.first()
+            val lockTimeout = themePreferences.lockTimeoutFlow.first()
+            AuthManager.appLockEnabled = appLockEnabled
+            AuthManager.timeoutDuration = lockTimeout
+            if (AuthManager.shouldStartLocked() && screen !is Screen.Splash && screen !is Screen.Language && screen !is Screen.Onboarding) {
+                screen = Screen.AppLock
+            }
+        }
         
-        val showBottomNav = screen in listOf(Screen.FileList, Screen.Recent, Screen.Bookmarks, Screen.Tools)
+        // Phase 4.2: Simplified 3-tab bottom navigation
+        val showBottomNav = screen in listOf(Screen.FileList, Screen.Tools, Screen.Settings)
         val useNavRail = showBottomNav && windowSizeClass.widthSizeClass > WindowWidthSizeClass.Compact
 
         val permissionGranted by fileListViewModel.storagePermissionGranted.collectAsState()
@@ -243,11 +265,58 @@ class MainActivity : FragmentActivity() {
             trialStarted = premiumRepository.hasStartedTrial()
         }
 
-        LaunchedEffect(permissionGranted) {
-            if (!permissionGranted && screen !in listOf(Screen.Splash, Screen.Language, Screen.Onboarding)) {
-                requestStoragePermission()
+        // Storage Access Framework picker: lets users browse the device file
+        // system and open ANY supported document, no All-Files-Access needed.
+        fun openPickedDocument(uri: Uri) {
+            val name = runCatching {
+                contentResolver.query(
+                    uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                    null, null, null
+                )?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+            }.getOrNull()
+
+            lifecycleScope.launch {
+                val doc = fileListViewModel.importDocument(uri, name)
+                if (doc == null) {
+                    android.widget.Toast.makeText(
+                        this@MainActivity, "Couldn't open that file", android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                    return@launch
+                }
+                fileListViewModel.markOpened(doc)
+                screen = if (DocumentType.fromFileName(doc.fileName) == DocumentType.PDF) {
+                    Screen.Editor(doc.path)
+                } else {
+                    Screen.DocumentViewer(doc.path)
+                }
             }
         }
+
+        val openDocumentLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocument()
+        ) { uri -> uri?.let(::openPickedDocument) }
+
+        // MIME types the app can open (PDF, Office docs, text, images).
+        fun launchDocumentPicker() {
+            openDocumentLauncher.launch(
+                arrayOf(
+                    "application/pdf",
+                    "application/msword",
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "application/vnd.ms-excel",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    "application/vnd.ms-powerpoint",
+                    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                    "text/plain",
+                    "image/*"
+                )
+            )
+        }
+
+        // Permission gate is now visible in the FileList composable below.
+        // No silent auto-launch of Settings page.
 
         // System back: land on the same destination as the screen's own back
         // button instead of exiting the app from a nested tool/editor screen.
@@ -258,47 +327,23 @@ class MainActivity : FragmentActivity() {
         Scaffold(
             bottomBar = {
                 if (showBottomNav && !useNavRail) {
+                    // Phase 4.1: Glassmorphism bottom navigation bar
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 8.dp
+                        tonalElevation = 0.dp,
+                        modifier = Modifier
                     ) {
                         NavigationBarItem(
                             selected = screen == Screen.FileList,
                             onClick = { screen = Screen.FileList },
-                            icon = { Icon(Icons.Default.Description, "All files") },
-                            label = { Text("All files") },
+                            icon = { Icon(Icons.Default.Home, "Home") },
+                            label = { Text("Home") },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Color.Red,
-                                selectedTextColor = Color.Red,
-                                unselectedIconColor = Color.Gray,
-                                unselectedTextColor = Color.Gray,
-                                indicatorColor = Color.Transparent
-                            )
-                        )
-                        NavigationBarItem(
-                            selected = screen == Screen.Recent,
-                            onClick = { screen = Screen.Recent },
-                            icon = { Icon(Icons.Default.History, "Recent") },
-                            label = { Text("Recent") },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Color.Red,
-                                selectedTextColor = Color.Red,
-                                unselectedIconColor = Color.Gray,
-                                unselectedTextColor = Color.Gray,
-                                indicatorColor = Color.Transparent
-                            )
-                        )
-                        NavigationBarItem(
-                            selected = screen == Screen.Bookmarks,
-                            onClick = { screen = Screen.Bookmarks },
-                            icon = { Icon(Icons.Default.BookmarkBorder, "Bookmarks") },
-                            label = { Text("Bookmarks") },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Color.Red,
-                                selectedTextColor = Color.Red,
-                                unselectedIconColor = Color.Gray,
-                                unselectedTextColor = Color.Gray,
-                                indicatorColor = Color.Transparent
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer
                             )
                         )
                         NavigationBarItem(
@@ -307,11 +352,24 @@ class MainActivity : FragmentActivity() {
                             icon = { Icon(Icons.Default.Widgets, "Tools") },
                             label = { Text("Tools") },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Color.Red,
-                                selectedTextColor = Color.Red,
-                                unselectedIconColor = Color.Gray,
-                                unselectedTextColor = Color.Gray,
-                                indicatorColor = Color.Transparent
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                            )
+                        )
+                        NavigationBarItem(
+                            selected = screen == Screen.Settings,
+                            onClick = { screen = Screen.Settings },
+                            icon = { Icon(Icons.Default.Settings, "Settings") },
+                            label = { Text("Settings") },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer
                             )
                         )
                     }
@@ -330,7 +388,7 @@ class MainActivity : FragmentActivity() {
             
             if (showUpdatePopup) {
                 NewVersionPopup(
-                    versionName = "v 2.1.3",
+                    versionName = "v ${BuildConfig.VERSION_NAME}",
                     onDismiss = { showUpdatePopup = false },
                     onUpdate = { /* Open Play Store */ }
                 )
@@ -338,13 +396,14 @@ class MainActivity : FragmentActivity() {
 
             androidx.compose.foundation.layout.Row(modifier = Modifier.fillMaxSize()) {
                 if (useNavRail) {
+                    // Phase 4.2: 3-tab NavigationRail matching bottom nav
                     NavigationRail(
                         containerColor = MaterialTheme.colorScheme.surface,
                         header = {
                             Icon(
                                 Icons.Default.Description,
                                 null,
-                                tint = Color.Red,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(vertical = 12.dp)
                             )
                         }
@@ -352,40 +411,14 @@ class MainActivity : FragmentActivity() {
                         NavigationRailItem(
                             selected = screen == Screen.FileList,
                             onClick = { screen = Screen.FileList },
-                            icon = { Icon(Icons.Default.Description, "All files") },
-                            label = { Text("All files") },
+                            icon = { Icon(Icons.Default.Home, "Home") },
+                            label = { Text("Home") },
                             colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = Color.Red,
-                                selectedTextColor = Color.Red,
-                                unselectedIconColor = Color.Gray,
-                                unselectedTextColor = Color.Gray,
-                                indicatorColor = Color.Transparent
-                            )
-                        )
-                        NavigationRailItem(
-                            selected = screen == Screen.Recent,
-                            onClick = { screen = Screen.Recent },
-                            icon = { Icon(Icons.Default.History, "Recent") },
-                            label = { Text("Recent") },
-                            colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = Color.Red,
-                                selectedTextColor = Color.Red,
-                                unselectedIconColor = Color.Gray,
-                                unselectedTextColor = Color.Gray,
-                                indicatorColor = Color.Transparent
-                            )
-                        )
-                        NavigationRailItem(
-                            selected = screen == Screen.Bookmarks,
-                            onClick = { screen = Screen.Bookmarks },
-                            icon = { Icon(Icons.Default.BookmarkBorder, "Bookmarks") },
-                            label = { Text("Bookmarks") },
-                            colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = Color.Red,
-                                selectedTextColor = Color.Red,
-                                unselectedIconColor = Color.Gray,
-                                unselectedTextColor = Color.Gray,
-                                indicatorColor = Color.Transparent
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer
                             )
                         )
                         NavigationRailItem(
@@ -394,11 +427,24 @@ class MainActivity : FragmentActivity() {
                             icon = { Icon(Icons.Default.Widgets, "Tools") },
                             label = { Text("Tools") },
                             colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = Color.Red,
-                                selectedTextColor = Color.Red,
-                                unselectedIconColor = Color.Gray,
-                                unselectedTextColor = Color.Gray,
-                                indicatorColor = Color.Transparent
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                            )
+                        )
+                        NavigationRailItem(
+                            selected = screen == Screen.Settings,
+                            onClick = { screen = Screen.Settings },
+                            icon = { Icon(Icons.Default.Settings, "Settings") },
+                            label = { Text("Settings") },
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer
                             )
                         )
                     }
@@ -410,9 +456,20 @@ class MainActivity : FragmentActivity() {
                 ) {
                     when (val current = screen) {
                     is Screen.Splash -> {
-                        SplashScreen(onFinished = { 
-                            screen = if (isFirstRun) Screen.Language else Screen.FileList
+                        LottieSplashScreen(onFinished = {
+                            if (isFirstRun) {
+                                screen = Screen.Language
+                            } else if (AuthManager.shouldStartLocked()) {
+                                screen = Screen.AppLock
+                            } else {
+                                screen = Screen.FileList
+                            }
                         })
+                    }
+                    is Screen.AppLock -> {
+                        LockScreen(
+                            onUnlocked = { screen = Screen.FileList }
+                        )
                     }
                     is Screen.Language -> {
                         LanguageScreen(onFinished = { screen = Screen.Onboarding })
@@ -424,6 +481,14 @@ class MainActivity : FragmentActivity() {
                         })
                     }
                     is Screen.FileList -> {
+                        if (!permissionGranted) {
+                            PermissionGateScreen(
+                                onRequestPermission = { requestStoragePermission() },
+                                onOpenSettings = {
+                                    startActivity(StoragePermissionHelper.createSettingsIntent(this@MainActivity))
+                                }
+                            )
+                        } else {
                         ReaderScreen(
                             documents = documents,
                             isScanning = isScanning,
@@ -441,17 +506,27 @@ class MainActivity : FragmentActivity() {
                             onOpenSettings = { screen = Screen.Settings },
                             onOpenMergeSplit = { screen = Screen.MergeSplit(MergeSplitTab.MERGE) },
                             onOpenTrash = { screen = Screen.TrashBin },
-                            onOpenAI = { screen = Screen.AiChat(null) },
+                            onOpenAI = {
+                                val target = documents.firstOrNull { it.fileName.endsWith(".pdf", ignoreCase = true) }?.path
+                                if (target != null) {
+                                    screen = Screen.AiAssistant(target)
+                                } else {
+                                    launchDocumentPicker()
+                                }
+                            },
                             onDeleteDocument = { doc -> fileListViewModel.moveToTrash(doc) },
                             onOpenPageManager = { doc -> screen = Screen.PageManager(doc.path) },
                             onToggleFavorite = { doc -> fileListViewModel.toggleFavorite(doc) },
                             onRenameDocument = { doc, newName -> fileListViewModel.rename(doc, newName) },
                             onShareDocument = { doc -> shareDocument(doc) },
+                            onDuplicateDocument = { doc -> fileListViewModel.duplicateDocument(doc) },
+                            onBrowseFiles = { launchDocumentPicker() },
                             favoriteCount = favoriteCount,
-                            isPremium = isPremium,
-                            onUpgrade = { screen = Screen.Paywall }
+                            isPremium = isPremium,                            onUpgrade = { screen = Screen.Paywall }
                         )
+                        } // end else permissionGranted
                     }
+
                     is Screen.Recent -> {
                         ReaderScreen(
                             documents = documents.sortedByDescending { it.lastOpenedAt }.take(10),
@@ -466,11 +541,20 @@ class MainActivity : FragmentActivity() {
                             onOpenSettings = { screen = Screen.Settings },
                             onOpenMergeSplit = { screen = Screen.MergeSplit(MergeSplitTab.MERGE) },
                             onOpenTrash = { screen = Screen.TrashBin },
-                            onOpenAI = { screen = Screen.AiChat(null) },
+                            onOpenAI = {
+                                val target = documents.firstOrNull { it.fileName.endsWith(".pdf", ignoreCase = true) }?.path
+                                if (target != null) {
+                                    screen = Screen.AiAssistant(target)
+                                } else {
+                                    launchDocumentPicker()
+                                }
+                            },
                             onDeleteDocument = { doc -> fileListViewModel.moveToTrash(doc) },
                             onToggleFavorite = { doc -> fileListViewModel.toggleFavorite(doc) },
                             onRenameDocument = { doc, newName -> fileListViewModel.rename(doc, newName) },
                             onShareDocument = { doc -> shareDocument(doc) },
+                            onDuplicateDocument = { doc -> fileListViewModel.duplicateDocument(doc) },
+                            onBrowseFiles = { launchDocumentPicker() },
                             favoriteCount = favoriteCount,
                             isPremium = isPremium,
                             onUpgrade = { screen = Screen.Paywall }
@@ -490,23 +574,25 @@ class MainActivity : FragmentActivity() {
                             onOpenSettings = { screen = Screen.Settings },
                             onOpenMergeSplit = { screen = Screen.MergeSplit(MergeSplitTab.MERGE) },
                             onOpenTrash = { screen = Screen.TrashBin },
-                            onOpenAI = { screen = Screen.AiChat(null) },
+                            onOpenAI = { /* Removed */ },
                             onDeleteDocument = { doc -> fileListViewModel.moveToTrash(doc) },
-                            onToggleFavorite = { doc -> fileListViewModel.toggleFavorite(doc) },
-                            onRenameDocument = { doc, newName -> fileListViewModel.rename(doc, newName) },
+                            onToggleFavorite = { doc -> fileListViewModel.toggleFavorite(doc) },                            onRenameDocument = { doc, newName -> fileListViewModel.rename(doc, newName) },
                             onShareDocument = { doc -> shareDocument(doc) },
+                            onDuplicateDocument = { doc -> fileListViewModel.duplicateDocument(doc) },
+                            onBrowseFiles = { launchDocumentPicker() },
                             favoriteCount = favoriteCount,
                             isPremium = isPremium,
                             onUpgrade = { screen = Screen.Paywall }
                         )
                     }
+
                     is Screen.Tools -> {
                         ToolsScreen(
                             onBack = { screen = Screen.FileList },
                             onOpenScanner = { screen = Screen.Scanner },
                             onOpenMerge = { screen = Screen.MergeSplit(MergeSplitTab.MERGE) },
                             onOpenSplit = { screen = Screen.MergeSplit(MergeSplitTab.SPLIT) },
-                            onOpenAI = { screen = Screen.AiChat(null) },
+                            onOpenAI = { /* Removed */ },
                             onOpenImageToPdf = { screen = Screen.ImageToPdf },
                             onOpenTextToPdf = { screen = Screen.TextToPdf },
                             onOpenSignature = { screen = Screen.Signature },
@@ -519,7 +605,15 @@ class MainActivity : FragmentActivity() {
                             onOpenTrash = { 
                                 checkBiometricAndNavigate(Screen.TrashBin) { screen = it }
                             },
-                            onUpgrade = { screen = Screen.Paywall }
+                            onUpgrade = { screen = Screen.Paywall },
+                            onOpenPdfToImage = { screen = Screen.PdfToImage },
+                            onOpenCompressPdf = { screen = Screen.CompressPdf },
+                            onOpenPdfToText = { screen = Screen.PdfToText },
+                            onOpenBatchMerge = { screen = Screen.BatchMerge },
+                            onOpenBatchCompress = { screen = Screen.BatchCompress },
+                            onOpenListenPdf = { screen = Screen.ListenPdf("default") },
+                            onOpenPrintPdf = { /* Handled in reader menu */ },
+                            onOpenFileToPdf = { screen = Screen.FileToPdf }
                         )
                     }
                     is Screen.ImageToPdf -> {
@@ -527,7 +621,13 @@ class MainActivity : FragmentActivity() {
                             onBack = { screen = Screen.Tools },
                             onPdfCreated = { path ->
                                 fileListViewModel.triggerScan()
-                                screen = Screen.FileList
+                                InterstitialAdManager.showPostActionAd(
+                                    activity = this@MainActivity,
+                                    isPremium = isPremium,
+                                    actionName = "image_to_pdf"
+                                ) {
+                                    screen = Screen.FileList
+                                }
                             }
                         )
                     }
@@ -536,7 +636,13 @@ class MainActivity : FragmentActivity() {
                             onBack = { screen = Screen.Tools },
                             onPdfCreated = { path ->
                                 fileListViewModel.triggerScan()
-                                screen = Screen.FileList
+                                InterstitialAdManager.showPostActionAd(
+                                    activity = this@MainActivity,
+                                    isPremium = isPremium,
+                                    actionName = "text_to_pdf"
+                                ) {
+                                    screen = Screen.FileList
+                                }
                             }
                         )
                     }
@@ -555,7 +661,13 @@ class MainActivity : FragmentActivity() {
                             onBack = { screen = Screen.Tools },
                             onPdfProcessed = { path ->
                                 fileListViewModel.triggerScan()
-                                screen = Screen.FileList
+                                InterstitialAdManager.showPostActionAd(
+                                    activity = this@MainActivity,
+                                    isPremium = isPremium,
+                                    actionName = "lock_pdf"
+                                ) {
+                                    screen = Screen.FileList
+                                }
                             }
                         )
                     }
@@ -565,7 +677,92 @@ class MainActivity : FragmentActivity() {
                             onBack = { screen = Screen.Tools },
                             onPdfProcessed = { path ->
                                 fileListViewModel.triggerScan()
-                                screen = Screen.FileList
+                                InterstitialAdManager.showPostActionAd(
+                                    activity = this@MainActivity,
+                                    isPremium = isPremium,
+                                    actionName = "unlock_pdf"
+                                ) {
+                                    screen = Screen.FileList
+                                }
+                            }
+                        )
+                    }
+                    is Screen.PdfToImage -> {
+                        PdfToImageScreen(
+                            onBack = { screen = Screen.Tools }
+                        )
+                    }
+                    is Screen.CompressPdf -> {
+                        PdfCompressScreen(
+                            onBack = { screen = Screen.Tools }
+                        )
+                    }
+                    is Screen.PdfToText -> {
+                        PdfToOfficeScreen(
+                            onBack = { screen = Screen.Tools }
+                        )
+                    }
+                    is Screen.BatchMerge -> {
+                        BatchMergeScreen(
+                            onBack = { screen = Screen.Tools },
+                            onMergeComplete = {
+                                fileListViewModel.triggerScan()
+                                InterstitialAdManager.showPostActionAd(
+                                    activity = this@MainActivity,
+                                    isPremium = isPremium,
+                                    actionName = "batch_merge"
+                                ) {
+                                    screen = Screen.FileList
+                                }
+                            }
+                        )
+                    }
+                    is Screen.BatchCompress -> {
+                        BatchCompressScreen(
+                            onBack = { screen = Screen.Tools },
+                            onCompressComplete = {
+                                fileListViewModel.triggerScan()
+                                InterstitialAdManager.showPostActionAd(
+                                    activity = this@MainActivity,
+                                    isPremium = isPremium,
+                                    actionName = "batch_compress"
+                                ) {
+                                    screen = Screen.FileList
+                                }
+                            }
+                        )
+                    }
+                    is Screen.ListenPdf -> {
+                        val totalCount = remember(current.path) {
+                            var count = 1
+                            try {
+                                val doc = com.pdfallrounder.app.core.nativebridge.NativePdfBridge.nativeOpenDocument(current.path)
+                                if (doc != 0L) {
+                                    count = com.pdfallrounder.app.core.nativebridge.NativePdfBridge.nativeGetPageCount(doc).coerceAtLeast(1)
+                                    com.pdfallrounder.app.core.nativebridge.NativePdfBridge.nativeCloseDocument(doc)
+                                }
+                            } catch (_: Exception) {}
+                            count
+                        }
+                        ListenPdfScreen(
+                            documentPath = current.path,
+                            pageTextProvider = null,
+                            totalPages = totalCount,
+                            onBack = { screen = Screen.Editor(current.path) }
+                        )
+                    }
+                    is Screen.FileToPdf -> {
+                        ImageToPdfScreen(
+                            onBack = { screen = Screen.Tools },
+                            onPdfCreated = {
+                                fileListViewModel.triggerScan()
+                                InterstitialAdManager.showPostActionAd(
+                                    activity = this@MainActivity,
+                                    isPremium = isPremium,
+                                    actionName = "file_to_pdf"
+                                ) {
+                                    screen = Screen.FileList
+                                }
                             }
                         )
                     }
@@ -588,7 +785,20 @@ class MainActivity : FragmentActivity() {
                     is Screen.Editor -> {
                         PDFEditorScreen(
                             documentPath = current.path,
-                            onBack = { screen = Screen.FileList },
+                            onBack = { 
+                                fileListViewModel.triggerScan()
+                                screen = Screen.FileList 
+                            },
+                            onSaveSuccess = {
+                                fileListViewModel.triggerScan()
+                                InterstitialAdManager.showPostActionAd(
+                                    activity = this@MainActivity,
+                                    isPremium = isPremium,
+                                    actionName = "editor_save"
+                                ) {
+                                    screen = Screen.FileList
+                                }
+                            },
                             isPremium = isPremium,
                             onUpgrade = { screen = Screen.Paywall },
                             onOpenReader = { screen = Screen.Reader(current.path) }
@@ -604,6 +814,16 @@ class MainActivity : FragmentActivity() {
                         MergeSplitScreen(
                             initialTab = current.initialTab,
                             onBack = { screen = Screen.FileList },
+                            onPdfCreated = { 
+                                fileListViewModel.triggerScan()
+                                InterstitialAdManager.showPostActionAd(
+                                    activity = this@MainActivity,
+                                    isPremium = isPremium,
+                                    actionName = "merge_split"
+                                ) {
+                                    screen = Screen.FileList
+                                }
+                            },
                             isPremium = isPremium,
                             onUpgrade = { screen = Screen.Paywall }
                         )
@@ -619,8 +839,24 @@ class MainActivity : FragmentActivity() {
                             onBack = { screen = Screen.FileList },
                             onPdfCreated = { path ->
                                 fileListViewModel.triggerScan()
-                                screen = Screen.FileList
+                                InterstitialAdManager.showPostActionAd(
+                                    activity = this@MainActivity,
+                                    isPremium = isPremium,
+                                    actionName = "scan_created"
+                                ) {
+                                    screen = Screen.FileList
+                                }
+                            },
+                            onChatWithAi = { path, _ ->
+                                fileListViewModel.triggerScan()
+                                screen = Screen.AiAssistant(path)
                             }
+                        )
+                    }
+                    is Screen.AiAssistant -> {
+                        AiDocumentAssistantScreen(
+                            documentPath = current.path,
+                            onBack = { screen = Screen.FileList }
                         )
                     }
                     is Screen.Settings -> {
@@ -682,12 +918,6 @@ class MainActivity : FragmentActivity() {
                                 )
                                 screen = Screen.FileList
                             }
-                        )
-                    }
-                    is Screen.AiChat -> {
-                        AiChatScreen(
-                            documentPath = current.path,
-                            onBack = { screen = Screen.FileList }
                         )
                     }
                     is Screen.Paywall -> {
@@ -770,11 +1000,10 @@ class MainActivity : FragmentActivity() {
 
     private fun requestStoragePermission() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val intent = Intent(
-                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                Uri.parse("package:${packageName}")
+            // Use helper with fallback (per-app -> global intent)
+            storagePermissionLauncher.launch(
+                StoragePermissionHelper.createPermissionIntent(this)
             )
-            storagePermissionLauncher.launch(intent)
         } else {
             readStoragePermissionLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
         }

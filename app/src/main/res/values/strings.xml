@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">PDF All Rounder</string>
+    <string name="app_name">PDF All Rounder: Edit &amp; Read</string>
     <string name="app_description">PDF Reader, Editor &amp; Converter</string>
 
     <!-- Common actions -->
@@ -68,6 +68,9 @@
     <string name="try_scanning_again">Try Scanning Again</string>
     <string name="manage">Manage</string>
     <string name="create_files">Create files</string>
+    <string name="browse_files">Browse files</string>
+    <string name="open_document">Open document</string>
+    <string name="browse_files_desc">Open a document from your device storage</string>
 
     <!-- Document details -->
     <string name="name">Name</string>
@@ -95,6 +98,7 @@
     <string name="recycle_bin">Recycle Bin</string>
     <string name="convert">Convert</string>
     <string name="edit">Edit</string>
+    <string name="image">Image</string>
     <string name="feature_request_hint">Don\'t have the feature you want?</string>
     <string name="tell_us">Tell us</string>
     <string name="ad_badge">AD</string>
@@ -150,7 +154,17 @@
     <string name="flexible_monthly">Flexible — cancel any month</string>
     <string name="subscribe_monthly">Subscribe Monthly</string>
     <string name="restore_purchases">Restore purchases</string>
+    <string name="manage_subscription">Manage subscription</string>
     <string name="subscription_terms">Subscriptions auto-renew. Cancel anytime in Play Store settings.\nTerms of Service · Privacy Policy</string>
+
+    <!-- AI Disclosure (2026 Google Play AI-Generated Content policy) -->
+    <string name="ai_disclosure_title">AI-Powered Feature Notice</string>
+    <string name="ai_disclosure_body">This app includes optional AI features powered by Google Gemini. When you use AI chat, summarization, or auto-fill, the text you submit is sent to Google AI services for processing. AI-generated responses are not created by a human and may contain inaccuracies. Do not submit sensitive, confidential, or personally identifiable information.</string>
+    <string name="ai_disclosure_data_notice">Your document content is processed by Google under their terms of service. No data is stored by PDF All Rounder.</string>
+    <string name="ai_disclosure_acknowledge">I understand</string>
+
+    <!-- Reader mode -->
+    <string name="fullscreen">Fullscreen</string>
 
     <!-- Merge / split -->
     <string name="merge_split_title">Merge / Split</string>
@@ -292,6 +306,7 @@
     <string name="sign_here">Sign Here</string>
     <string name="sign_draw_hint">Draw your signature below with your finger.</string>
     <string name="use_signature">Use Signature</string>
+    <string name="tap_to_place_signature">Tap document to place signature</string>
     <string name="standalone_signature">Standalone Signature</string>
     <string name="sign_name_hint">Sign your name below. It will be saved as a PNG with a transparent background.</string>
     <string name="save_signature">Save Signature</string>
@@ -313,6 +328,17 @@
     <string name="permanent_delete_warning">%1$s will be permanently deleted and cannot be recovered.</string>
     <string name="deleted_days_left">Deleted %1$s · %2$d days left</string>
     <string name="delete_permanently">Delete permanently</string>
+    <string name="restore_n_documents">Restore %1$d documents</string>
+    <string name="bulk_delete_warning">%1$d files will be permanently deleted and cannot be recovered.</string>
+    <string name="select_all">Select all</string>
+    <string name="password_strength">Password Strength</string>
+    <string name="strength_weak">Weak</string>
+    <string name="strength_fair">Fair</string>
+    <string name="strength_strong">Strong</string>
+    <string name="strength_very_strong">Very Strong</string>
+    <string name="password_too_short">Password should be at least 8 characters</string>
+    <string name="batch_compress">Batch Compress</string>
+    <string name="batch_compress_desc">Compress multiple PDFs at once</string>
 
     <!-- Onboarding -->
     <string name="onboarding_scan_title">Convert Images to PDF, Scan PDF</string>
@@ -359,4 +385,143 @@
     <!-- Ad removal -->
     <string name="annoyed_by_ads">Annoyed by Ads?</string>
     <string name="remove_ads">Remove ads</string>
+
+    <!-- New converter features -->
+    <string name="pdf_to_image">PDF to Image</string>
+    <string name="pdf_to_word">PDF to Word</string>
+    <string name="compress_pdf">Compress PDF</string>
+    <string name="batch_merge">Batch Merge</string>
+    <string name="export_as_image">Export as Image</string>
+    <string name="export_pages">Export %1$d page(s)</string>
+    <string name="select_format">Select format</string>
+    <string name="quality">Quality</string>
+    <string name="compression_level">Compression level</string>
+    <string name="original_size">Original size: %1$s</string>
+    <string name="compressed_size">Compressed: %1$s</string>
+    <string name="space_saved">%1$s saved</string>
+    <string name="exporting">Exporting page %1$d of %2$d…</string>
+    <string name="all_pages">All pages</string>
+    <string name="page_range_hint">e.g. 1-5, 8, 10-12</string>
+
+    <!-- Google Play compliance: data deletion -->
+    <string name="delete_my_data">Delete My Data</string>
+    <string name="delete_my_data_hint">Remove all app data including documents, settings, and cache</string>
+    <string name="delete_my_data_confirm">Are you sure? This will permanently delete all your app data including documents, bookmarks, settings, and cache. This action cannot be undone.</string>
+    <string name="data_safety_info">Data Safety</string>
+    <string name="data_safety_info_hint">Learn how your data is collected and protected</string>
+
+    <!-- Auth / Lock Screen -->
+    <string name="app_lock">App lock</string>
+    <string name="app_lock_hint">Require authentication to open the app</string>
+    <string name="manage_pin">Manage PIN</string>
+    <string name="pin_set">PIN is set</string>
+    <string name="pin_not_set">No PIN configured</string>
+    <string name="lock_title">Welcome back</string>
+    <string name="lock_subtitle">Authenticate to continue</string>
+    <string name="lock_setup_pin">Set up your PIN</string>
+    <string name="lock_setup_subtitle">Create a 6-digit PIN to secure your app</string>
+    <string name="lock_confirm_subtitle">Confirm your PIN</string>
+    <string name="lock_change_pin">Change PIN</string>
+    <string name="lock_verify_old_pin">Enter your current PIN</string>
+    <string name="lock_wrong_pin">Wrong PIN. Try again.</string>
+    <string name="lock_pins_dont_match">PINs don\'t match. Starting over.</string>
+    <string name="lock_delete">Delete</string>
+    <string name="lock_biometric">Biometric</string>
+    <string name="lock_use_pin">Use PIN instead</string>
+    <string name="lock_biometric_subtitle">Verify your identity</string>
+
+    <!-- Listen PDF -->
+    <string name="listen_pdf">Listen PDF</string>
+    <string name="voice">Voice</string>
+    <string name="select_voice">Select Voice</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="empty_page">This page has no text</string>
+    <string name="page_number_of">Page %1$d of %2$d</string>
+
+    <!-- Print -->
+    <string name="print_pdf">Print PDF</string>
+
+    <!-- Duplicate -->
+    <string name="duplicate">Duplicate</string>
+    <string name="duplicate_file">Duplicate File</string>
+    <string name="duplicate_success">File duplicated successfully</string>
+    <string name="duplicate_failed">Failed to duplicate file</string>
+
+    <!-- Export / Share -->
+    <string name="export_file">Export File</string>
+    <string name="save_to_downloads">Save to Downloads</string>
+    <string name="export_options">Export Options</string>
+
+    <!-- Go to Page -->
+    <string name="go_to_page">Go to Page</string>
+    <string name="page_range">Range: %1$d - %2$d</string>
+    <string name="quick_jump">Quick Jump</string>
+
+    <!-- Corrupt File -->
+    <string name="corrupt_file_title">Cannot Open File</string>
+    <string name="corrupt_file_message">The file "%1$s" appears to be corrupted or damaged.</string>
+    <string name="corrupt_file_hint">Try opening a different file, or delete this one if it keeps failing.</string>
+    <string name="try_different_file">Try Different File</string>
+
+    <!-- Feedback -->
+    <string name="feedback_hint">Tell us how we can improve</string>
+    <string name="suggestion">Suggestion</string>
+    <string name="bug_report">Bug Report</string>
+    <string name="feature_request">Feature Request</string>
+    <string name="feedback_placeholder">Describe your feedback in detail…</string>
+    <string name="submit">Submit</string>
+
+    <!-- File to PDF Converter -->
+    <string name="html_to_pdf">HTML to PDF</string>
+    <string name="json_to_pdf">JSON to PDF</string>
+    <string name="xml_to_pdf">XML to PDF</string>
+    <string name="txt_to_pdf">Text to PDF</string>
+
+    <!-- In-App Update -->
+    <string name="update_available">Update Available</string>
+    <string name="downloading_update">Downloading update…</string>
+    <string name="update_downloaded">Update downloaded. Restart to install.</string>
+
+    <!-- Crop Image & Scanner Review -->
+    <string name="crop_image">Crop Image</string>
+    <string name="adjust_crop">Adjust Corners</string>
+    <string name="auto_detect">Auto Detect</string>
+    <string name="full_page">Full Page</string>
+    <string name="rotate">Rotate</string>
+    <string name="retake">Retake</string>
+    <string name="add_page">Add Page</string>
+    <string name="filter_original">Original</string>
+    <string name="filter_magic">Magic Color</string>
+    <string name="filter_bw">B&amp;W</string>
+    <string name="filter_gray">Grayscale</string>
+
+    <!-- Audio / TTS Reader -->
+    <string name="sleep_timer">Sleep Timer</string>
+    <string name="sleep_timer_off">Off</string>
+    <string name="timer_15m">15 Minutes</string>
+    <string name="timer_30m">30 Minutes</string>
+    <string name="timer_45m">45 Minutes</string>
+    <string name="timer_60m">60 Minutes</string>
+    <string name="reading_speed">Reading Speed</string>
+
+    <!-- AI Document Assistant -->
+    <string name="ai_document_assistant">AI Document Assistant</string>
+    <string name="ai_summary_title">Document Summary</string>
+    <string name="ai_chip_exec_summary">Executive Summary</string>
+    <string name="ai_chip_key_points">Key Points</string>
+    <string name="ai_chip_action_items">Action Items</string>
+    <string name="ai_chip_explain">Explain Simply</string>
+    <string name="ai_chat_hint">Ask a question about this document…</string>
+    <string name="ai_disclaimer">AI-generated content may contain inaccuracies. Verify critical information.</string>
+
+    <!-- Save Changes Confirmation Dialog -->
+    <string name="unsaved_changes_title">Unsaved Changes</string>
+    <string name="unsaved_changes_message">You have unsaved annotations. Do you want to save them before leaving?</string>
+    <string name="save_and_exit">Save</string>
+    <string name="discard_and_exit">Discard</string>
+
+    <!-- Summary Bar -->
+    <string name="summary">Summary</string>
 </resources>
+

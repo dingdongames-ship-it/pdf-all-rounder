@@ -51,10 +51,37 @@
     <init>(...);
 }
 
-# ── Strip logging in release ──
+# ── Strip ALL logging in release (security hardening) ──
+# Prevents sensitive information leakage via logcat in production.
+# Keep w() and e() so crash reporters still capture warnings/errors.
 -assumenosideeffects class android.util.Log {
     public static boolean isLoggable(java.lang.String, int);
     public static int v(...);
     public static int d(...);
     public static int i(...);
+}
+
+# ── Security-critical classes: prevent renaming/removal ──
+# Keep SecurityGuard so stack traces are readable and reflection works.
+-keep class com.pdfallrounder.app.presentation.security.** { *; }
+
+# ── Anti-tampering: keep signature verification classes ──
+-keep class com.pdfallrounder.app.presentation.security.SecurityGuard {
+    private ** getApkSignatureHash(...);
+    private ** checkSignatureIntegrity(...);
+}
+
+# ── iText (PDF security library) — must not be stripped ──
+-keep class com.itextpdf.text.** { *; }
+-keep class com.itextpdf.text.pdf.** { *; }
+-dontwarn com.itextpdf.**
+
+# ── DataStore preferences — keep generated files ──
+-keep class * extends androidx.datastore.preferences.core.PreferencesKey { *; }
+
+# ── Prevent removal of security checks ──
+# R8 full mode may remove "unused" methods — keep all security-related calls.
+-keepclassmembers class com.pdfallrounder.app.presentation.security.** {
+    public *;
+    private *;
 }

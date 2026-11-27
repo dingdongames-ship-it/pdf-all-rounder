@@ -126,6 +126,12 @@
                 android:resource="@xml/widget_info" />
         </receiver>
 
+        <!-- AdMob app ID (publisher account ca-app-pub-8970544529928890). Debug builds use
+             Google's test ad units with it, see AdIds. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-8970544529928890~4800616677" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

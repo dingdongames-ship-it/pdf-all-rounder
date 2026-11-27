@@ -223,8 +223,11 @@ dependencies {
         exclude(group = "com.google.android.play", module = "core")
     }
 
-    // ── Monetization (subscriptions — ad & tracking SDKs removed) ──
+    // ── Monetization (subscriptions + ads for the free tier) ──
     implementation(libs.android.billing.ktx)
+    implementation(libs.google.play.services.ads)
+    // Google's consent SDK (UMP): required before serving ads in the EEA, UK and Switzerland
+    implementation(libs.user.messaging.platform)
     implementation(libs.play.review.ktx)
     // On-demand module delivery (SplitInstallManager) for :features:translate
     implementation(libs.play.feature.delivery)

@@ -274,6 +274,8 @@
     <string name="unsaved_annotations_found">We found unsaved annotations from a previous session. Would you like to restore them?</string>
     <string name="restore">Restore</string>
     <string name="discard">Discard</string>
+    <string name="privacy_choices">Privacy choices</string>
+    <string name="privacy_choices_hint">Change how ads use your data</string>
     <string name="page_manager_unsaved_message">You deleted, rotated or moved pages. Save these changes to the PDF before leaving?</string>
     <string name="annotations_export_hint">Export annotations as a JSON file to share with others, or import annotations from a previously exported file.</string>
     <string name="share_annotations">Share annotations</string>

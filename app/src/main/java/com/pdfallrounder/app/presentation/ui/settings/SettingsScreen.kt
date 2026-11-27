@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pdfallrounder.app.presentation.ConsentManager
 import com.pdfallrounder.app.presentation.viewmodel.SettingsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -46,9 +47,12 @@ fun SettingsScreen(
     onOpenTerms: () -> Unit,
     onShareApp: () -> Unit,
     onRateApp: () -> Unit,
-    onDeleteData: () -> Unit = {}
+    onDeleteData: () -> Unit = {},
+    onOpenPrivacyChoices: () -> Unit = {}
 ) {
     val scrollState = rememberScrollState()
+    // Shown only where the consent law requires a way to change ad consent later.
+    val showPrivacyChoices by ConsentManager.privacyOptionsRequiredFlow.collectAsState()
     var showLicenses by remember { mutableStateOf(false) }
     if (showLicenses) OpenSourceLicensesDialog(onDismiss = { showLicenses = false })
 
@@ -133,6 +137,14 @@ fun SettingsScreen(
 
             // ── Privacy & Data Group (Google Play compliance) ──
             SettingsGroup {
+                if (showPrivacyChoices) {
+                    SettingsItem(
+                        Icons.Default.PrivacyTip,
+                        stringResource(R.string.privacy_choices),
+                        subtitle = stringResource(R.string.privacy_choices_hint),
+                        onClick = onOpenPrivacyChoices
+                    )
+                }
                 SettingsItem(
                     Icons.Default.DeleteForever,
                     stringResource(R.string.delete_my_data),

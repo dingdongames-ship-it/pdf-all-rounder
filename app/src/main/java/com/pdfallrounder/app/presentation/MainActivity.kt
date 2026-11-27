@@ -194,7 +194,9 @@ class MainActivity : FragmentActivity() {
         // FR-009: never prompt users who installed via an ad click (Play policy).
         InAppReviewManager.checkAdClickSource(this)
 
-        // Preload AdMob interstitial for compliant post-action triggers
+        // Ads: ask for consent where the law requires it (EEA/UK/CH). AdMob starts and the
+        // first interstitial preloads only once consent allows ads.
+        ConsentManager.requestConsent(this)
         InterstitialAdManager.initialize(applicationContext)
 
         // ── Auth lifecycle observer ──
@@ -919,6 +921,7 @@ class MainActivity : FragmentActivity() {
                             onUpgrade = { screen = Screen.Paywall },
                             onOpenTrash = { checkBiometricAndNavigate(Screen.TrashBin) { screen = it } },
                             onOpenLanguage = { screen = Screen.Language },
+                            onOpenPrivacyChoices = { ConsentManager.showPrivacyOptionsForm(this@MainActivity) },
                             onOpenPrivacy = {
                                 runCatching {
                                     startActivity(

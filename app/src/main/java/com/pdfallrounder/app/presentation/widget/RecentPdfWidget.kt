@@ -2,8 +2,8 @@ package com.pdfallrounder.app.presentation.widget
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.*
@@ -14,7 +14,7 @@ import androidx.glance.layout.*
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
+import androidx.glance.color.ColorProvider
 import com.pdfallrounder.app.PDFAllRounderApp
 import com.pdfallrounder.app.data.repository.DocumentRepositoryImpl
 import com.pdfallrounder.app.presentation.MainActivity
@@ -42,7 +42,7 @@ private fun WidgetContent() {
             modifier = GlanceModifier
                 .fillMaxSize()
                 .padding(12.dp)
-                .background(ColorProvider(Color.WHITE))
+                .background(ColorProvider(day = ComposeColor.White, night = ComposeColor(0xFF1E1E1E)))
         ) {
             Column(modifier = GlanceModifier.fillMaxSize()) {
                 Text(
@@ -50,7 +50,7 @@ private fun WidgetContent() {
                     style = TextStyle(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = ColorProvider(Color.parseColor("#DD202A"))
+                        color = ColorProvider(day = ComposeColor(0xFFDD202A), night = ComposeColor(0xFFFF6B70))
                     ),
                     modifier = GlanceModifier.padding(bottom = 8.dp)
                 )
@@ -85,7 +85,7 @@ private fun WidgetContent() {
                                 )
                                 Text(
                                     text = formatWidgetSize(doc.fileSizeBytes),
-                                    style = TextStyle(fontSize = 10.sp, color = ColorProvider(Color.GRAY))
+                                    style = TextStyle(fontSize = 10.sp, color = ColorProvider(day = ComposeColor.Gray, night = ComposeColor.LightGray))
                                 )
                             }
                         }

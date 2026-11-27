@@ -251,6 +251,8 @@ class MainActivity : FragmentActivity() {
         val useNavRail = showBottomNav && windowSizeClass.widthSizeClass > WindowWidthSizeClass.Compact
 
         val permissionGranted by fileListViewModel.storagePermissionGranted.collectAsState()
+        // The user chose to use the app without All files access (picker-only library).
+        var continueWithoutStorageAccess by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
         val documents by fileListViewModel.documents.collectAsState()
         val isScanning by fileListViewModel.isScanning.collectAsState()
         val favoriteCount by fileListViewModel.favoriteCount.collectAsState()
@@ -524,12 +526,14 @@ class MainActivity : FragmentActivity() {
                         })
                     }
                     is Screen.FileList -> {
-                        if (!permissionGranted) {
+                        if (!permissionGranted && !continueWithoutStorageAccess) {
                             PermissionGateScreen(
                                 onRequestPermission = { requestStoragePermission() },
                                 onOpenSettings = {
                                     startActivity(StoragePermissionHelper.createSettingsIntent(this@MainActivity))
-                                }
+                                },
+                                onPickFile = { launchDocumentPicker() },
+                                onContinueWithoutAccess = { continueWithoutStorageAccess = true }
                             )
                         } else {
                         ReaderScreen(

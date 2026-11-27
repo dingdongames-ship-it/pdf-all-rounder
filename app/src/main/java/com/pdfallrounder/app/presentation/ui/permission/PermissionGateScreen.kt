@@ -16,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,13 +24,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 /**
- * A clear, visible screen that blocks the file list until the user grants storage permission.
- * Shows a rationale and a prominent "Grant Access" button.
+ * Explains why the app asks for storage access before scanning the device for documents.
+ *
+ * Access is optional: users who decline can still open any file through the system picker
+ * ([onPickFile]) or continue to the library, which then lists only the files they open
+ * ([onContinueWithoutAccess]). Google Play's All-files-access policy expects the app to stay
+ * usable when the permission is refused.
  */
 @Composable
 fun PermissionGateScreen(
     onRequestPermission: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onPickFile: () -> Unit,
+    onContinueWithoutAccess: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -56,8 +63,8 @@ fun PermissionGateScreen(
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "PDF All Rounder needs access to your device storage to find and manage your PDF, Word, Excel, and image files.\n\n" +
-                    "Please grant \"All Files Access\" permission when prompted, or enable it in your device settings.",
+            text = "To list every PDF, Word, Excel and image file on your device in one place, PDF All Rounder needs \"All files access\".\n\n" +
+                    "You don't have to allow it: you can open any file yourself with the system file picker instead.",
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -82,6 +89,24 @@ fun PermissionGateScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Open Settings Manually")
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        OutlinedButton(
+            onClick = onPickFile,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Open a file instead")
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        TextButton(
+            onClick = onContinueWithoutAccess,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Continue without access")
         }
     }
 }

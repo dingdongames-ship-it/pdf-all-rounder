@@ -283,7 +283,7 @@ class PDFScannerViewModel(
     /** Undo the last page removal — restores the page at its original position. */
     fun undoRemove() {
         if (undoStack.isEmpty()) return
-        val entry = undoStack.removeLast()
+        val entry = undoStack.removeAt(undoStack.lastIndex)
         val current = _capturedPages.value.toMutableList()
         val insertAt = entry.index.coerceAtMost(current.size)
         current.add(insertAt, entry.bitmap)
@@ -297,7 +297,7 @@ class PDFScannerViewModel(
     /** Redo the last undone removal. */
     fun redoRemove() {
         if (redoStack.isEmpty()) return
-        val entry = redoStack.removeLast()
+        val entry = redoStack.removeAt(redoStack.lastIndex)
         val current = _capturedPages.value.toMutableList()
         if (entry.index in current.indices) {
             current.removeAt(entry.index)

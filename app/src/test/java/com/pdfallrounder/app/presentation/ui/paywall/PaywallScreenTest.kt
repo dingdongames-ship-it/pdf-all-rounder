@@ -202,7 +202,9 @@ class PaywallScreenTest {
             )
         }
 
-        composeRule.onAllNodesWithText("Price is shown by Google Play", substring = true)[0].assertIsDisplayed()
+        composeRule.onAllNodesWithText("Price is shown by Google Play", substring = true)[0]
+            .performScrollTo()
+            .assertIsDisplayed()
         composeRule.onNodeWithText("OFF", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("First 500", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("₹", substring = true).assertDoesNotExist()

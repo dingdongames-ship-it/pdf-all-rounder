@@ -56,7 +56,12 @@ class StyledPdfWriter(
     private fun paintFor(s: Style) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = s.sizePt
         color = s.color
-        val styleFlags = (if (s.bold) Typeface.BOLD else 0) or (if (s.italic) Typeface.ITALIC else 0)
+        val styleFlags = when {
+            s.bold && s.italic -> Typeface.BOLD_ITALIC
+            s.bold -> Typeface.BOLD
+            s.italic -> Typeface.ITALIC
+            else -> Typeface.NORMAL
+        }
         typeface = Typeface.create(if (s.monospace) Typeface.MONOSPACE else Typeface.SANS_SERIF, styleFlags)
     }
 

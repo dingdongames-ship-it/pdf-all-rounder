@@ -1,8 +1,7 @@
 # 🧪 PDF All Rounder — Play Testing Track Checklist (Internal → Closed)
 
 > Developer account: `dingdonggames@gmail.com` · App: **PDF All Rounder: Edit & Read** ·
-> versionCode `1` / versionName `1.0.0` · Signed AAB:
-> `app/build/outputs/bundle/release/app-release.aab` (94.6 MB)
+> versionCode `6` / versionName `1.0.5` · rebuild the signed AAB from current source before uploading.
 >
 > **Rule that applies to you:** personal developer accounts created **after Nov 13, 2023**
 > must run a Closed Testing track with **≥ 12 opted-in testers continuously active for 14
@@ -24,7 +23,7 @@ Purpose: verify the signed AAB installs and runs on real devices **before** any 
    - Tick the 3 declarations (content guidelines, export laws, data safety) → **Create app**
 2. Left menu → **Release → Testing → Internal testing** → **Create new release**
 3. Under "App bundles", drag in `app/build/outputs/bundle/release/app-release.aab`
-4. Release notes (v1.0.0): `Initial release — PDF reader, editor, scanner, converter, security & AI chat.`
+4. Enter release notes that match the current `1.0.5` build and enabled features.
 5. Click **Review release** → then **Start rollout to Internal testing** (this is instant, no review)
 6. **Testers tab** → create the **"Developer"** tester list → add **your own email** (`dingdonggames@gmail.com`)
 7. Open the **opt-in link** on your phone (must be signed into the same Google account), accept,
@@ -97,7 +96,7 @@ Purpose: verify the signed AAB installs and runs on real devices **before** any 
 > documents in any folder they choose, including moving files to and from the built-in
 > Trash bin for accidental-deletion recovery.
 >
-> All processing is **100% on-device**; files are never uploaded. The app does not
+> PDF documents, OCR, translation and summaries are processed on-device; documents are not uploaded. AdMob handles ad delivery and SDK-level data collection. The app does not
 > collect, transmit or share document contents, and the permission is used strictly for
 > the core file-management functions users explicitly request.
 >
@@ -110,8 +109,7 @@ Purpose: verify the signed AAB installs and runs on real devices **before** any 
 1. **Release → Production → Create new release** → same AAB → rollout.
 2. Recommended: **Staged rollout** 10% → 25% → 50% → 100% to watch Android Vitals
    (ANR < 0.47%, crash < 1.09%) before full exposure.
-3. Register the **App Signing Key SHA-1** (Play Console → App integrity → Play app signing)
-   as an API-key restriction in Google AI Studio for the optional Gemini chat feature.
+3. No external AI API key is used by the current document assistant; no provider fingerprint setup is required.
 
 ---
 

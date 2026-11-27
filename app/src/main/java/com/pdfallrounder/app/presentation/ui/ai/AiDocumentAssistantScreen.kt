@@ -38,10 +38,9 @@ data class ChatMessage(
 )
 
 /**
- * AI Document Assistant Screen:
- * Provides instant document summarization, key takeaways extraction,
- * and Q&A chat grounded directly in the document's content.
- * Follows Google Play 2026 Generative AI guidelines with clear disclosures.
+ * On-device document assistant:
+ * Extracts text locally, then builds summaries and question answers from
+ * matching passages without sending document text to a cloud AI service.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,7 +92,7 @@ fun AiDocumentAssistantScreen(
             messages.add(
                 ChatMessage(
                     isUser = false,
-                    text = "Hello! I'm your AI Document Assistant for \"$fileName\". Select a summary option below or ask me any question about this document."
+                    text = "Hello! I'm your Document Insights assistant for \"$fileName\". Select a summary option below or ask me any question about this document."
                 )
             )
         }
@@ -318,15 +317,13 @@ fun AiDocumentAssistantScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(8.dp))
-                    Text("AI Transparency & Privacy")
+                    Text("Document Insights & Privacy")
                 }
             },
             text = {
                 Text(
-                    "This assistant extracts text locally on your device from the selected PDF to generate summaries and answer questions.\n\n" +
-                    "• All core text extraction happens on-device.\n" +
-                    "• AI output is assistive and may contain errors. Please verify important financial, medical, or legal facts.\n" +
-                    "• In compliance with Google Play Developer Policies, you have full control over data usage.",
+                    "This feature extracts text from the selected PDF on this device and builds summaries and answers by selecting matching passages. Your document and questions are not sent to a cloud AI service.\n\n" +
+                    "Results can omit context or contain mistakes. Check important details against the original document.",
                     style = MaterialTheme.typography.bodyMedium,
                     lineHeight = 20.sp
                 )

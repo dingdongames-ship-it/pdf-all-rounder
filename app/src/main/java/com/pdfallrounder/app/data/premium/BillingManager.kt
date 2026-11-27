@@ -2,6 +2,7 @@ package com.pdfallrounder.app.data.premium
 
 import android.app.Activity
 import android.content.Context
+import com.android.billingclient.api.AcknowledgePurchaseParams
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingFlowParams
@@ -11,6 +12,9 @@ import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Wraps Play Billing for the premium subscriptions.
@@ -24,17 +28,28 @@ import com.android.billingclient.api.QueryPurchasesParams
 class BillingManager(
     private val context: Context,
     private val premiumRepository: PremiumRepository,
+    /** Called when Play reports that no subscription is active any more (cancelled / expired / refunded). */
+    private val onPremiumExpired: () -> Unit = {},
     private val onPremiumUnlocked: () -> Unit
 ) {
+
+    /** Localised price of one subscription's base plan, exactly as Google Play reports it. */
+    data class PlanPrice(
+        val formatted: String,
+        val micros: Long,
+        val currency: String,
+        /** ISO-8601 billing period, e.g. "P1M" or "P1Y". */
+        val period: String
+    )
+
+    private val _prices = MutableStateFlow<Map<String, PlanPrice>>(emptyMap())
+    /** Real prices from Play, keyed by product id. Empty until product details load. */
+    val prices: StateFlow<Map<String, PlanPrice>> = _prices.asStateFlow()
 
     private val billingClient: BillingClient = BillingClient.newBuilder(context)
         .setListener { billingResult, purchases ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK && purchases != null) {
-                purchases.forEach { purchase ->
-                    if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) {
-                        onPremiumUnlocked()
-                    }
-                }
+                purchases.forEach { purchase -> handlePurchase(purchase) }
             }
         }
         .enablePendingPurchases(
@@ -70,10 +85,9 @@ class BillingManager(
                 isConnected = result.responseCode == BillingClient.BillingResponseCode.OK
                 if (isConnected) {
                     queryProducts()
-                    if (pendingRestore) {
-                        pendingRestore = false
-                        queryOwnedSubs()
-                    }
+                    // Sync entitlement with Play on every connection (renewals, cancellations, refunds).
+                    pendingRestore = false
+                    queryOwnedSubs()
                 }
             }
 
@@ -107,6 +121,36 @@ class BillingManager(
         ) { _, result ->
             productDetails.clear()
             result.productDetailsList.forEach { productDetails[it.productId] = it }
+            _prices.value = productDetails.values.mapNotNull { pd ->
+                val offer = baseOffer(pd) ?: return@mapNotNull null
+                // The last pricing phase of a base plan is its recurring price.
+                val phase = offer.pricingPhases.pricingPhaseList.lastOrNull() ?: return@mapNotNull null
+                pd.productId to PlanPrice(phase.formattedPrice, phase.priceAmountMicros, phase.priceCurrencyCode, phase.billingPeriod)
+            }.toMap()
+        }
+    }
+
+    /** Prefer the base plan (no offer id); otherwise the first offer Play returns. */
+    private fun baseOffer(pd: ProductDetails): ProductDetails.SubscriptionOfferDetails? {
+        val offers = pd.subscriptionOfferDetails ?: return null
+        return offers.firstOrNull { it.offerId == null } ?: offers.firstOrNull()
+    }
+
+    /**
+     * Grant premium for a completed purchase and acknowledge it. Google Play refunds
+     * purchases that are not acknowledged within three days.
+     */
+    private fun handlePurchase(purchase: Purchase) {
+        if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) return // pending: wait
+        onPremiumUnlocked()
+        if (!purchase.isAcknowledged) {
+            billingClient.acknowledgePurchase(
+                AcknowledgePurchaseParams.newBuilder().setPurchaseToken(purchase.purchaseToken).build()
+            ) { result ->
+                if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+                    android.util.Log.w("BillingManager", "Acknowledge failed: ${result.responseCode}")
+                }
+            }
         }
     }
 
@@ -127,6 +171,8 @@ class BillingManager(
             return
         }
         val product = productDetails[productId] ?: return
+        // Subscriptions must be bought through a specific offer token (Billing Library 5+).
+        val offerToken = baseOffer(product)?.offerToken ?: return
         billingClient.launchBillingFlow(
             activity,
             BillingFlowParams.newBuilder()
@@ -134,6 +180,7 @@ class BillingManager(
                     listOf(
                         BillingFlowParams.ProductDetailsParams.newBuilder()
                             .setProductDetails(product)
+                            .setOfferToken(offerToken)
                             .build()
                     )
                 )
@@ -160,10 +207,11 @@ class BillingManager(
             QueryPurchasesParams.newBuilder()
                 .setProductType(BillingClient.ProductType.SUBS)
                 .build()
-        ) { _, purchases ->
-            if (purchases.any { it.purchaseState == Purchase.PurchaseState.PURCHASED }) {
-                onPremiumUnlocked()
-            }
+        ) { result, purchases ->
+            // Only trust a successful answer; never revoke on network or service errors.
+            if (result.responseCode != BillingClient.BillingResponseCode.OK) return@queryPurchasesAsync
+            val active = purchases.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
+            if (active.isNotEmpty()) active.forEach { handlePurchase(it) } else onPremiumExpired()
         }
     }
 

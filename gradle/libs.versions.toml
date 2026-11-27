@@ -46,7 +46,10 @@ litert = "2.1.6"
 litert-support = "0.1.0"
 
 # ── Document Generation ──
-itext = "5.5.13.3"
+# PdfBox-Android (Apache-2.0) replaces iText 5 (AGPL-3.0) — see docs/DEPENDENCY_AND_LICENSE_AUDIT.md
+pdfbox-android = "2.0.27.0"
+# PdfBox-Android 2.0.27.0 ships Bouncy Castle 1.72; pin a release with the 2023–2024 CVE fixes.
+bouncycastle = "1.79"
 
 # ── Image Processing ──
 # OpenCV 4.11.0 ships 16 KB-aligned native libs (Android 15+ requirement).
@@ -136,7 +139,10 @@ litert = { group = "com.google.ai.edge.litert", name = "litert", version.ref = "
 litert-support-api = { group = "com.google.ai.edge.litert", name = "litert-support-api", version.ref = "litert-support" }
 
 # ── Document Generation ──
-itext-pdf = { group = "com.itextpdf", name = "itextpdf", version.ref = "itext" }
+pdfbox-android = { group = "com.tom-roush", name = "pdfbox-android", version.ref = "pdfbox-android" }
+bouncycastle-bcprov = { group = "org.bouncycastle", name = "bcprov-jdk15to18", version.ref = "bouncycastle" }
+bouncycastle-bcpkix = { group = "org.bouncycastle", name = "bcpkix-jdk15to18", version.ref = "bouncycastle" }
+bouncycastle-bcutil = { group = "org.bouncycastle", name = "bcutil-jdk15to18", version.ref = "bouncycastle" }
 
 # ── Image Processing ──
 opencv-android = { group = "org.opencv", name = "opencv", version.ref = "opencv" }

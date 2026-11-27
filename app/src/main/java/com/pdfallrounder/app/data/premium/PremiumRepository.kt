@@ -27,27 +27,16 @@ class PremiumRepository(private val context: Context) {
         const val SUB_MONTHLY_DISCOUNTED = "premium_monthly_discounted"
         const val SUB_YEARLY_DISCOUNTED = "premium_yearly_discounted"
         
-        const val YEARLY_PRICE = "₹5,100.00/year"
-        const val MONTHLY_PRICE = "₹990.00/month"
+        // Prices and discounts are NOT hard-coded: the paywall shows the localised prices
+        // Google Play returns and derives any "save %" figure from two real Play prices.
+        // (Hard-coded rupee prices were wrong outside India and the fixed "90% OFF" badges
+        // could not be substantiated — see docs/LEGAL_COMPLIANCE_STRATEGY.md.)
 
-        // First-time launch offer: yearly 90% OFF, monthly 70% OFF.
-        const val YEARLY_PRICE_DISCOUNTED = "₹510.00/year"
-        const val MONTHLY_PRICE_DISCOUNTED = "₹297.00/month"
-        const val YEARLY_DISCOUNT = "90% OFF"
-        const val MONTHLY_DISCOUNT = "70% OFF"
-        const val FIRST_TIME_DISCOUNT = "90% OFF"
-
-        // Returning-user badge (regular annual savings vs monthly).
-        const val YEARLY_PRICE_FULL_DISCOUNT = "58% OFF"
-
-        // First-500 launch promo: 100% OFF (free) for first-time installs only.
-        // NOTE: a hard global cap of 500 redemptions cannot be enforced purely
-        // client-side (each install has its own DataStore). Set this flag to
-        // false once 500 users have claimed it, or enforce the cap server-side
-        // / via Play Console promo codes for a strict limit.
-        const val FIRST_500_PROMO_ACTIVE = true
-        const val FIRST_500_DISCOUNT = "100% OFF"
-        const val FIRST_500_PRICE = "Free"
+        // Launch promo (free premium). Disabled: the advertised "first 500 users" cap was
+        // never enforced, which made it a false scarcity claim. Users who already claimed it
+        // keep premium. To run a genuinely limited offer, use Play Console promo codes
+        // (which Play caps and enforces) and describe it truthfully.
+        const val FIRST_500_PROMO_ACTIVE = false
     }
 
     private val keyPremium = booleanPreferencesKey("is_premium")
@@ -99,6 +88,16 @@ class PremiumRepository(private val context: Context) {
     /** Combined gate: paid premium OR active trial. */
     val isPremiumOrTrial: Flow<Boolean> =
         combine(isPremium, trialActive) { premium, trial -> premium || trial }
+
+    /**
+     * Play reports no active subscription: remove paid premium. Users who claimed the free
+     * launch offer keep it, because that is what they were promised.
+     */
+    suspend fun revokePaidPremium() {
+        context.premiumDataStore.edit {
+            if (it[keyFirst500Claimed] != true) it[keyPremium] = false
+        }
+    }
 
     /** Grant full premium (called by the billing listener on a successful purchase). */
     suspend fun unlockPremium() {

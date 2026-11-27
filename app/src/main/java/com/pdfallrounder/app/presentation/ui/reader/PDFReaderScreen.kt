@@ -11,6 +11,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Translate
 import android.graphics.Bitmap
+import android.app.Activity
+import android.content.ContextWrapper
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -172,6 +175,20 @@ fun PDFReaderScreen(
     var showShareSheet by remember { androidx.compose.runtime.mutableStateOf(false) }
     var showThumbnailsPanel by remember { androidx.compose.runtime.mutableStateOf(false) }
     val context = LocalContext.current
+    val activity = remember(context) {
+        var current = context
+        while (current is ContextWrapper && current !is Activity) current = current.baseContext
+        current as? Activity
+    }
+    var readerBrightness by remember { mutableStateOf(1f) }
+    DisposableEffect(activity) {
+        val previousBrightness = activity?.window?.attributes?.screenBrightness
+        onDispose {
+            if (activity != null && previousBrightness != null) {
+                activity.window.attributes = activity.window.attributes.apply { screenBrightness = previousBrightness }
+            }
+        }
+    }
     val thumbnails by viewModel.thumbnails.collectAsState()
     val isReflowActive by viewModel.isReflowActive.collectAsState()
     val reflowLines by viewModel.reflowLines.collectAsState()
@@ -188,6 +205,11 @@ fun PDFReaderScreen(
     var showMenu by remember { mutableStateOf(false) }
     var showGoToPageDialog by remember { mutableStateOf(false) }
     var isImmersiveMode by remember { mutableStateOf(false) }
+    // The page always fills the whole screen; toolbars float over it and hide themselves.
+    var chromeVisible by remember { mutableStateOf(true) }
+    var chromeTouch by remember { mutableStateOf(0) }
+    val toggleChrome: () -> Unit = { chromeVisible = !chromeVisible; chromeTouch++ }
+    HideSystemBars()
     var translateState by remember { mutableStateOf<TranslationFeatureLauncher.State?>(null) }
     val haptic = LocalHapticFeedback.current
 
@@ -373,9 +395,23 @@ fun PDFReaderScreen(
         viewModel.openDocument(documentPath)
     }
 
+    // Auto-hide the floating toolbars after a few seconds of no interaction, unless a menu,
+    // search or read-aloud is in use.
+    androidx.compose.runtime.LaunchedEffect(chromeVisible, chromeTouch, showMenu, isSearchActive, isSpeaking) {
+        if (chromeVisible && !showMenu && !isSearchActive && !isSpeaking) {
+            kotlinx.coroutines.delay(4000)
+            chromeVisible = false
+        }
+    }
+
     Scaffold(
+        containerColor = readerBgColor,
         topBar = {
-            Column {
+            AnimatedVisibility(
+                visible = !isImmersiveMode && chromeVisible,
+                enter = slideInVertically { -it } + fadeIn(),
+                exit = slideOutVertically { -it } + fadeOut()
+            ) { Column {
                 TopAppBar(
                     title = {
                         Text(
@@ -522,14 +558,20 @@ fun PDFReaderScreen(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        // Translucent so the full-screen page shows through.
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
                         titleContentColor = MaterialTheme.colorScheme.onSurface
                     )
                 )
-            }
+            } }
         },
         bottomBar = {
             Column {
+            AnimatedVisibility(
+                visible = !isImmersiveMode && chromeVisible,
+                enter = slideInVertically { it } + fadeIn(),
+                exit = slideOutVertically { it } + fadeOut()
+            ) { Column {
                 // TTS mini-player (visible when speaking)
                 if (isSpeaking) {
                     TTSSpeedBar(
@@ -541,8 +583,9 @@ fun PDFReaderScreen(
 
                 // Page navigation bar
                 Surface(
-                    tonalElevation = 3.dp,
-                    shadowElevation = 4.dp
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -613,6 +656,7 @@ fun PDFReaderScreen(
                     }
                 }
 
+            } }
                 // Securely anchored bottom banner: zero overlap with navigation controls
                 if (!isPremium) {
                     AnchoredBottomBanner()
@@ -621,10 +665,12 @@ fun PDFReaderScreen(
         },
         modifier = modifier
     ) { padding ->
+        // Content ignores the bar padding on purpose: the page uses the whole screen and the
+        // translucent toolbars float on top of it.
+        Box(Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
         ) {
             // ── Thumbnail sidebar ──
             if (showThumbnailsPanel && thumbnails.isNotEmpty()) {
@@ -681,12 +727,17 @@ fun PDFReaderScreen(
                             com.pdfallrounder.app.presentation.ui.reader.ImmersiveReaderOverlay(
                                 currentPage = currentPage,
                                 totalPages = pageCount,
-                                brightness = 1f,
+                                brightness = readerBrightness,
                                 isFullScreen = true,
                                 onBack = { isImmersiveMode = false },
-                                onBrightnessChange = { /* TODO: wire to window brightness */ },
+                                onBrightnessChange = { value ->
+                                    readerBrightness = value
+                                    activity?.window?.let { window ->
+                                        window.attributes = window.attributes.apply { screenBrightness = value }
+                                    }
+                                },
                                 onToggleFullScreen = { isImmersiveMode = false },
-                                onPageJump = { /* TODO: wire to viewModel */ },
+                                onPageJump = { viewModel.goToPage(it) },
                                 modifier = Modifier.fillMaxSize()
                             ) {
                                 PDFPageView(
@@ -706,6 +757,7 @@ fun PDFReaderScreen(
                                 currentHighlightIndex = currentSearchResultIdx,
                                 onZoomChanged = { zoom -> viewModel.setZoom(zoom) },
                                 nightMode = isNightMode,
+                                onTap = toggleChrome,
                                 modifier = Modifier.fillMaxSize()
                             )
 
@@ -728,6 +780,8 @@ fun PDFReaderScreen(
                                                 }
                                                 if (tappedField != null) {
                                                     viewModel.selectFormField(tappedField)
+                                                } else {
+                                                    toggleChrome()
                                                 }
                                             }
                                         }
@@ -927,6 +981,25 @@ fun PDFReaderScreen(
                 )
             }
         }
+
+            // One translucent button floats over the full-screen page while the toolbars are
+            // hidden; tapping it (or tapping the page) brings all reader tools back.
+            AnimatedVisibility(
+                visible = !chromeVisible && !isImmersiveMode,
+                enter = fadeIn(), exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = if (isPremium) 24.dp else 80.dp)
+            ) {
+                FloatingToolsMenu(
+                    expanded = false,
+                    onExpandedChange = { chromeVisible = true; chromeTouch++ },
+                    tools = emptyList(),
+                    openLabel = stringResource(R.string.viewer_tools),
+                    closeLabel = stringResource(R.string.viewer_close_tools)
+                )
+            }
+        } // end full-screen Box
     }
 }
 
@@ -1855,6 +1928,7 @@ private fun PDFPageView(
     currentHighlightIndex: Int = -1,
     onZoomChanged: (Float) -> Unit,
     nightMode: Boolean = false,
+    onTap: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (bitmap == null) return
@@ -1867,6 +1941,7 @@ private fun PDFPageView(
                 this.currentHighlightIndex = currentHighlightIndex
                 this.onZoomChanged = { zoom -> onZoomChanged(zoom) }
                 this.nightMode = nightMode
+                this.onSingleTap = { onTap() }
             }
         },
         update = { view ->
@@ -1875,6 +1950,7 @@ private fun PDFPageView(
             view.currentHighlightIndex = currentHighlightIndex
             view.onZoomChanged = { zoom -> onZoomChanged(zoom) }
             view.nightMode = nightMode
+            view.onSingleTap = { onTap() }
         },
         modifier = modifier
     )

@@ -17,16 +17,8 @@ import androidx.compose.ui.unit.dp
 import com.pdfallrounder.app.R
 
 /**
- * In-app AI-generated content disclosure dialog.
- *
- * Required by 2026 Google Play Developer Policy § AI-Generated Content:
- * "Apps that use generative AI must clearly disclose to users that they are
- * interacting with AI-generated content, and must not misrepresent such content
- * as human-created."
- *
- * Show this dialog the FIRST time a user accesses any AI-powered feature
- * (Gemini chat, AI summarization, AI auto-fill). Store the acknowledged
- * state in DataStore preferences so it only appears once.
+ * Disclosure for on-device document insights. It explains that summaries and
+ * answers are selected from local PDF text and that results may omit context.
  */
 @Composable
 fun AiDisclosureDialog(

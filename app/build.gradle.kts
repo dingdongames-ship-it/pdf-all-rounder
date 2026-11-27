@@ -193,27 +193,17 @@ dependencies {
     implementation(libs.androidx.camerax.lifecycle)
     implementation(libs.androidx.camerax.view)
 
-    // ── LiteRT (formerly TFLite) — CPU inference for the scanner's edge-detection model.
-    //    litert and litert-api both declare manifest package com.google.ai.edge.litert,
-    //    so AGP's manifest merger rejects them as a pair. litert-api carries only Java
-    //    classes (TensorFlowLite, InterpreterApi) with no native libs/resources, so its
-    //    classes.jar is repackaged as a plain jar in app/libs/ (no manifest → no conflict).
-    //    REGENERATION: when bumping the litert version, re-extract classes.jar from
-    //    com.google.ai.edge.litert:litert-api:<new-version>.aar into app/libs/ and rename
-    //    it litert-api-<version>.jar — then update the files() path below.
-    implementation(libs.litert) {
-        exclude(group = "com.google.ai.edge.litert", module = "litert-api")
-    }
-    implementation(files("libs/litert-api-2.1.6.jar"))
-    // support-api 0.1.0 transitively pulls litert-api:0.1.0 (same manifest package →
-    // namespace conflict + duplicate classes vs the local jar); exclude it — the 2.1.6
-    // jar above provides the classes it needs.
-    implementation(libs.litert.support.api) {
-        exclude(group = "com.google.ai.edge.litert", module = "litert-api")
-    }
+    // ── LiteRT (TensorFlow Lite) removed: the scanner's edge detection now uses OpenCV
+    //    (EdgeDetector.kt), so the "HED-lite" model of unknown provenance is no longer shipped.
 
-    // ── iText ──
-    implementation(libs.itext.pdf)
+    // ── PDF password protection: PdfBox-Android (Apache-2.0). Replaced iText 5 (AGPL-3.0),
+    //    which cannot be shipped in a closed-source app without a commercial licence. ──
+    implementation(libs.pdfbox.android)
+    constraints {
+        implementation(libs.bouncycastle.bcprov) { because("Fixes CVE-2023-33201, CVE-2024-29857, CVE-2024-30171, CVE-2024-30172 in 1.72") }
+        implementation(libs.bouncycastle.bcpkix) { because("Keep Bouncy Castle modules on one version") }
+        implementation(libs.bouncycastle.bcutil) { because("Keep Bouncy Castle modules on one version") }
+    }
 
     // ── OpenCV (Manual integration often required, but using the lib for now) ──
     implementation(libs.opencv.android)
@@ -233,13 +223,9 @@ dependencies {
         exclude(group = "com.google.android.play", module = "core")
     }
 
-    // ── Monetization (subscriptions + ads) ──
+    // ── Monetization (subscriptions — ad & tracking SDKs removed) ──
     implementation(libs.android.billing.ktx)
-    implementation(libs.google.play.services.ads)
     implementation(libs.play.review.ktx)
-    implementation(libs.android.installreferrer)
-    // GDPR/UMP consent SDK — required for personalized ads in EEA/UK
-    implementation(libs.user.messaging.platform)
     // On-demand module delivery (SplitInstallManager) for :features:translate
     implementation(libs.play.feature.delivery)
 

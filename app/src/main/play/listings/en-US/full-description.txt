@@ -1,4 +1,4 @@
-PDF All Rounder is a complete, high-performance PDF toolkit for Android — and it runs entirely on your device. No cloud uploads, no waiting, no limits on your documents. Read, annotate, scan, merge, split, encrypt and convert PDFs with a modern, glassmorphism Material Design interface and full dark/AMOLED theme.
+PDF All Rounder is a complete PDF toolkit for Android. Reading, editing, scanning, and document insights run on your device; PDFs are not uploaded for those tasks. Google AdMob serves free-tier ads and handles its own data collection as described in the privacy policy. Read, annotate, scan, merge, split, encrypt and convert PDFs with a modern Material Design interface and dark theme.
 
 READER
 - Lightning-fast rendering powered by a native C++ (PDFium) engine
@@ -28,15 +28,15 @@ TOOLS & CONVERTERS
 - Print-ready output with safe file handling
 
 SECURITY & PRIVACY
-- Lock PDFs with AES-256 encryption (iText)
+- Lock PDFs with AES-256 password protection
 - Password-protect documents and remove encryption
 - Biometric (fingerprint/Face) lock for sensitive files
 - Trash bin with recoverable deletions
-- 100% on-device processing — your files never leave your phone
+- Document reading, editing and insights are processed locally on your phone
 
 SMART FEATURES
 - On-device document translation (ML Kit) — works offline after model download
-- Optional AI chat assistant (Google Gemini) for document questions
+- On-device document summaries and question answers selected from matching passages
 - Edge detection and image enhancement powered by on-device ML (TFLite)
 
 PREMIUM

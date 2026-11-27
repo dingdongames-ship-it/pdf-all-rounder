@@ -41,23 +41,6 @@
         tools:targetApi="36"
         tools:ignore="GoogleAppIndexingWarning">
 
-        <!-- AdMob APPLICATION_ID — ⚠️ GO-LIVE SWAP POINT #1 of 2.
-             Currently Google's TEST app ID so dev builds render ads safely.
-             Before production, replace with YOUR real app ID from
-             AdMob console -> App settings -> App ID (format ca-app-pub-...~...).
-             Swap point #2 is PRODUCTION_BANNER_AD_UNIT in AdIds.kt.
-             2026 Google Play policy: test IDs must NOT ship in production builds.
-
-             PRE-LAUNCH CHECKLIST:
-             ☐ Swap this value to your production app ID
-             ☐ Verify AdIds.PRODUCTION_BANNER_AD_UNIT matches this app ID
-             ☐ Test ad rendering on a physical device before submitting
-             ☐ Confirm AdMob account is approved and app is registered
-             -->
-        <meta-data
-            android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-8970544529928890~4800616677" />
-
         <activity
             android:name=".presentation.MainActivity"
             android:exported="true"

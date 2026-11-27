@@ -101,7 +101,9 @@ sealed class PDFAnnotation {
         override val id: Long,
         override val pageIndex: Int,
         val bitmap: android.graphics.Bitmap,
-        val rect: RectF
+        val rect: RectF,
+        /** Opacity from 0f (invisible) to 1f (fully opaque). */
+        val alpha: Float = 1f
     ) : PDFAnnotation()
 
 }

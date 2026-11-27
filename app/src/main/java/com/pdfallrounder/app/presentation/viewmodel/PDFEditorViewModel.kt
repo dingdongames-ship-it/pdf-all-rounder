@@ -519,14 +519,28 @@ class PDFEditorViewModel : ViewModel() {
         addAnnotation(annotation)
     }
 
-    fun addImage(pageIndex: Int, bitmap: Bitmap, rect: RectF) {
+    fun addImage(pageIndex: Int, bitmap: Bitmap, rect: RectF, alpha: Float = 1f) {
         val annotation = PDFAnnotation.Image(
             id = nextAnnotationId++,
             pageIndex = pageIndex,
             bitmap = bitmap,
-            rect = rect
+            rect = rect,
+            alpha = alpha.coerceIn(0f, 1f)
         )
         addAnnotation(annotation)
+    }
+
+    /**
+     * Removes the top-most image on [pageIndex] that contains the point (PDF coordinates)
+     * and returns it, so the editor can let the user move / resize / re-tint it again.
+     */
+    fun pickUpImageAt(pageIndex: Int, x: Float, y: Float): PDFAnnotation.Image? {
+        val list = annotationsByPage[pageIndex] ?: return null
+        val idx = list.indexOfLast { it is PDFAnnotation.Image && it.rect.contains(x, y) }
+        if (idx < 0) return null
+        val image = list.removeAt(idx) as PDFAnnotation.Image
+        if (pageIndex == _currentPage.value) refreshAnnotations()
+        return image
     }
 
     fun undo() {
@@ -617,11 +631,23 @@ class PDFEditorViewModel : ViewModel() {
                     is PDFAnnotation.Image -> {
                         val w = annotation.bitmap.width
                         val h = annotation.bitmap.height
+                        // PDFium expects straight (non-premultiplied) BGRA bytes. Build them
+                        // explicitly and apply the user's opacity to the alpha channel so the
+                        // saved PDF matches what was shown on screen.
+                        val argb = IntArray(w * h)
+                        val src = if (annotation.bitmap.config == Bitmap.Config.ARGB_8888) annotation.bitmap
+                            else annotation.bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                        src.getPixels(argb, 0, w, 0, 0, w, h)
+                        val opacity = annotation.alpha.coerceIn(0f, 1f)
                         val pixels = ByteArray(w * h * 4)
-                        val buf = java.nio.ByteBuffer.allocate(w * h * 4)
-                        annotation.bitmap.copyPixelsToBuffer(buf)
-                        buf.rewind()
-                        buf.get(pixels)
+                        for (i in argb.indices) {
+                            val c = argb[i]
+                            val o = i * 4
+                            pixels[o] = (c and 0xFF).toByte()                 // B
+                            pixels[o + 1] = ((c shr 8) and 0xFF).toByte()     // G
+                            pixels[o + 2] = ((c shr 16) and 0xFF).toByte()    // R
+                            pixels[o + 3] = ((((c ushr 24) and 0xFF) * opacity).toInt()).toByte() // A
+                        }
 
                         NativePdfBridge.nativeInsertImage(
                             docHandle, pageIndex, pixels, w, h,
@@ -951,7 +977,8 @@ class PDFEditorViewModel : ViewModel() {
                     put("top", ann.rect.top.toDouble())
                     put("right", ann.rect.right.toDouble())
                     put("bottom", ann.rect.bottom.toDouble())
-                    
+                    put("alpha", ann.alpha.toDouble())
+
                     val stream = java.io.ByteArrayOutputStream()
                     ann.bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
                     val base64 = Base64.encodeToString(stream.toByteArray(), Base64.DEFAULT)
@@ -1081,7 +1108,8 @@ class PDFEditorViewModel : ViewModel() {
                             obj.getDouble("top").toFloat(),
                             obj.getDouble("right").toFloat(),
                             obj.getDouble("bottom").toFloat()
-                        )
+                        ),
+                        alpha = obj.optDouble("alpha", 1.0).toFloat()
                     )
                 }
                 else -> null

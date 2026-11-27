@@ -74,8 +74,11 @@ import com.pdfallrounder.app.presentation.ui.permission.PermissionGateScreen
 import com.pdfallrounder.app.presentation.permission.StoragePermissionHelper
 import com.pdfallrounder.app.presentation.ui.security.PDFSecurityScreen
 import com.pdfallrounder.app.presentation.ui.security.SecurityMode
+import com.pdfallrounder.app.presentation.ui.tools.AddPageNumbersScreen
+import com.pdfallrounder.app.presentation.ui.tools.PdfMetadataScreen
 import com.pdfallrounder.app.presentation.ui.tools.SignatureScreen
 import com.pdfallrounder.app.presentation.ui.tools.ToolsScreen
+import com.pdfallrounder.app.presentation.ui.tools.WatermarkStampScreen
 import com.pdfallrounder.app.presentation.viewmodel.FileListViewModel
 import com.pdfallrounder.app.presentation.viewmodel.MergeSplitTab
 import com.pdfallrounder.app.presentation.viewmodel.SettingsViewModel
@@ -117,6 +120,9 @@ private sealed class Screen {
     data object AppLock : Screen()
     data class ListenPdf(val path: String) : Screen()
     data object FileToPdf : Screen()
+    data object EditMetadata : Screen()
+    data object AddPageNumbers : Screen()
+    data object WatermarkStamp : Screen()
     data class AiAssistant(val path: String) : Screen()
 }
 
@@ -130,7 +136,9 @@ private fun Screen.backTarget(firstRun: Boolean): Screen? = when (this) {
     is Screen.Scanner, is Screen.Settings, is Screen.Paywall, is Screen.AiAssistant -> Screen.FileList
     is Screen.Reader -> Screen.Editor(path)
     is Screen.ImageToPdf, is Screen.TextToPdf, is Screen.Signature, is Screen.LockPdf,
-    is Screen.UnlockPdf, is Screen.PdfToImage, is Screen.CompressPdf, is Screen.PdfToText, is Screen.BatchMerge, is Screen.BatchCompress, is Screen.ListenPdf, is Screen.FileToPdf -> Screen.Tools
+    is Screen.UnlockPdf, is Screen.PdfToImage, is Screen.CompressPdf, is Screen.PdfToText,
+    is Screen.BatchMerge, is Screen.BatchCompress, is Screen.ListenPdf, is Screen.FileToPdf,
+    is Screen.EditMetadata, is Screen.AddPageNumbers, is Screen.WatermarkStamp -> Screen.Tools
 }
 
 // Theme colors moved to ui/theme/Theme.kt — uses Dynamic Color (Monet) on Android 12+
@@ -148,7 +156,11 @@ class MainActivity : FragmentActivity() {
     private val themePreferences by lazy { ThemePreferences(this) }
     private val premiumRepository by lazy { PremiumRepository(applicationContext) }
     private val billingManager by lazy {
-        BillingManager(applicationContext, premiumRepository) {
+        BillingManager(
+            applicationContext,
+            premiumRepository,
+            onPremiumExpired = { lifecycleScope.launch { premiumRepository.revokePaidPremium() } }
+        ) {
             lifecycleScope.launch { premiumRepository.unlockPremium() }
         }
     }
@@ -244,7 +256,7 @@ class MainActivity : FragmentActivity() {
         val favoriteCount by fileListViewModel.favoriteCount.collectAsState()
         val isPremium by premiumRepository.isPremiumOrTrial.collectAsState(initial = false)
         val isEligibleForDiscount by premiumRepository.isEligibleForFirstTimeDiscount.collectAsState(initial = true)
-        val first500PromoAvailable by premiumRepository.isFirst500PromoAvailable.collectAsState(initial = false)
+        val playPrices by billingManager.prices.collectAsState()
         val isFirstRun by themePreferences.isFirstRunFlow.collectAsState(initial = true)
         val biometricEnabled by themePreferences.biometricLockEnabledFlow.collectAsState(initial = false)
 
@@ -630,7 +642,10 @@ class MainActivity : FragmentActivity() {
                             onOpenBatchCompress = { screen = Screen.BatchCompress },
                             onOpenListenPdf = { screen = Screen.ListenPdf("default") },
                             onOpenPrintPdf = { /* Handled in reader menu */ },
-                            onOpenFileToPdf = { screen = Screen.FileToPdf }
+                            onOpenFileToPdf = { screen = Screen.FileToPdf },
+                            onOpenEditMetadata = { screen = Screen.EditMetadata },
+                            onOpenAddPageNumbers = { screen = Screen.AddPageNumbers },
+                            onOpenWatermarkStamp = { screen = Screen.WatermarkStamp }
                         )
                     }
                     is Screen.ImageToPdf -> {
@@ -712,6 +727,24 @@ class MainActivity : FragmentActivity() {
                     is Screen.CompressPdf -> {
                         PdfCompressScreen(
                             onBack = { screen = Screen.Tools }
+                        )
+                    }
+                    is Screen.EditMetadata -> {
+                        PdfMetadataScreen(
+                            onBack = { screen = Screen.Tools },
+                            onPdfSaved = { fileListViewModel.triggerScan() }
+                        )
+                    }
+                    is Screen.AddPageNumbers -> {
+                        AddPageNumbersScreen(
+                            onBack = { screen = Screen.Tools },
+                            onPdfSaved = { fileListViewModel.triggerScan() }
+                        )
+                    }
+                    is Screen.WatermarkStamp -> {
+                        WatermarkStampScreen(
+                            onBack = { screen = Screen.Tools },
+                            onPdfSaved = { fileListViewModel.triggerScan() }
                         )
                     }
                     is Screen.PdfToText -> {
@@ -938,16 +971,13 @@ class MainActivity : FragmentActivity() {
                         )
                     }
                     is Screen.Paywall -> {
+                        val yearlyPricing = planPricing(playPrices, PremiumRepository.SUB_YEARLY, PremiumRepository.SUB_YEARLY_DISCOUNTED, isEligibleForDiscount, monthlyRegular = playPrices[PremiumRepository.SUB_MONTHLY])
+                        val monthlyPricing = planPricing(playPrices, PremiumRepository.SUB_MONTHLY, PremiumRepository.SUB_MONTHLY_DISCOUNTED, isEligibleForDiscount, monthlyRegular = null)
                         PaywallScreen(
                             onBack = { screen = Screen.FileList },
-                            onSubscribeMonthly = {
-                                val pid = if (isEligibleForDiscount) PremiumRepository.SUB_MONTHLY_DISCOUNTED else PremiumRepository.SUB_MONTHLY
-                                billingManager.launchPurchase(this@MainActivity, pid)
-                            },
-                            onSubscribeYearly = {
-                                val pid = if (isEligibleForDiscount) PremiumRepository.SUB_YEARLY_DISCOUNTED else PremiumRepository.SUB_YEARLY
-                                billingManager.launchPurchase(this@MainActivity, pid)
-                            },
+                            // Buy exactly the product whose price is on screen.
+                            onSubscribeMonthly = { billingManager.launchPurchase(this@MainActivity, monthlyPricing.productId) },
+                            onSubscribeYearly = { billingManager.launchPurchase(this@MainActivity, yearlyPricing.productId) },
                             onStartTrial = {
                                 lifecycleScope.launch {
                                     premiumRepository.startTrial()
@@ -956,15 +986,9 @@ class MainActivity : FragmentActivity() {
                                 }
                             },
                             onRestore = { billingManager.restorePurchases() },
-                            onClaimFirst500 = {
-                                lifecycleScope.launch {
-                                    premiumRepository.claimFirst500Promo()
-                                    screen = Screen.FileList
-                                }
-                            },
                             trialAlreadyStarted = trialStarted,
-                            isEligibleForDiscount = isEligibleForDiscount,
-                            first500PromoAvailable = first500PromoAvailable
+                            yearly = yearlyPricing,
+                            monthly = monthlyPricing
                         )
                     }
                 }
@@ -988,6 +1012,32 @@ class MainActivity : FragmentActivity() {
      * Share a document via the system share sheet, using FileProvider so the
      * receiving app can read it (same pattern as DocumentViewerScreen).
      */
+    /**
+     * What the paywall may show for one plan, built strictly from Google Play product details.
+     * The introductory product is used only when Play returns it in the same currency and
+     * billing period as the regular plan and it is genuinely cheaper; otherwise the regular
+     * plan (and its real price) is shown and bought.
+     */
+    private fun planPricing(
+        prices: Map<String, BillingManager.PlanPrice>,
+        regularId: String,
+        introId: String,
+        eligibleForIntro: Boolean,
+        monthlyRegular: BillingManager.PlanPrice?
+    ): com.pdfallrounder.app.presentation.ui.paywall.PlanPricing {
+        val regular = prices[regularId]
+        val intro = if (eligibleForIntro) prices[introId] else null
+        val comparable = intro != null && regular != null && intro.currency == regular.currency && intro.period == regular.period
+        val pct = com.pdfallrounder.app.presentation.ui.paywall.PlanPricing.percent(intro?.micros, regular?.micros, comparable)
+        if (intro != null && pct != null) {
+            return com.pdfallrounder.app.presentation.ui.paywall.PlanPricing(introId, intro.formatted, regular?.formatted, pct)
+        }
+        val savings = if (regular != null && monthlyRegular != null && regular.currency == monthlyRegular.currency &&
+            regular.period == "P1Y" && monthlyRegular.period == "P1M"
+        ) com.pdfallrounder.app.presentation.ui.paywall.PlanPricing.percent(regular.micros, monthlyRegular.micros * 12, true) else null
+        return com.pdfallrounder.app.presentation.ui.paywall.PlanPricing(regularId, regular?.formatted, savingsVsMonthly = savings)
+    }
+
     private fun shareDocument(doc: com.pdfallrounder.app.domain.model.PDFDocument) {
         val file = java.io.File(doc.path)
         if (!file.exists()) return

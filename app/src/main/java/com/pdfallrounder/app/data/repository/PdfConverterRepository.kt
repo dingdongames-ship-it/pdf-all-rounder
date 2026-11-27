@@ -56,15 +56,14 @@ class PdfConverterRepositoryImpl @Inject constructor() : PdfConverterRepository 
 
     override suspend fun textToPdf(text: String, outputPath: String): Result<String> =
         withContext(Dispatchers.IO) {
-            // Simple implementation: convert text to a bitmap and then to PDF
-            // A more robust one would use iText or native text layout
-            // For now, using iText since it's already in the project
+            // Real (selectable, searchable) text via the Android framework PDF writer.
             try {
-                val doc = com.itextpdf.text.Document()
-                com.itextpdf.text.pdf.PdfWriter.getInstance(doc, java.io.FileOutputStream(outputPath))
-                doc.open()
-                doc.add(com.itextpdf.text.Paragraph(text))
-                doc.close()
+                if (text.isBlank()) return@withContext Result.failure(IllegalArgumentException("Text is empty"))
+                val writer = com.pdfallrounder.app.data.document.StyledPdfWriter()
+                for (line in text.replace("\r\n", "\n").lines()) {
+                    writer.paragraph(line, com.pdfallrounder.app.data.document.StyledPdfWriter.Style(sizePt = 11f, spacingAfter = 2f))
+                }
+                writer.writeTo(java.io.File(outputPath))
                 Result.success(outputPath)
             } catch (e: Exception) {
                 Result.failure(e)

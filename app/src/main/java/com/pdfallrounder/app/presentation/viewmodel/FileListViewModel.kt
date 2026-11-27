@@ -152,7 +152,9 @@ class FileListViewModel(application: Application) : AndroidViewModel(application
             ?: "imported_${System.currentTimeMillis()}.pdf"
 
         val destDir = java.io.File(app.filesDir, "imported")
-        val dest = java.io.File(destDir, safeName)
+        // A picker can return different documents with the same display name.
+        // Give every import its own path instead of overwriting an earlier file.
+        val dest = java.io.File(destDir, "${java.util.UUID.randomUUID()}_$safeName")
 
         val ok = withContext(Dispatchers.IO) {
             try {
@@ -166,11 +168,14 @@ class FileListViewModel(application: Application) : AndroidViewModel(application
                 false
             }
         }
-        if (!ok || !dest.exists() || dest.length() == 0L) return null
+        if (!ok || !dest.exists() || dest.length() == 0L) {
+            withContext(Dispatchers.IO) { dest.delete() }
+            return null
+        }
 
         val doc = PDFDocument(
             path = dest.absolutePath,
-            fileName = dest.name,
+            fileName = safeName,
             fileSizeBytes = dest.length(),
             addedAt = System.currentTimeMillis(),
             lastOpenedAt = System.currentTimeMillis()

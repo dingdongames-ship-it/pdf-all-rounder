@@ -44,7 +44,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.pdfallrounder.app.data.premium.PremiumRepository
 
 @Composable
 private fun premiumFeatures(): List<String> = listOf(
@@ -65,11 +64,10 @@ fun PaywallScreen(
     onSubscribeMonthly: () -> Unit,
     onSubscribeYearly: () -> Unit,
     onStartTrial: () -> Unit,
-    onClaimFirst500: () -> Unit,
     onRestore: () -> Unit,
     trialAlreadyStarted: Boolean,
-    isEligibleForDiscount: Boolean,
-    first500PromoAvailable: Boolean,
+    yearly: PlanPricing,
+    monthly: PlanPricing,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -160,36 +158,6 @@ fun PaywallScreen(
                 Spacer(Modifier.height(16.dp))
             }
 
-            // First-500 launch promo banner (100% OFF for first-time installs)
-            if (first500PromoAvailable) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFE1F5FE),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.Star, null, tint = Color(0xFF0277BD))
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                "100% OFF - First 500 users",
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF01579B)
-                            )
-                            Text(
-                                "Claim free access for the first 500 installations.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF01579B)
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-            }
-
             // Feature list
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -211,144 +179,37 @@ fun PaywallScreen(
 
             Spacer(Modifier.height(24.dp))
 
-            // Yearly card (highlighted)
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp)),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                )
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            stringResource(R.string.yearly),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (first500PromoAvailable) Color(0xFF0277BD)
-                                    else if (isEligibleForDiscount) Color(0xFF4CAF50)
-                                    else MaterialTheme.colorScheme.primary
-                        ) {
-                            Text(
-                                if (first500PromoAvailable) PremiumRepository.FIRST_500_DISCOUNT
-                                else if (isEligibleForDiscount) PremiumRepository.YEARLY_DISCOUNT
-                                else PremiumRepository.YEARLY_PRICE_FULL_DISCOUNT,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        if (first500PromoAvailable) PremiumRepository.FIRST_500_PRICE
-                        else if (isEligibleForDiscount) PremiumRepository.YEARLY_PRICE_DISCOUNTED
-                        else PremiumRepository.YEARLY_PRICE,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        if (first500PromoAvailable) "Limited launch offer - first 500 installs"
-                        else if (isEligibleForDiscount) "Introductory offer for first-time users"
-                        else stringResource(R.string.best_value_yearly),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Button(
-                        onClick = {
-                            when {
-                                first500PromoAvailable -> onClaimFirst500()
-                                trialAlreadyStarted -> onSubscribeYearly()
-                                else -> onStartTrial()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            when {
-                                first500PromoAvailable -> "Claim 100% OFF - Free"
-                                trialAlreadyStarted -> stringResource(R.string.subscribe_yearly)
-                                else -> stringResource(R.string.start_free_trial)
-                            },
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
+            // Price cards. Every price and percentage shown here comes from Google Play
+            // (localised currency, real base-plan price). Nothing is shown if Play has not
+            // provided it, so the screen can never display an invented price or discount.
+            PlanCard(
+                title = stringResource(R.string.yearly),
+                highlighted = true,
+                price = yearly.price,
+                regularPrice = yearly.regularPrice,
+                badge = yearly.badge(),
+                subtitle = when {
+                    yearly.percentOff != null -> stringResource(R.string.intro_price_new_subscribers)
+                    yearly.savingsVsMonthly != null -> stringResource(R.string.best_value_yearly_pct, yearly.savingsVsMonthly)
+                    else -> stringResource(R.string.best_value_yearly)
+                },
+                buttonText = if (trialAlreadyStarted) stringResource(R.string.subscribe_yearly) else stringResource(R.string.start_free_trial),
+                onClick = { if (trialAlreadyStarted) onSubscribeYearly() else onStartTrial() }
+            )
 
             Spacer(Modifier.height(12.dp))
 
-            // Monthly card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            stringResource(R.string.monthly),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        if (first500PromoAvailable || isEligibleForDiscount) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (first500PromoAvailable) Color(0xFF0277BD) else Color(0xFF4CAF50)
-                            ) {
-                                Text(
-                                    if (first500PromoAvailable) PremiumRepository.FIRST_500_DISCOUNT
-                                    else PremiumRepository.MONTHLY_DISCOUNT,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        if (first500PromoAvailable) PremiumRepository.FIRST_500_PRICE
-                        else if (isEligibleForDiscount) PremiumRepository.MONTHLY_PRICE_DISCOUNTED
-                        else PremiumRepository.MONTHLY_PRICE,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        if (first500PromoAvailable) "Limited launch offer - first 500 installs"
-                        else if (isEligibleForDiscount) "Introductory offer for first-time users"
-                        else stringResource(R.string.flexible_monthly),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = { if (first500PromoAvailable) onClaimFirst500() else onSubscribeMonthly() },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            if (first500PromoAvailable) "Claim 100% OFF - Free"
-                            else stringResource(R.string.subscribe_monthly),
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
+            PlanCard(
+                title = stringResource(R.string.monthly),
+                highlighted = false,
+                price = monthly.price,
+                regularPrice = monthly.regularPrice,
+                badge = monthly.badge(),
+                subtitle = if (monthly.percentOff != null) stringResource(R.string.intro_price_new_subscribers)
+                           else stringResource(R.string.flexible_monthly),
+                buttonText = stringResource(R.string.subscribe_monthly),
+                onClick = onSubscribeMonthly
+            )
 
             Spacer(Modifier.height(8.dp))
 
@@ -382,6 +243,109 @@ fun PaywallScreen(
                 textAlign = TextAlign.Center,
                 fontSize = 11.sp
             )
+        }
+    }
+}
+
+
+/**
+ * What the paywall may say about one plan. Built only from Google Play product details:
+ * [price]/[regularPrice] are Play's formatted strings and the percentages are computed from
+ * Play's micro-unit amounts in the same currency.
+ */
+data class PlanPricing(
+    /** The Play product the purchase button buys — always the one whose price is displayed. */
+    val productId: String = "",
+    val price: String? = null,
+    /** Shown struck through, only when this is a genuine introductory price below the regular plan. */
+    val regularPrice: String? = null,
+    val percentOff: Int? = null,
+    val savingsVsMonthly: Int? = null
+) {
+    @Composable
+    fun badge(): String? = when {
+        percentOff != null -> stringResource(R.string.percent_off, percentOff)
+        savingsVsMonthly != null -> stringResource(R.string.save_percent, savingsVsMonthly)
+        else -> null
+    }
+
+    companion object {
+        /** Percentage saved by [offerMicros] vs [regularMicros]; null unless both are real and comparable. */
+        fun percent(offerMicros: Long?, regularMicros: Long?, sameCurrency: Boolean): Int? {
+            if (!sameCurrency || offerMicros == null || regularMicros == null) return null
+            if (offerMicros <= 0L || regularMicros <= 0L || offerMicros >= regularMicros) return null
+            val pct = ((regularMicros - offerMicros) * 100 / regularMicros).toInt()
+            return pct.takeIf { it in 1..99 }
+        }
+    }
+}
+
+@Composable
+private fun PlanCard(
+    title: String,
+    highlighted: Boolean,
+    price: String?,
+    regularPrice: String?,
+    badge: String?,
+    subtitle: String,
+    buttonText: String,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (highlighted) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp)) else Modifier),
+        shape = RoundedCornerShape(16.dp),
+        colors = if (highlighted) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f))
+                 else CardDefaults.cardColors()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (badge != null) {
+                    Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFF2E7D32)) {
+                        Text(
+                            badge,
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                price ?: stringResource(R.string.price_shown_in_play),
+                style = if (price != null) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold
+            )
+            if (regularPrice != null) {
+                Text(
+                    stringResource(R.string.regular_price, regularPrice),
+                    style = MaterialTheme.typography.bodySmall.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(10.dp))
+            if (highlighted) {
+                Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(buttonText, fontWeight = FontWeight.Bold) }
+            } else {
+                OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(buttonText, fontWeight = FontWeight.Bold) }
+            }
+            if (price != null) {
+                Text(
+                    stringResource(R.string.renews_at_price, price),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
         }
     }
 }

@@ -30,11 +30,10 @@ class PaywallScreenTest {
                 onSubscribeMonthly = {},
                 onSubscribeYearly = {},
                 onStartTrial = {},
-                onClaimFirst500 = {},
                 onRestore = {},
                 trialAlreadyStarted = false,
-                isEligibleForDiscount = false,
-                first500PromoAvailable = false
+                yearly = PlanPricing(),
+                monthly = PlanPricing()
             )
         }
 
@@ -53,11 +52,10 @@ class PaywallScreenTest {
                 onSubscribeMonthly = {},
                 onSubscribeYearly = {},
                 onStartTrial = {},
-                onClaimFirst500 = {},
                 onRestore = {},
                 trialAlreadyStarted = true,
-                isEligibleForDiscount = false,
-                first500PromoAvailable = false
+                yearly = PlanPricing(),
+                monthly = PlanPricing()
             )
         }
 
@@ -75,11 +73,10 @@ class PaywallScreenTest {
                 onSubscribeMonthly = {},
                 onSubscribeYearly = {},
                 onStartTrial = {},
-                onClaimFirst500 = {},
                 onRestore = {},
                 trialAlreadyStarted = false,
-                isEligibleForDiscount = false,
-                first500PromoAvailable = false
+                yearly = PlanPricing(),
+                monthly = PlanPricing()
             )
         }
 
@@ -96,11 +93,10 @@ class PaywallScreenTest {
                 onSubscribeMonthly = {},
                 onSubscribeYearly = {},
                 onStartTrial = { called = true },
-                onClaimFirst500 = {},
                 onRestore = {},
                 trialAlreadyStarted = false,
-                isEligibleForDiscount = false,
-                first500PromoAvailable = false
+                yearly = PlanPricing(),
+                monthly = PlanPricing()
             )
         }
 
@@ -117,11 +113,10 @@ class PaywallScreenTest {
                 onSubscribeMonthly = {},
                 onSubscribeYearly = { called = true },
                 onStartTrial = {},
-                onClaimFirst500 = {},
                 onRestore = {},
                 trialAlreadyStarted = true,
-                isEligibleForDiscount = false,
-                first500PromoAvailable = false
+                yearly = PlanPricing(),
+                monthly = PlanPricing()
             )
         }
 
@@ -138,11 +133,10 @@ class PaywallScreenTest {
                 onSubscribeMonthly = { called = true },
                 onSubscribeYearly = {},
                 onStartTrial = {},
-                onClaimFirst500 = {},
                 onRestore = {},
                 trialAlreadyStarted = false,
-                isEligibleForDiscount = false,
-                first500PromoAvailable = false
+                yearly = PlanPricing(),
+                monthly = PlanPricing()
             )
         }
 
@@ -159,11 +153,10 @@ class PaywallScreenTest {
                 onSubscribeMonthly = {},
                 onSubscribeYearly = {},
                 onStartTrial = {},
-                onClaimFirst500 = {},
                 onRestore = { called = true },
                 trialAlreadyStarted = false,
-                isEligibleForDiscount = false,
-                first500PromoAvailable = false
+                yearly = PlanPricing(),
+                monthly = PlanPricing()
             )
         }
 
@@ -172,47 +165,57 @@ class PaywallScreenTest {
     }
 
     @Test
-    fun firstTimeDiscountShows90OffYearlyAnd70OffMonthly() {
+    fun introPriceShowsPlayPricesAndComputedDiscount() {
         composeRule.setContent {
             PaywallScreen(
                 onBack = {},
                 onSubscribeMonthly = {},
                 onSubscribeYearly = {},
                 onStartTrial = {},
-                onClaimFirst500 = {},
                 onRestore = {},
-                trialAlreadyStarted = false,
-                isEligibleForDiscount = true,
-                first500PromoAvailable = false
+                trialAlreadyStarted = true,
+                // Values as they would come from Google Play product details.
+                yearly = PlanPricing("premium_yearly_discounted", "€24.99", "€49.99", percentOff = 50),
+                monthly = PlanPricing("premium_monthly", "€4.99")
             )
         }
 
-        composeRule.onNodeWithText("90% OFF").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("₹510.00/year").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("70% OFF").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("₹297.00/month").performScrollTo().assertIsDisplayed()
-        composeRule.onAllNodesWithText("Introductory offer for first-time users", substring = true)[0].assertIsDisplayed()
+        composeRule.onNodeWithText("50% OFF").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("€24.99").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Regular price €49.99").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("€4.99").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Renews automatically at €4.99", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun first500PromoShowsFreeClaimAndInvokesCallback() {
-        var claimed = false
+    fun withoutPlayPricesNoPriceOrDiscountIsInvented() {
         composeRule.setContent {
             PaywallScreen(
                 onBack = {},
                 onSubscribeMonthly = {},
                 onSubscribeYearly = {},
                 onStartTrial = {},
-                onClaimFirst500 = { claimed = true },
                 onRestore = {},
                 trialAlreadyStarted = false,
-                isEligibleForDiscount = true,
-                first500PromoAvailable = true
+                yearly = PlanPricing(),
+                monthly = PlanPricing()
             )
         }
 
-        composeRule.onNodeWithText("100% OFF - First 500 users", substring = true).assertIsDisplayed()
-        composeRule.onAllNodesWithText("Claim 100% OFF - Free")[0].performScrollTo().performClick()
-        assert(claimed) { "onClaimFirst500 was not invoked" }
+        composeRule.onAllNodesWithText("Price is shown by Google Play", substring = true)[0].assertIsDisplayed()
+        composeRule.onNodeWithText("OFF", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("First 500", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("₹", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun percentOnlyFromComparableRealPrices() {
+        // 50% off: 24.99 vs 49.99 (micros), same currency.
+        assert(PlanPricing.percent(24_990_000, 49_990_000, sameCurrency = true) == 50)
+        // Different currency / missing price / not cheaper → no claim at all.
+        assert(PlanPricing.percent(24_990_000, 49_990_000, sameCurrency = false) == null)
+        assert(PlanPricing.percent(null, 49_990_000, sameCurrency = true) == null)
+        assert(PlanPricing.percent(49_990_000, 49_990_000, sameCurrency = true) == null)
+        assert(PlanPricing.percent(59_990_000, 49_990_000, sameCurrency = true) == null)
     }
 }

@@ -55,7 +55,10 @@ fun ToolsScreen(
     onOpenBatchCompress: () -> Unit = {},
     onOpenListenPdf: () -> Unit = {},
     onOpenPrintPdf: () -> Unit = {},
-    onOpenFileToPdf: () -> Unit = {}
+    onOpenFileToPdf: () -> Unit = {},
+    onOpenEditMetadata: () -> Unit = {},
+    onOpenAddPageNumbers: () -> Unit = {},
+    onOpenWatermarkStamp: () -> Unit = {}
 ) {
     // Only SHIPPED tools are shown. Unbuilt tiles (Word/PPT conversion, PDF to
     // image, ID card, image to text, edit text, annotate, compress, watermark,
@@ -79,7 +82,10 @@ fun ToolsScreen(
         ToolItem(stringResource(R.string.listen_pdf), Icons.Default.Headphones, Color(0xFF673AB7), onOpenListenPdf),
         ToolItem(stringResource(R.string.print_pdf), Icons.Default.Print, Color(0xFF795548), onOpenPrintPdf),
         ToolItem(stringResource(R.string.batch_merge), Icons.AutoMirrored.Filled.MergeType, Color(0xFFFF5722), onOpenBatchMerge),
-        ToolItem(stringResource(R.string.batch_compress), Icons.Default.Compress, Color(0xFF9C27B0), onOpenBatchCompress)
+        ToolItem(stringResource(R.string.batch_compress), Icons.Default.Compress, Color(0xFF9C27B0), onOpenBatchCompress),
+        ToolItem(stringResource(R.string.add_page_numbers), Icons.Default.FormatListNumbered, Color(0xFF00897B), onOpenAddPageNumbers),
+        ToolItem(stringResource(R.string.watermark_stamp), Icons.Default.Approval, Color(0xFFD81B60), onOpenWatermarkStamp),
+        ToolItem(stringResource(R.string.edit_metadata), Icons.Default.EditNote, Color(0xFF5E35B1), onOpenEditMetadata)
     )
 
     val manageTools = listOf(

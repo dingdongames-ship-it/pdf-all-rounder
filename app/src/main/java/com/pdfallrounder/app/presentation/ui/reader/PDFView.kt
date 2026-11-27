@@ -12,6 +12,7 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Custom [View] that renders a PDF page [Bitmap] with pinch-to-zoom
@@ -31,6 +32,7 @@ class PDFView @JvmOverloads constructor(
     /** The bitmap to draw. Set by the ViewModel after rendering. */
     var pageBitmap: Bitmap? = null
         set(value) {
+            if (field === value) return
             field = value
             resetView()
             invalidate()
@@ -38,6 +40,9 @@ class PDFView @JvmOverloads constructor(
 
     /** Callback when zoom level changes (so ViewModel can re-render at new res). */
     var onZoomChanged: ((Float) -> Unit)? = null
+
+    /** Called on a confirmed single tap (not a double-tap zoom) — used to show/hide the toolbars. */
+    var onSingleTap: (() -> Unit)? = null
 
     /**
      * Highlight rectangles in PDF coordinate space (before transform).
@@ -60,8 +65,8 @@ class PDFView @JvmOverloads constructor(
     /** Current zoom scale. */
     private var currentZoom = 1.0f
 
-    /** Minimum zoom to fit the page width to the view. */
-    private var fitWidthZoom = 1.0f
+    /** Default zoom that keeps the complete page visible inside the view. */
+    private var fitPageZoom = 1.0f
 
     // ── Transform ──
 
@@ -131,8 +136,10 @@ class PDFView @JvmOverloads constructor(
                 val focusY = detector.focusY
                 val factor = detector.scaleFactor
 
-                currentZoom = (currentZoom * factor).coerceIn(0.25f, 5.0f)
-                transform.postScale(factor, factor, focusX, focusY)
+                val newZoom = (currentZoom * factor).coerceIn(fitPageZoom, fitPageZoom * 5f)
+                val appliedFactor = newZoom / currentZoom
+                currentZoom = newZoom
+                transform.postScale(appliedFactor, appliedFactor, focusX, focusY)
                 clampTransform()
                 invalidate()
                 return true
@@ -153,10 +160,17 @@ class PDFView @JvmOverloads constructor(
                 return true
             }
 
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                onSingleTap?.invoke()
+                return true
+            }
+
             override fun onDoubleTap(e: MotionEvent): Boolean {
-                val targetZoom = if (currentZoom <= fitWidthZoom * 1.1f) fitWidthZoom * 2f else fitWidthZoom
+                val targetZoom = if (currentZoom <= fitPageZoom * 1.1f) fitPageZoom * 2f else fitPageZoom
+                val factor = targetZoom / currentZoom
                 currentZoom = targetZoom
-                resetView()
+                transform.postScale(factor, factor, e.x, e.y)
+                clampTransform()
                 onZoomChanged?.invoke(currentZoom)
                 invalidate()
                 return true
@@ -220,8 +234,11 @@ class PDFView @JvmOverloads constructor(
         val bitmap = pageBitmap ?: return
         if (width == 0 || height == 0) return
 
-        fitWidthZoom = width.toFloat() / bitmap.width.coerceAtLeast(1)
-        currentZoom = fitWidthZoom
+        fitPageZoom = min(
+            width.toFloat() / bitmap.width.coerceAtLeast(1),
+            height.toFloat() / bitmap.height.coerceAtLeast(1)
+        )
+        currentZoom = fitPageZoom
 
         transform.reset()
         transform.postScale(currentZoom, currentZoom)

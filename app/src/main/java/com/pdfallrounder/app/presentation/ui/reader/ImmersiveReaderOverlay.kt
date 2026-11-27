@@ -6,7 +6,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.clickable
+import com.pdfallrounder.app.presentation.ui.components.GoToPageDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -34,29 +35,22 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 
 /**
  * Immersive reader overlay for PDF All Rounder.
  *
  * Provides a distraction-free reading mode with:
- * - Auto-hiding top/bottom bars after 3 seconds of inactivity
- * - Single-tap to toggle bar visibility
+ * - Translucent top/bottom controls over the full-page reading surface
  * - Brightness slider for comfortable reading
  * - Page indicator in the top bar
  * - Back navigation and fullscreen toggle
@@ -88,38 +82,22 @@ fun ImmersiveReaderOverlay(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit = {}
 ) {
-    var barsVisible by remember { mutableStateOf(true) }
     var showBrightnessControl by remember { mutableStateOf(false) }
-    var jumpTarget by remember { mutableStateOf("") }
     var showJumpDialog by remember { mutableStateOf(false) }
 
-    // Auto-hide bars after 3 seconds of inactivity
-    LaunchedEffect(barsVisible) {
-        if (barsVisible) {
-            delay(3000L)
-            barsVisible = false
-            showBrightnessControl = false
-        }
-    }
+    // Keep the translucent controls available while interacting with the page.
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
-            .pointerInput(Unit) {
-                detectTapGestures { offset ->
-                    // Single tap toggles bar visibility
-                    barsVisible = !barsVisible
-                    showBrightnessControl = false
-                }
-            }
     ) {
         // PDF content layer
         content()
 
         // Gradient scrim behind top bar
         AnimatedVisibility(
-            visible = barsVisible,
+            visible = true,
             enter = fadeIn() + slideInVertically(initialOffsetY = { -it }),
             exit = fadeOut() + slideOutVertically(targetOffsetY = { -it }),
             modifier = Modifier.align(Alignment.TopCenter)
@@ -130,7 +108,7 @@ fun ImmersiveReaderOverlay(
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color.Black.copy(alpha = 0.7f),
+                                Color.Black.copy(alpha = 0.42f),
                                 Color.Transparent
                             )
                         )
@@ -209,7 +187,7 @@ fun ImmersiveReaderOverlay(
 
         // Brightness slider (appears below top bar when toggled)
         AnimatedVisibility(
-            visible = barsVisible && showBrightnessControl,
+            visible = showBrightnessControl,
             enter = fadeIn() + slideInVertically(initialOffsetY = { -it / 2 }),
             exit = fadeOut() + slideOutVertically(targetOffsetY = { -it / 2 }),
             modifier = Modifier.align(Alignment.TopCenter)
@@ -219,7 +197,7 @@ fun ImmersiveReaderOverlay(
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 60.dp),
                 shape = RoundedCornerShape(16.dp),
-                color = Color.Black.copy(alpha = 0.75f),
+                color = Color.Black.copy(alpha = 0.62f),
                 shadowElevation = 8.dp
             ) {
                 Row(
@@ -255,7 +233,7 @@ fun ImmersiveReaderOverlay(
 
         // Gradient scrim behind bottom bar
         AnimatedVisibility(
-            visible = barsVisible,
+            visible = true,
             enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
             exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
             modifier = Modifier.align(Alignment.BottomCenter)
@@ -267,7 +245,7 @@ fun ImmersiveReaderOverlay(
                         Brush.verticalGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                Color.Black.copy(alpha = 0.7f)
+                                Color.Black.copy(alpha = 0.42f)
                             )
                         )
                     )
@@ -276,6 +254,7 @@ fun ImmersiveReaderOverlay(
             ) {
                 // Page scrubber / indicator
                 Surface(
+                    modifier = Modifier.clickable(enabled = totalPages > 0) { showJumpDialog = true },
                     shape = RoundedCornerShape(20.dp),
                     color = Color.White.copy(alpha = 0.15f)
                 ) {
@@ -300,5 +279,11 @@ fun ImmersiveReaderOverlay(
                 }
             }
         }
+    }
+    if (showJumpDialog && totalPages > 0) {
+        GoToPageDialog(totalPages, currentPage, { showJumpDialog = false }, { page ->
+            onPageJump(page)
+            showJumpDialog = false
+        })
     }
 }

@@ -109,6 +109,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.automirrored.filled.RotateLeft
+import androidx.compose.material.icons.automirrored.filled.RotateRight
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -153,6 +156,13 @@ fun PDFEditorScreen(
     var pendingSignatureBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var signaturePlacementRect by remember { mutableStateOf<RectF?>(null) }
     var isPlacingSignature by remember { mutableStateOf(false) }
+    // Tilt of the signature in degrees (0..360), applied when the signature is placed.
+    var signatureRotation by remember { mutableFloatStateOf(0f) }
+    // Image placement: the same move/resize/rotate overlay as signatures, plus a transparency slider.
+    var placementIsImage by remember { mutableStateOf(false) }
+    var placementOpacity by remember { mutableFloatStateOf(1f) }
+    // When the user taps an already-placed image to edit it, keep the original so Cancel restores it.
+    var editingOriginalImage by remember { mutableStateOf<com.pdfallrounder.app.domain.model.PDFAnnotation.Image?>(null) }
     var currentRenderTransform by remember { mutableStateOf(RenderTransform()) }
     var showThumbnailsPanel by remember { mutableStateOf(false) }
     var showSaveDialog by remember { mutableStateOf(false) }
@@ -177,22 +187,29 @@ fun PDFEditorScreen(
         ActivityResultContracts.GetContent()
     ) { uri ->
         uri?.let {
-            val stream = context.contentResolver.openInputStream(it)
-            val bitmap = BitmapFactory.decodeStream(stream)
-            if (bitmap != null) {
-                // Place image in the center of the page by default
-                // pdfWidth and pdfHeight are in 'pageSize'
+            val bitmap = decodeImageForPlacement(context, it)
+            if (bitmap != null && bitmap.width > 0 && bitmap.height > 0) {
+                // Start in the centre of the page; the user can then drag, resize, rotate
+                // and set the transparency before tapping Place.
                 val pdfW = pageSize.first.toFloat()
                 val pdfH = pageSize.second.toFloat()
-                val drawW = pdfW * 0.5f
-                val drawH = (bitmap.height.toFloat() / bitmap.width.toFloat()) * drawW
+                val aspect = bitmap.height.toFloat() / bitmap.width.toFloat()
+                val drawW = min(pdfW * 0.5f, pdfH * 0.6f / aspect).coerceAtLeast(1f)
+                val drawH = drawW * aspect
                 val rect = RectF(
                     (pdfW - drawW) / 2f,
                     (pdfH - drawH) / 2f,
                     (pdfW + drawW) / 2f,
                     (pdfH + drawH) / 2f
                 )
-                viewModel.addImage(currentPage, bitmap, rect)
+                viewModel.setToolMode(AnnotationOverlay.ToolMode.NONE)
+                editingOriginalImage = null
+                pendingSignatureBitmap = bitmap
+                signaturePlacementRect = rect
+                signatureRotation = 0f
+                placementOpacity = 1f
+                placementIsImage = true
+                isPlacingSignature = true
             }
         }
     }
@@ -417,6 +434,21 @@ fun PDFEditorScreen(
                             },
                             onSwipeNext = { viewModel.nextPage() },
                             onSwipePrevious = { viewModel.previousPage() },
+                            onTapPage = { tap ->
+                                // Tap an image you already placed to move / resize / re-tint it.
+                                if (!isPlacingSignature && toolMode == AnnotationOverlay.ToolMode.NONE) {
+                                    val (px, py) = currentRenderTransform.screenToPdf(tap)
+                                    viewModel.pickUpImageAt(currentPage, px, py)?.let { img ->
+                                        editingOriginalImage = img
+                                        pendingSignatureBitmap = img.bitmap
+                                        signaturePlacementRect = RectF(img.rect)
+                                        signatureRotation = 0f
+                                        placementOpacity = img.alpha
+                                        placementIsImage = true
+                                        isPlacingSignature = true
+                                    }
+                                }
+                            },
                             modifier = Modifier.fillMaxSize()
                         )
 
@@ -433,26 +465,46 @@ fun PDFEditorScreen(
                                     val aspect = signBmp.height.toFloat() / signBmp.width.toFloat()
                                     val pdfW = pageSize.first.toFloat()
                                     val pdfH = pageSize.second.toFloat()
-                                    val defW = min(pdfW * 0.35f, 200f).coerceAtLeast(60f)
+                                    val defW = min(min(pdfW * 0.35f, 200f), pdfH / aspect).coerceAtLeast(1f)
                                     val defH = defW * aspect
                                     val left = (pdfX - defW / 2f).coerceIn(0f, (pdfW - defW).coerceAtLeast(0f))
                                     val top = (pdfY - defH / 2f).coerceIn(0f, (pdfH - defH).coerceAtLeast(0f))
                                     signaturePlacementRect = RectF(left, top, left + defW, top + defH)
                                 },
                                 onRectChanged = { signaturePlacementRect = it },
+                                rotationDegrees = signatureRotation,
+                                onRotationChanged = { signatureRotation = it },
+                                opacity = if (placementIsImage) placementOpacity else null,
+                                onOpacityChanged = { placementOpacity = it },
                                 onConfirm = {
                                     val r = signaturePlacementRect
                                     if (r != null) {
-                                        viewModel.addImage(currentPage, signBmp, r)
+                                        val (rotBmp, rotRect) = rotateSignatureForPlacement(signBmp, r, signatureRotation)
+                                        viewModel.addImage(
+                                            currentPage, rotBmp, rotRect,
+                                            alpha = if (placementIsImage) placementOpacity else 1f
+                                        )
                                     }
+                                    signatureRotation = 0f
                                     pendingSignatureBitmap = null
                                     signaturePlacementRect = null
                                     isPlacingSignature = false
+                                    placementIsImage = false
+                                    placementOpacity = 1f
+                                    editingOriginalImage = null
                                 },
                                 onCancel = {
+                                    // Cancelling an edit of an existing image puts it back unchanged.
+                                    editingOriginalImage?.let { orig ->
+                                        viewModel.addImage(orig.pageIndex, orig.bitmap, orig.rect, orig.alpha)
+                                    }
+                                    editingOriginalImage = null
                                     pendingSignatureBitmap = null
                                     signaturePlacementRect = null
                                     isPlacingSignature = false
+                                    signatureRotation = 0f
+                                    placementIsImage = false
+                                    placementOpacity = 1f
                                 },
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -857,7 +909,8 @@ private fun PDFPageWithAnnotations(
     onStrikethroughCompleted: (RectF) -> Unit = {},
     onTextPlaced: (Pair<Float, Float>) -> Unit = {},
     onSwipeNext: () -> Unit = {},
-    onSwipePrevious: () -> Unit = {}
+    onSwipePrevious: () -> Unit = {},
+    onTapPage: (Offset) -> Unit = {}
 ) {
     Box(modifier = modifier) {
         // Layer 1: PDF page bitmap with pinch-to-zoom, pan, and page swipe
@@ -866,7 +919,8 @@ private fun PDFPageWithAnnotations(
             modifier = Modifier.fillMaxSize(),
             onTransformChanged = onTransformChanged,
             onSwipeNext = onSwipeNext,
-            onSwipePrevious = onSwipePrevious
+            onSwipePrevious = onSwipePrevious,
+            onTap = onTapPage
         )
 
         // Layer 2: Annotation overlay (draws on top of the PDF)
@@ -1528,11 +1582,19 @@ private fun InteractiveSignatureOverlay(
     renderTransform: RenderTransform,
     onTapPlace: (Offset) -> Unit,
     onRectChanged: (RectF) -> Unit,
+    rotationDegrees: Float = 0f,
+    onRotationChanged: (Float) -> Unit = {},
+    /** Image opacity 0..1. When null (signatures) no transparency slider is shown. */
+    opacity: Float? = null,
+    onOpacityChanged: (Float) -> Unit = {},
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
+    val latestRect by androidx.compose.runtime.rememberUpdatedState(rect)
+    val latestRotation by androidx.compose.runtime.rememberUpdatedState(rotationDegrees)
+    val latestTransform by androidx.compose.runtime.rememberUpdatedState(renderTransform)
     val pdfW = pdfPageSize.first.toFloat()
     val pdfH = pdfPageSize.second.toFloat()
 
@@ -1595,19 +1657,7 @@ private fun InteractiveSignatureOverlay(
         val boxH = (screenBR.y - screenTL.y).coerceAtLeast(20f)
         val aspect = bitmap.height.toFloat() / bitmap.width.toFloat()
 
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .pointerInput(screenTL, boxW, boxH) {
-                    detectTapGestures { tapPos ->
-                        val inside = tapPos.x in screenTL.x..(screenTL.x + boxW) &&
-                                     tapPos.y in screenTL.y..(screenTL.y + boxH)
-                        if (!inside) {
-                            onConfirm()
-                        }
-                    }
-                }
-        ) {
+        Box(modifier = modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
                     .offset { IntOffset(screenTL.x.roundToInt(), screenTL.y.roundToInt()) }
@@ -1615,6 +1665,7 @@ private fun InteractiveSignatureOverlay(
                         width = with(density) { boxW.toDp() },
                         height = with(density) { boxH.toDp() }
                     )
+                    .graphicsLayer { rotationZ = rotationDegrees }
                     .drawBehind {
                         drawRect(
                             color = androidx.compose.ui.graphics.Color(0xFF1976D2),
@@ -1624,12 +1675,19 @@ private fun InteractiveSignatureOverlay(
                             )
                         )
                     }
-                    .pointerInput(rect, renderTransform) {
+                    .pointerInput(Unit) {
                         detectDragGestures { change, dragAmount ->
                             change.consume()
-                            val s = renderTransform.scale.coerceAtLeast(0.01f)
-                            val dxPdf = dragAmount.x / s
-                            val dyPdf = dragAmount.y / s
+                            val rect = latestRect ?: return@detectDragGestures
+                            val s = latestTransform.scale.coerceAtLeast(0.01f)
+                            // Pointer deltas arrive in the box's rotated frame; turn them back into page space.
+                            val rad = Math.toRadians(latestRotation.toDouble())
+                            val cosA = kotlin.math.cos(rad).toFloat()
+                            val sinA = kotlin.math.sin(rad).toFloat()
+                            val dxScreen = dragAmount.x * cosA - dragAmount.y * sinA
+                            val dyScreen = dragAmount.x * sinA + dragAmount.y * cosA
+                            val dxPdf = dxScreen / s
+                            val dyPdf = dyScreen / s
                             val w = rect.width()
                             val h = rect.height()
                             val newL = (rect.left + dxPdf).coerceIn(0f, (pdfW - w).coerceAtLeast(0f))
@@ -1640,32 +1698,28 @@ private fun InteractiveSignatureOverlay(
             ) {
                 androidx.compose.foundation.Image(
                     bitmap = bitmap.asImageBitmap(),
-                    contentDescription = "Signature",
-                    modifier = Modifier.fillMaxSize().padding(2.dp)
+                    contentDescription = if (opacity != null) "Image" else "Signature",
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(2.dp)
+                        .graphicsLayer { alpha = (opacity ?: 1f).coerceIn(0f, 1f) }
                 )
 
                 // Corner resize handle at bottom-right
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .offset(x = 12.dp, y = 12.dp)
-                        .size(32.dp)
+                        .size(40.dp)
                         .background(MaterialTheme.colorScheme.primary, CircleShape)
-                        .pointerInput(rect, renderTransform) {
+                        .pointerInput(Unit) {
                             detectDragGestures { change, dragAmount ->
                                 change.consume()
-                                val s = renderTransform.scale.coerceAtLeast(0.01f)
-                                val dxPdf = dragAmount.x / s
-                                val maxW = (pdfW - rect.left).coerceAtLeast(30f)
-                                val newW = (rect.width() + dxPdf).coerceIn(30f, maxW)
-                                val newH = newW * aspect
-                                if (rect.top + newH <= pdfH) {
-                                    onRectChanged(RectF(rect.left, rect.top, rect.left + newW, rect.top + newH))
-                                } else {
-                                    val limitH = (pdfH - rect.top).coerceAtLeast(20f)
-                                    val limitW = limitH / aspect
-                                    onRectChanged(RectF(rect.left, rect.top, rect.left + limitW, rect.top + limitH))
-                                }
+                                val rect = latestRect ?: return@detectDragGestures
+                                val s = latestTransform.scale.coerceAtLeast(0.01f)
+                                val delta = (dragAmount.x + dragAmount.y * aspect) / (1f + aspect * aspect) / s
+                                val maxW = min(pdfW - rect.left, (pdfH - rect.top) / aspect).coerceAtLeast(1f)
+                                val newW = (rect.width() + delta).coerceIn(min(30f, maxW), maxW)
+                                onRectChanged(RectF(rect.left, rect.top, rect.left + newW, rect.top + newW * aspect))
                             }
                         },
                     contentAlignment = Alignment.Center
@@ -1678,14 +1732,137 @@ private fun InteractiveSignatureOverlay(
                     )
                 }
 
-                // Floating Action Bar: Place and Cancel
-                val showAbove = screenTL.y >= 50f
+            }
+
+            // Rotation handle: a knob above the signature. Drag it around the centre to tilt
+            // the signature to any angle (full 360°). Snaps to 0/90/180/270 within 4°.
+            val centerX = screenTL.x + boxW / 2f
+            val centerY = screenTL.y + boxH / 2f
+            val knobRadiusPx = with(density) { 20.dp.toPx() }
+            val knobDistPx = boxH / 2f + with(density) { 36.dp.toPx() }
+            val knobRad = Math.toRadians(rotationDegrees.toDouble())
+            val knobCx = centerX + (knobDistPx * kotlin.math.sin(knobRad)).toFloat()
+            val knobCy = centerY - (knobDistPx * kotlin.math.cos(knobRad)).toFloat()
+            // Thin guide line from the signature centre to the knob
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawLine(
+                    color = androidx.compose.ui.graphics.Color(0xFF1976D2),
+                    start = Offset(centerX, centerY),
+                    end = Offset(knobCx, knobCy),
+                    strokeWidth = 1.5.dp.toPx(),
+                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 6f))
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset((knobCx - knobRadiusPx).roundToInt(), (knobCy - knobRadiusPx).roundToInt()) }
+                    .size(40.dp)
+                    .background(MaterialTheme.colorScheme.tertiary, CircleShape)
+                    .border(2.dp, Color.White, CircleShape)
+                    .pointerInput(Unit) {
+                        var pointer = Offset.Zero
+                        detectDragGestures(
+                            onDragStart = { start ->
+                                // Absolute position of the touch, measured in the overlay's frame.
+                                val r = Math.toRadians(latestRotation.toDouble())
+                                val kx = centerX + (knobDistPx * kotlin.math.sin(r)).toFloat()
+                                val ky = centerY - (knobDistPx * kotlin.math.cos(r)).toFloat()
+                                pointer = Offset(kx - knobRadiusPx + start.x, ky - knobRadiusPx + start.y)
+                            }
+                        ) { change, dragAmount ->
+                            change.consume()
+                            pointer += dragAmount
+                            val deg = Math.toDegrees(
+                                kotlin.math.atan2(
+                                    (pointer.x - centerX).toDouble(),
+                                    (centerY - pointer.y).toDouble()
+                                )
+                            ).toFloat()
+                            onRotationChanged(snapSignatureAngle(normalizeAngle(deg)))
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.RotateRight,
+                    contentDescription = stringResource(R.string.rotate_signature),
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            // Transparency slider (images only): 0% = solid, 90% = almost see-through.
+            if (opacity != null) {
+                val transparencyPct = ((1f - opacity) * 100f).roundToInt()
                 Surface(
                     modifier = Modifier
-                        .align(if (showAbove) Alignment.TopCenter else Alignment.BottomCenter)
-                        .offset(y = if (showAbove) (-42).dp else 42.dp),
+                        .align(Alignment.BottomCenter)
+                        .padding(start = 24.dp, end = 24.dp, bottom = 104.dp)
+                        .fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surface,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                    shadowElevation = 6.dp,
+                    tonalElevation = 4.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.image_transparency),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Slider(
+                            value = 1f - opacity,
+                            onValueChange = { t -> onOpacityChanged((1f - t).coerceIn(0.1f, 1f)) },
+                            valueRange = 0f..0.9f,
+                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                        )
+                        Text(
+                            text = "$transparencyPct%",
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.width(44.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End
+                        )
+                    }
+                }
+            }
+
+            // Quick tilt controls: left / right 15°, angle readout, reset
+            Surface(
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                shadowElevation = 6.dp,
+                tonalElevation = 4.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    IconButton(onClick = { onRotationChanged(normalizeAngle(rotationDegrees - 15f)) }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.AutoMirrored.Filled.RotateLeft, contentDescription = stringResource(R.string.tilt_left), modifier = Modifier.size(20.dp))
+                    }
+                    Text(
+                        text = "${rotationDegrees.roundToInt()}°",
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.width(48.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    IconButton(onClick = { onRotationChanged(normalizeAngle(rotationDegrees + 15f)) }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.AutoMirrored.Filled.RotateRight, contentDescription = stringResource(R.string.tilt_right), modifier = Modifier.size(20.dp))
+                    }
+                    TextButton(onClick = { onRotationChanged(0f) }, enabled = rotationDegrees != 0f) {
+                        Text(stringResource(R.string.reset_tilt), style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+            // Keep actions inside the full-screen overlay so they remain tappable.
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                     shadowElevation = 6.dp,
                     tonalElevation = 4.dp
                 ) {
@@ -1716,7 +1893,79 @@ private fun InteractiveSignatureOverlay(
                         }
                     }
                 }
-            }
         }
     }
+}
+
+
+/**
+ * Decode a picked image, scaling very large photos down (longest side ≤ 2048 px) so placing
+ * them can't run the app out of memory. Also respects the photo's EXIF rotation.
+ */
+private fun decodeImageForPlacement(context: android.content.Context, uri: android.net.Uri): Bitmap? = try {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    var sample = 1
+    while (bounds.outWidth / (sample * 2) >= 2048 || bounds.outHeight / (sample * 2) >= 2048) sample *= 2
+    val opts = BitmapFactory.Options().apply {
+        inSampleSize = sample
+        inPreferredConfig = Bitmap.Config.ARGB_8888
+    }
+    val decoded = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+    val degrees = try {
+        context.contentResolver.openInputStream(uri)?.use {
+            when (android.media.ExifInterface(it).getAttributeInt(
+                android.media.ExifInterface.TAG_ORIENTATION,
+                android.media.ExifInterface.ORIENTATION_NORMAL
+            )) {
+                android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                else -> 0f
+            }
+        } ?: 0f
+    } catch (e: Exception) { 0f }
+    if (decoded != null && degrees != 0f) {
+        val m = android.graphics.Matrix().apply { postRotate(degrees) }
+        Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, m, true)
+    } else decoded
+} catch (e: Exception) {
+    android.util.Log.w("PDFEditor", "Could not open picked image: ${e.message}")
+    null
+}
+
+/** Normalise any angle into the range [0, 360). */
+private fun normalizeAngle(deg: Float): Float {
+    val m = deg % 360f
+    return if (m < 0f) m + 360f else m
+}
+
+/** Snap to the nearest right angle when within 4°, so straight signatures are easy to get back. */
+private fun snapSignatureAngle(deg: Float): Float {
+    for (target in floatArrayOf(0f, 90f, 180f, 270f, 360f)) {
+        if (kotlin.math.abs(deg - target) <= 4f) return if (target == 360f) 0f else target
+    }
+    return deg
+}
+
+/**
+ * Bake the user's tilt into the signature so it is saved into the PDF exactly as shown.
+ * The bitmap is rotated on a transparent canvas and the target rect grows to the rotated
+ * bounding box while keeping the same centre point on the page.
+ */
+internal fun rotateSignatureForPlacement(bitmap: Bitmap, rect: RectF, degrees: Float): Pair<Bitmap, RectF> {
+    val deg = normalizeAngle(degrees)
+    if (deg == 0f) return bitmap to rect
+    val matrix = android.graphics.Matrix().apply { postRotate(deg) }
+    val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+    val rad = Math.toRadians(deg.toDouble())
+    val c = kotlin.math.abs(kotlin.math.cos(rad)).toFloat()
+    val sn = kotlin.math.abs(kotlin.math.sin(rad)).toFloat()
+    val w = rect.width()
+    val h = rect.height()
+    val newW = w * c + h * sn
+    val newH = w * sn + h * c
+    val cx = rect.centerX()
+    val cy = rect.centerY()
+    return rotated to RectF(cx - newW / 2f, cy - newH / 2f, cx + newW / 2f, cy + newH / 2f)
 }

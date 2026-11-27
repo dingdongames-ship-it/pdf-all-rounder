@@ -59,6 +59,7 @@ fun GoToPageDialog(
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1, totalPages / 4, totalPages / 2, totalPages * 3 / 4, totalPages)
+                        .filter { it in 1..totalPages }
                         .distinct()
                         .forEach { page ->
                             AssistChip(

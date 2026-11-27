@@ -49,7 +49,9 @@ fun SettingsScreen(
     onDeleteData: () -> Unit = {}
 ) {
     val scrollState = rememberScrollState()
-    
+    var showLicenses by remember { mutableStateOf(false) }
+    if (showLicenses) OpenSourceLicensesDialog(onDismiss = { showLicenses = false })
+
     val keepScreenOn by viewModel.keepScreenOn.collectAsState()
     val notificationsEnabled by viewModel.notificationsEnabled.collectAsState()
     val securityQuestionEnabled by viewModel.securityQuestionEnabled.collectAsState()
@@ -126,6 +128,7 @@ fun SettingsScreen(
                 SettingsItem(Icons.Default.RocketLaunch, stringResource(R.string.new_version), showNewBadge = true, onClick = {})
                 SettingsItem(Icons.Default.Shield, stringResource(R.string.privacy_policy), onClick = onOpenPrivacy)
                 SettingsItem(Icons.AutoMirrored.Filled.Notes, stringResource(R.string.terms_of_use), onClick = onOpenTerms)
+                SettingsItem(Icons.Default.Info, stringResource(R.string.open_source_licenses), onClick = { showLicenses = true })
             }
 
             // ── Privacy & Data Group (Google Play compliance) ──

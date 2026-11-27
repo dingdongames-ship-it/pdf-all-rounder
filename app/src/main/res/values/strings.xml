@@ -99,7 +99,7 @@
     <string name="convert">Convert</string>
     <string name="edit">Edit</string>
     <string name="image">Image</string>
-    <string name="feature_request_hint">Don\'t have the feature you want?</string>
+    <string name="feature_request_hint">Missing a tool you need? Tell us.</string>
     <string name="tell_us">Tell us</string>
     <string name="ad_badge">AD</string>
     <string name="ad_badge_alt">A/D</string>
@@ -139,7 +139,7 @@
     <string name="feature_signatures_forms">E-signatures &amp; form filling</string>
     <string name="feature_merge_split_compress">Merge, split &amp; compress PDFs</string>
     <string name="feature_word_ppt_conversion">PDF → Word / PowerPoint conversion</string>
-    <string name="feature_translation_ai">On-device translation &amp; AI summaries</string>
+    <string name="feature_translation_ai">On-device translation &amp; document summaries</string>
     <string name="feature_every_format">Read every format — PDF, Word, Excel, PPT</string>
     <string name="feature_no_ads">No ads, unlimited scans</string>
     <string name="feature_priority_support">Priority support</string>
@@ -147,7 +147,7 @@
     <string name="premium_subtitle">One subscription. Every document tool.</string>
     <string name="full_access">Full access, cancel anytime</string>
     <string name="yearly">Yearly</string>
-    <string name="best_value_yearly">Best value — save ₹6,780 vs monthly</string>
+    <string name="best_value_yearly">Best value</string>
     <string name="subscribe_yearly">Subscribe Yearly</string>
     <string name="start_free_trial">Start 3-Day Free Trial</string>
     <string name="monthly">Monthly</string>
@@ -157,10 +157,10 @@
     <string name="manage_subscription">Manage subscription</string>
     <string name="subscription_terms">Subscriptions auto-renew. Cancel anytime in Play Store settings.\nTerms of Service · Privacy Policy</string>
 
-    <!-- AI Disclosure (2026 Google Play AI-Generated Content policy) -->
-    <string name="ai_disclosure_title">AI-Powered Feature Notice</string>
-    <string name="ai_disclosure_body">This app includes optional AI features powered by Google Gemini. When you use AI chat, summarization, or auto-fill, the text you submit is sent to Google AI services for processing. AI-generated responses are not created by a human and may contain inaccuracies. Do not submit sensitive, confidential, or personally identifiable information.</string>
-    <string name="ai_disclosure_data_notice">Your document content is processed by Google under their terms of service. No data is stored by PDF All Rounder.</string>
+    <!-- On-device document insights notice -->
+    <string name="ai_disclosure_title">Document Insights Notice</string>
+    <string name="ai_disclosure_body">Document text and questions are analyzed locally on this device. The app does not send them to a cloud AI service. Summaries and answers are based on matching passages and may omit context or contain mistakes.</string>
+    <string name="ai_disclosure_data_notice">Check important details against the original document.</string>
     <string name="ai_disclosure_acknowledge">I understand</string>
 
     <!-- Reader mode -->
@@ -342,8 +342,8 @@
 
     <!-- Onboarding -->
     <string name="onboarding_scan_title">Convert Images to PDF, Scan PDF</string>
-    <string name="onboarding_scan_subtitle">One-tap conversion, powerful AI filter</string>
-    <string name="onboarding_reader_title">PDF Reader, Read All Docs</string>
+    <string name="onboarding_scan_subtitle">Scan paper pages and turn them into clean PDFs</string>
+    <string name="onboarding_reader_title">Read PDFs and Office files in one place</string>
     <string name="onboarding_reader_subtitle">Office in your hand</string>
     <string name="onboarding_ai_title">AI Document Assistant</string>
     <string name="onboarding_ai_subtitle">Summarize, chat, and translate instantly</string>
@@ -375,12 +375,12 @@
     <string name="no_images_selected">No images selected</string>
     <string name="text_input_hint">Type or paste your text here...</string>
 
-    <!-- AI chat -->
-    <string name="ai_assistant">AI Assistant</string>
+    <!-- Document insights -->
+    <string name="ai_assistant">Document Insights</string>
     <string name="chat_hint">Ask about the document...</string>
 
     <!-- Splash -->
-    <string name="may_contain_ads">This process may contain ads</string>
+    <string name="may_contain_ads">Ads may be shown during this step</string>
 
     <!-- Ad removal -->
     <string name="annoyed_by_ads">Annoyed by Ads?</string>
@@ -506,7 +506,7 @@
     <string name="reading_speed">Reading Speed</string>
 
     <!-- AI Document Assistant -->
-    <string name="ai_document_assistant">AI Document Assistant</string>
+    <string name="ai_document_assistant">Document Insights</string>
     <string name="ai_summary_title">Document Summary</string>
     <string name="ai_chip_exec_summary">Executive Summary</string>
     <string name="ai_chip_key_points">Key Points</string>
@@ -523,5 +523,37 @@
 
     <!-- Summary Bar -->
     <string name="summary">Summary</string>
+    <!-- Signature tilt -->
+    <string name="rotate_signature">Rotate signature</string>
+    <string name="tilt_left">Tilt left</string>
+    <string name="tilt_right">Tilt right</string>
+    <string name="reset_tilt">Reset</string>
+    <string name="image_transparency">Transparency</string>
+    <!-- Full-screen document viewer -->
+    <string name="viewer_tools">Tools</string>
+    <string name="viewer_close_tools">Close tools</string>
+    <string name="viewer_exit">Close document</string>
+    <string name="viewer_share">Share</string>
+    <string name="viewer_print">Print / Save as PDF</string>
+    <string name="viewer_convert_to_pdf">Convert to PDF</string>
+    <string name="viewer_zoom_reset">Fit to screen</string>
+    <string name="viewer_dark_mode">Dark mode</string>
+    <string name="viewer_sheet">Sheet</string>
+    <string name="viewer_loading">Opening document…</string>
+    <string name="viewer_failed">This document could not be opened.</string>
+    <!-- Paywall: every price/percentage below is filled from Google Play product details -->
+    <string name="best_value_yearly_pct">Best value — save %1$d%% compared with paying monthly</string>
+    <string name="intro_price_new_subscribers">Introductory price for new subscribers</string>
+    <string name="percent_off">%1$d%% OFF</string>
+    <string name="save_percent">Save %1$d%%</string>
+    <string name="regular_price">Regular price %1$s</string>
+    <string name="price_shown_in_play">Price is shown by Google Play before you confirm</string>
+    <string name="renews_at_price">Renews automatically at %1$s until you cancel in Google Play.</string>
+    <!-- Open-source notices -->
+    <string name="open_source_licenses">Open-source licences</string>
+    <string name="open_source_licenses_desc">Third-party software used in this app</string>
+    <string name="edit_metadata">Edit Metadata</string>
+    <string name="add_page_numbers">Page Numbers</string>
+    <string name="watermark_stamp">Stamp / Watermark</string>
 </resources>
 

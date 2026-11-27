@@ -1,30 +1,30 @@
 package com.pdfallrounder.app.presentation.ui.converter
 
 import android.content.Context
+import android.graphics.Color
 import android.net.Uri
-import com.itextpdf.text.*
-import com.itextpdf.text.pdf.*
+import com.pdfallrounder.app.data.document.StyledPdfWriter
+import com.pdfallrounder.app.data.document.StyledPdfWriter.Style
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
-import java.io.FileOutputStream
+import java.io.File
 import java.io.InputStreamReader
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import java.util.regex.Pattern
 
 /**
- * High-fidelity converter for converting HTML, JSON, XML, and plain text to PDF.
- * Preserves HTML formatting (headings, lists, tables, bold/italics), pretty-prints
- * JSON/XML with line numbers and syntax styling, and adds document headers/footers.
+ * Converts HTML, JSON, XML and plain text into a PDF with real, selectable text.
+ * Keeps headings, lists, block quotes, pretty-printed JSON/XML with line numbers and a
+ * running header/footer. Built on the Android framework PDF writer ([StyledPdfWriter]);
+ * no AGPL/commercial PDF library is involved.
  */
 object FileToPdfConverter {
 
-    private val COLOR_PRIMARY = BaseColor(33, 150, 243)
-    private val COLOR_DARK_GRAY = BaseColor(60, 60, 60)
-    private val COLOR_LIGHT_BG = BaseColor(245, 245, 247)
-    private val COLOR_LINE_NUM = BaseColor(150, 150, 150)
+    private const val MAX_INPUT_CHARS = 8_000_000
+
+    private val COLOR_PRIMARY = Color.rgb(33, 150, 243)
+    private val COLOR_DARK_GRAY = Color.rgb(60, 60, 60)
 
     fun convertToPdf(
         context: Context,
@@ -35,159 +35,63 @@ object FileToPdfConverter {
         return try {
             val rawContent = readUriContent(context, inputUri) ?: return false
             val fileName = getFileName(context, inputUri)
-
-            val document = Document(PageSize.A4, 40f, 40f, 50f, 50f)
-            val writer = PdfWriter.getInstance(document, FileOutputStream(outputFilePath))
-            writer.pageEvent = HeaderFooterPageEvent(fileName)
-
-            document.open()
+            val writer = StyledPdfWriter(headerTitle = fileName)
 
             when {
-                mimeType.contains("html") || fileName.endsWith(".html", ignoreCase = true) -> {
-                    renderHtmlToPdf(document, rawContent, fileName)
-                }
+                mimeType.contains("html") || fileName.endsWith(".html", ignoreCase = true) || fileName.endsWith(".htm", ignoreCase = true) ->
+                    renderHtml(writer, rawContent, fileName)
                 mimeType.contains("json") || fileName.endsWith(".json", ignoreCase = true) -> {
-                    renderCodeToPdf(document, prettyPrintJson(rawContent), fileName, "JSON Document")
+                    writer.banner(fileName, "JSON Document")
+                    writer.code(prettyPrintJson(rawContent).lines())
                 }
                 mimeType.contains("xml") || fileName.endsWith(".xml", ignoreCase = true) -> {
-                    renderCodeToPdf(document, rawContent, fileName, "XML Document")
+                    writer.banner(fileName, "XML Document")
+                    writer.code(rawContent.lines())
                 }
-                else -> {
-                    renderPlainTextToPdf(document, rawContent, fileName)
-                }
+                else -> renderPlainText(writer, rawContent, fileName)
             }
-
-            document.close()
+            writer.writeTo(File(outputFilePath))
             true
         } catch (e: Exception) {
-            android.util.Log.e("FileToPdfConverter", "Conversion failed", e)
+            android.util.Log.e("FileToPdfConverter", "Conversion failed: ${e.javaClass.simpleName}")
             false
         }
     }
 
-    private fun renderHtmlToPdf(document: Document, html: String, fileName: String) {
-        // Document Header
-        val titleFont = Font(Font.FontFamily.HELVETICA, 18f, Font.BOLD, COLOR_PRIMARY)
-        val title = Paragraph(fileName, titleFont).apply {
-            spacingAfter = 12f
-        }
-        document.add(title)
+    private fun renderHtml(writer: StyledPdfWriter, html: String, fileName: String) {
+        writer.paragraph(fileName, Style(sizePt = 18f, bold = true, color = COLOR_PRIMARY, spacingAfter = 12f))
 
-        // Parse HTML tags into structured elements
         val cleanHtml = html
-            .replace(Regex("<style[^>]*>[\\s\\S]*?</style>"), "")
-            .replace(Regex("<script[^>]*>[\\s\\S]*?</script>"), "")
+            .replace(Regex("(?is)<style[^>]*>.*?</style>"), "")
+            .replace(Regex("(?is)<script[^>]*>.*?</script>"), "")
 
-        // Split into block elements: h1-h6, p, li, tr
         val blockPattern = Pattern.compile("<(h[1-6]|p|li|blockquote)[^>]*>(.*?)</\\1>", Pattern.CASE_INSENSITIVE or Pattern.DOTALL)
         val matcher = blockPattern.matcher(cleanHtml)
         var foundAny = false
-
         while (matcher.find()) {
             foundAny = true
             val tag = matcher.group(1)?.lowercase(Locale.ROOT) ?: "p"
-            val rawInner = matcher.group(2) ?: ""
-            val innerText = decodeHtmlEntities(rawInner.replace(Regex("<[^>]+>"), "")).trim()
-
-            if (innerText.isBlank()) continue
-
+            val inner = decodeHtmlEntities((matcher.group(2) ?: "").replace(Regex("<[^>]+>"), "")).trim()
+            if (inner.isBlank()) continue
             when (tag) {
-                "h1" -> {
-                    val font = Font(Font.FontFamily.HELVETICA, 16f, Font.BOLD, BaseColor(30, 30, 30))
-                    document.add(Paragraph(innerText, font).apply { spacingBefore = 10f; spacingAfter = 6f })
-                }
-                "h2" -> {
-                    val font = Font(Font.FontFamily.HELVETICA, 14f, Font.BOLD, BaseColor(50, 50, 50))
-                    document.add(Paragraph(innerText, font).apply { spacingBefore = 8f; spacingAfter = 4f })
-                }
-                "h3", "h4", "h5", "h6" -> {
-                    val font = Font(Font.FontFamily.HELVETICA, 12f, Font.BOLD, BaseColor(70, 70, 70))
-                    document.add(Paragraph(innerText, font).apply { spacingBefore = 6f; spacingAfter = 3f })
-                }
-                "li" -> {
-                    val font = Font(Font.FontFamily.HELVETICA, 10.5f, Font.NORMAL, COLOR_DARK_GRAY)
-                    document.add(Paragraph("  •  $innerText", font).apply { spacingAfter = 3f })
-                }
-                "blockquote" -> {
-                    val font = Font(Font.FontFamily.HELVETICA, 10f, Font.ITALIC, BaseColor(100, 100, 100))
-                    document.add(Paragraph("    $innerText", font).apply { spacingBefore = 4f; spacingAfter = 4f })
-                }
-                else -> {
-                    val font = Font(Font.FontFamily.HELVETICA, 10.5f, Font.NORMAL, COLOR_DARK_GRAY)
-                    document.add(Paragraph(innerText, font).apply { spacingAfter = 6f; leading = 15f })
-                }
+                "h1" -> writer.paragraph(inner, Style(sizePt = 16f, bold = true, color = Color.rgb(30, 30, 30), spacingBefore = 10f, spacingAfter = 6f))
+                "h2" -> writer.paragraph(inner, Style(sizePt = 14f, bold = true, color = Color.rgb(50, 50, 50), spacingBefore = 8f, spacingAfter = 4f))
+                "h3", "h4", "h5", "h6" -> writer.paragraph(inner, Style(sizePt = 12f, bold = true, color = Color.rgb(70, 70, 70), spacingBefore = 6f, spacingAfter = 3f))
+                "li" -> writer.paragraph("•  $inner", Style(sizePt = 10.5f, color = COLOR_DARK_GRAY, indent = 10f, spacingAfter = 3f))
+                "blockquote" -> writer.paragraph(inner, Style(sizePt = 10f, italic = true, color = Color.rgb(100, 100, 100), indent = 20f, spacingBefore = 4f, spacingAfter = 4f))
+                else -> writer.paragraph(inner, Style(sizePt = 10.5f, color = COLOR_DARK_GRAY, spacingAfter = 6f))
             }
         }
-
-        // If no blocks matched (e.g. malformed HTML), render stripped text
         if (!foundAny) {
             val plain = decodeHtmlEntities(cleanHtml.replace(Regex("<[^>]+>"), "")).trim()
-            val font = Font(Font.FontFamily.HELVETICA, 11f, Font.NORMAL, COLOR_DARK_GRAY)
-            for (line in plain.lines()) {
-                document.add(Paragraph(line, font))
-            }
+            for (line in plain.lines()) writer.paragraph(line, Style(sizePt = 11f, color = COLOR_DARK_GRAY, spacingAfter = 1f))
         }
     }
 
-    private fun renderCodeToPdf(document: Document, code: String, fileName: String, subtitle: String) {
-        // Code header banner
-        val titleTable = PdfPTable(1).apply {
-            widthPercentage = 100f
-            spacingAfter = 14f
-        }
-        val headerCell = PdfPCell().apply {
-            backgroundColor = COLOR_LIGHT_BG
-            setPadding(10f)
-            border = Rectangle.BOX
-            borderColor = BaseColor(220, 220, 220)
-            borderWidth = 1f
-        }
-        headerCell.addElement(Paragraph(fileName, Font(Font.FontFamily.HELVETICA, 14f, Font.BOLD, COLOR_PRIMARY)))
-        headerCell.addElement(Paragraph(subtitle, Font(Font.FontFamily.HELVETICA, 9f, Font.ITALIC, BaseColor(120, 120, 120))))
-        titleTable.addCell(headerCell)
-        document.add(titleTable)
-
-        // Monospace body with line numbers
-        val codeFont = Font(Font.FontFamily.COURIER, 9f, Font.NORMAL, COLOR_DARK_GRAY)
-        val lineNumFont = Font(Font.FontFamily.COURIER, 9f, Font.NORMAL, COLOR_LINE_NUM)
-
-        val lines = code.lines()
-        val lineTable = PdfPTable(floatArrayOf(1f, 11f)).apply {
-            widthPercentage = 100f
-            spacingAfter = 10f
-        }
-
-        for ((idx, line) in lines.withIndex()) {
-            val numCell = PdfPCell(Phrase(String.format("%3d", idx + 1), lineNumFont)).apply {
-                border = Rectangle.NO_BORDER
-                horizontalAlignment = Element.ALIGN_RIGHT
-                paddingRight = 6f
-                paddingTop = 1.5f
-                paddingBottom = 1.5f
-            }
-            val contentCell = PdfPCell(Phrase(line, codeFont)).apply {
-                border = Rectangle.NO_BORDER
-                paddingLeft = 6f
-                paddingTop = 1.5f
-                paddingBottom = 1.5f
-            }
-            lineTable.addCell(numCell)
-            lineTable.addCell(contentCell)
-        }
-
-        document.add(lineTable)
-    }
-
-    private fun renderPlainTextToPdf(document: Document, text: String, fileName: String) {
-        val titleFont = Font(Font.FontFamily.HELVETICA, 16f, Font.BOLD, COLOR_PRIMARY)
-        document.add(Paragraph(fileName, titleFont).apply { spacingAfter = 14f })
-
-        val bodyFont = Font(Font.FontFamily.HELVETICA, 11f, Font.NORMAL, COLOR_DARK_GRAY)
-        for (line in text.lines()) {
-            document.add(Paragraph(line, bodyFont).apply {
-                spacingAfter = 2f
-                leading = 16f
-            })
+    private fun renderPlainText(writer: StyledPdfWriter, text: String, fileName: String) {
+        writer.paragraph(fileName, Style(sizePt = 16f, bold = true, color = COLOR_PRIMARY, spacingAfter = 14f))
+        for (line in text.replace("\r\n", "\n").lines()) {
+            writer.paragraph(line, Style(sizePt = 11f, color = COLOR_DARK_GRAY, spacingAfter = 2f))
         }
     }
 
@@ -219,8 +123,17 @@ object FileToPdfConverter {
     private fun readUriContent(context: Context, uri: Uri): String? {
         return try {
             context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                BufferedReader(InputStreamReader(inputStream)).use { reader ->
-                    reader.readText()
+                // Bound memory use: refuse inputs over MAX_INPUT_CHARS instead of risking OOM.
+                BufferedReader(InputStreamReader(inputStream, Charsets.UTF_8)).use { reader ->
+                    val buf = CharArray(8192)
+                    val sb = StringBuilder()
+                    while (true) {
+                        val n = reader.read(buf)
+                        if (n < 0) break
+                        sb.append(buf, 0, n)
+                        if (sb.length > MAX_INPUT_CHARS) return null
+                    }
+                    sb.toString()
                 }
             }
         } catch (e: Exception) {
@@ -241,23 +154,4 @@ object FileToPdfConverter {
         return name
     }
 
-    /** Adds header and footer to each page. */
-    private class HeaderFooterPageEvent(private val title: String) : PdfPageEventHelper() {
-        private val font = Font(Font.FontFamily.HELVETICA, 8f, Font.NORMAL, BaseColor(160, 160, 160))
-
-        override fun onEndPage(writer: PdfWriter, document: Document) {
-            val cb = writer.directContent
-            // Header line
-            val headerText = Phrase(title, font)
-            ColumnText.showTextAligned(cb, Element.ALIGN_LEFT, headerText, document.left(), document.top() + 15f, 0f)
-
-            // Date
-            val dateText = Phrase(SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()), font)
-            ColumnText.showTextAligned(cb, Element.ALIGN_RIGHT, dateText, document.right(), document.top() + 15f, 0f)
-
-            // Footer line: Page X
-            val footerText = Phrase("Page ${writer.pageNumber}", font)
-            ColumnText.showTextAligned(cb, Element.ALIGN_CENTER, footerText, (document.left() + document.right()) / 2f, document.bottom() - 20f, 0f)
-        }
-    }
 }

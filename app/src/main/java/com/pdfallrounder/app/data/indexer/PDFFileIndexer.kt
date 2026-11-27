@@ -40,23 +40,31 @@ class PDFFileIndexer(
             Environment.getExternalStorageDirectory(),
             Environment.getDataDirectory()
         )
-        val index = mutableListOf<PDFDocument>()
-
+        val existingPaths = repository.getAll().mapTo(mutableSetOf()) { it.path }
+        val batch = mutableListOf<PDFDocument>()
+        suspend fun flush() {
+            if (batch.isNotEmpty()) {
+                repository.insertAll(batch.toList())
+                batch.clear()
+            }
+        }
+        var publishedFirst = false
         for (root in roots) {
             coroutineContext.ensureActive()
-            walkAndCollect(root, index)
+            walkAndCollect(root, onDocument = { document ->
+                if (existingPaths.add(document.path)) {
+                    batch.add(document)
+                    if (!publishedFirst || batch.size >= 50) {
+                        flush()
+                        publishedFirst = true
+                    }
+                }
+            })
+            flush()
         }
-
-        // Remove stale entries not found on disk
-        val current = index.map { it.path }.toSet()
-        val existing = repository.getAll()
-        val stale = existing.filter { it.path !in current }
-
-        stale.forEach { repository.delete(it) }
-        // Only insert paths that aren't already indexed — insertAll with an
-        // auto-generated PK would otherwise duplicate every existing row.
-        val existingPaths = existing.map { it.path }.toSet()
-        repository.insertAll(index.filter { it.path !in existingPaths })
+        // A storage scan can be incomplete (permissions, unavailable volumes,
+        // hidden folders). Never delete indexed documents merely because the
+        // traversal did not encounter them; imported files may be app-private.
         isInitialScanComplete = true
     }
 
@@ -94,7 +102,7 @@ class PDFFileIndexer(
 
     // ── Internals ──
 
-    private fun walkAndCollect(dir: File, acc: MutableList<PDFDocument>, depth: Int = 0) {
+    private suspend fun walkAndCollect(dir: File, onDocument: suspend (PDFDocument) -> Unit, depth: Int = 0) {
         // Safety limit: prevent hangs on deeply nested directory trees (e.g. symlinks).
         if (depth > 20) return
 
@@ -105,6 +113,7 @@ class PDFFileIndexer(
         } ?: return
 
         for (file in files) {
+            coroutineContext.ensureActive()
             if (file.isDirectory) {
                 // Skip hidden dirs, common non-PDF directories, and symlinks
                 if (!file.name.startsWith(".") &&
@@ -112,10 +121,10 @@ class PDFFileIndexer(
                     file.name != "code_cache" &&
                     !file.isSymlink()
                 ) {
-                    walkAndCollect(file, acc, depth + 1)
+                    walkAndCollect(file, onDocument, depth + 1)
                 }
             } else if (DocumentType.isSupportedExtension(file.extension)) {
-                acc.add(
+                onDocument(
                     PDFDocument(
                         path = file.absolutePath,
                         fileName = file.name,

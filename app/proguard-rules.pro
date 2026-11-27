@@ -71,10 +71,12 @@
     private ** checkSignatureIntegrity(...);
 }
 
-# ── iText (PDF security library) — must not be stripped ──
--keep class com.itextpdf.text.** { *; }
--keep class com.itextpdf.text.pdf.** { *; }
--dontwarn com.itextpdf.**
+# ── PdfBox-Android (Apache-2.0; replaced iText) ──
+# Security handlers are created reflectively by SecurityHandlerFactory.
+-keep class com.tom_roush.pdfbox.pdmodel.encryption.** { *; }
+# Optional JPEG2000 decoder is not bundled.
+-dontwarn com.gemalto.jp2.**
+-dontwarn org.bouncycastle.**
 
 # ── DataStore preferences — keep generated files ──
 -keep class * extends androidx.datastore.preferences.core.PreferencesKey { *; }

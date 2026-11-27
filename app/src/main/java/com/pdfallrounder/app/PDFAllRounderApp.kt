@@ -26,6 +26,8 @@ class PDFAllRounderApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // PdfBox-Android (Apache-2.0) needs its bundled resources registered once.
+        try { com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext) } catch (_: Throwable) {}
 
         // Debug-only hardening: catch accidental disk/network on the main
         // thread and unclosed resources. penaltyLog (not penaltyDeath) so the
@@ -69,9 +71,6 @@ class PDFAllRounderApp : Application() {
             // PDFium library initialisation — once per process
             com.pdfallrounder.app.core.nativebridge.NativePdfBridge.nativeInitLibrary()
         }
-        
-        // AdMob
-        com.google.android.gms.ads.MobileAds.initialize(this)
     }
 
     companion object {

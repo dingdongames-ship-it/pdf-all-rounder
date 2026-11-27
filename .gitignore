@@ -38,3 +38,14 @@ fastlane/Preview.html
 fastlane/screenshots/
 fastlane/test_output/
 fastlane/.env
+_backup_before_claude_*/
+_quarantine_competitor_assets/
+_quarantine_unknown_provenance/
+
+# Local-only folders (never commit)
+.artifacts/
+TEST DATA/
+# Third-party APK extractions - untrusted, never part of the build
+*.apk_*/
+APK FIle/
+All PDF Reader.apk_Decompiler.com*

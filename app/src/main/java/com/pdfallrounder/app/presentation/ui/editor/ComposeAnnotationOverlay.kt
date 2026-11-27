@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -54,11 +55,26 @@ fun ComposeAnnotationOverlay(
 
     val needsInteraction = toolMode != AnnotationOverlay.ToolMode.NONE
 
+    // The gesture handlers below are started once per tool mode, so they must read the
+    // *latest* transform (zoom, pan, and screen size can all change while drawing, e.g. when
+    // the ad banner hides). Reading a stale transform made finished strokes jump to the
+    // wrong place on the page.
+    val latestTransform by rememberUpdatedState(renderTransform)
+
     Canvas(
         modifier = if (needsInteraction) {
             modifier
                 .fillMaxSize()
                 .pointerInput(toolMode) {
+                    // Same correction the drawing code applies: use this overlay's real size.
+                    fun liveTransform(): RenderTransform {
+                        val rt = latestTransform
+                        val w = size.width.toFloat()
+                        val h = size.height.toFloat()
+                        return if (w > 0f && h > 0f && (w != rt.canvasW || h != rt.canvasH)) {
+                            rt.copy(canvasW = w, canvasH = h)
+                        } else rt
+                    }
                     when (toolMode) {
                     AnnotationOverlay.ToolMode.DRAW -> {
                         detectDragGestures(
@@ -72,7 +88,7 @@ fun ComposeAnnotationOverlay(
                             },
                             onDragEnd = {
                                 if (currentPoints.size > 1) {
-                                    val rt = renderTransform
+                                    val rt = liveTransform()
                                     val pdfPoints = currentPoints.map { pt ->
                                         rt.screenToPdf(pt)
                                     }
@@ -106,7 +122,7 @@ fun ComposeAnnotationOverlay(
                                 val w = br.x - tl.x
                                 val h = br.y - tl.y
                                 if (w > 10f && h > 10f) {
-                                    val rt = renderTransform
+                                    val rt = liveTransform()
                                     val (l, t) = rt.screenToPdf(tl)
                                     val (r, b) = rt.screenToPdf(br)
                                     val rect = RectF(
@@ -129,7 +145,7 @@ fun ComposeAnnotationOverlay(
                     }
                     AnnotationOverlay.ToolMode.TEXT -> {
                         detectTapGestures { pos ->
-                            val rt = renderTransform
+                            val rt = liveTransform()
                             val (px, py) = rt.screenToPdf(pos)
                             onTextPlaced(px to py)
                         }
@@ -311,7 +327,9 @@ private fun DrawScope.drawImageAnnotation(ann: PDFAnnotation.Image, rt: RenderTr
         drawContext.canvas.nativeCanvas.drawBitmap(
             ann.bitmap, null,
             android.graphics.RectF(ann.rect.left, ann.rect.top, ann.rect.right, ann.rect.bottom),
-            null
+            android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG).apply {
+                alpha = (ann.alpha.coerceIn(0f, 1f) * 255f).toInt()
+            }
         )
     }
 }

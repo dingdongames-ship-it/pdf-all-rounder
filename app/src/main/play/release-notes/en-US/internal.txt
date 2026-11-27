@@ -1,1 +1,1 @@
-Improved document discovery, full-page reading and signature placement. This update also improves PDF import handling.
+Faster, more reliable PDF library and reader. You can now open files without granting full storage access. Fixes a scanner crash on some devices and improves the home-screen widget in dark mode.

@@ -206,7 +206,12 @@ class PDFRenderer {
     fun <T> withExclusiveDocument(block: (docHandle: Long) -> T): T =
         synchronized(lock) {
             releaseAllPagesLocked()
-            block(documentHandle)
+            try {
+                block(documentHandle)
+            } finally {
+                // The block may have added or removed pages.
+                if (documentHandle != 0L) pageCount = NativePdfBridge.nativeGetPageCount(documentHandle)
+            }
         }
 
     /** Close the document and release all native resources.

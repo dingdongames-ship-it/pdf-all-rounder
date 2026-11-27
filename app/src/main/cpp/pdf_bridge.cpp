@@ -275,6 +275,40 @@ static int WriteBlockCallback(FPDF_FILEWRITE *pThis, const void *data, unsigned 
     return fwrite(data, 1, size, fw->fp) == size ? 1 : 0;
 }
 
+// Save [doc] to [outPath] without ever truncating [outPath] in place.
+//
+// FPDF_LoadDocument reads the source file lazily, so saving over the file a document
+// was opened from ("Save" in the editor and page manager) would truncate it while
+// PDFium still needs to read objects from it, producing a corrupt or empty PDF. We
+// write a sibling temp file and rename() it over the target: the open document keeps
+// reading the old file (same inode), and a failed save leaves the original untouched.
+static bool SaveDocAtomically(FPDF_DOCUMENT doc, const char *outPath) {
+    std::string tmpPath = std::string(outPath) + ".saving.tmp";
+    FILE *fp = fopen(tmpPath.c_str(), "wb");
+    if (!fp) {
+        LOGE("SaveDocAtomically — fopen(tmp) failed");
+        return false;
+    }
+    FileWrite fw;
+    fw.version = 1;
+    fw.WriteBlock = WriteBlockCallback;
+    fw.fp = fp;
+    bool ok = FPDF_SaveAsCopy(doc, &fw, FPDF_NO_INCREMENTAL) != 0;
+    // fclose flushes buffered data; a failure here means the file is incomplete.
+    if (fclose(fp) != 0) ok = false;
+    if (!ok) {
+        remove(tmpPath.c_str());
+        LOGE("SaveDocAtomically — write failed");
+        return false;
+    }
+    if (rename(tmpPath.c_str(), outPath) != 0) {
+        remove(tmpPath.c_str());
+        LOGE("SaveDocAtomically — rename failed");
+        return false;
+    }
+    return true;
+}
+
 // ──────────────────────────────────────────────
 //  nativeInsertPathStroke(long docHandle, int pageIndex,
 //                          float[] points, int color, float strokeWidth) → boolean
@@ -419,21 +453,8 @@ Java_com_pdfallrounder_app_core_nativebridge_NativePdfBridge_nativeSaveCopy(
     const char *outputPath = env->GetStringUTFChars(jOutputPath, nullptr);
     if (!outputPath) return JNI_FALSE;
 
-    FILE *fp = fopen(outputPath, "wb");
+    bool ok = SaveDocAtomically(doc, outputPath);
     env->ReleaseStringUTFChars(jOutputPath, outputPath);
-
-    if (!fp) {
-        LOGE("nativeSaveCopy — fopen failed");
-        return JNI_FALSE;
-    }
-
-    FileWrite fileWrite;
-    fileWrite.version = 1;
-    fileWrite.WriteBlock = WriteBlockCallback;
-    fileWrite.fp = fp;
-
-    FPDF_BOOL ok = FPDF_SaveAsCopy(doc, &fileWrite, FPDF_NO_INCREMENTAL);
-    fclose(fp);
 
     if (!ok) {
         LOGE("nativeSaveCopy — FPDF_SaveAsCopy failed");
@@ -828,17 +849,10 @@ Java_com_pdfallrounder_app_core_nativebridge_NativePdfBridge_nativeExportPages(
         env->ReleaseIntArrayElements(jPageIndices, indices, JNI_ABORT);
         return JNI_FALSE;
     }
-    FILE *fp = fopen(outPath, "wb");
+    // The output may be the file the source document was opened from (saving a new
+    // page order), so never truncate it in place.
+    bool saved = SaveDocAtomically(destDoc.get(), outPath);
     env->ReleaseStringUTFChars(jOutputPath, outPath);
-    if (!fp) {
-        LOGE("nativeExportPages — fopen failed");
-        env->ReleaseIntArrayElements(jPageIndices, indices, JNI_ABORT);
-        return JNI_FALSE;
-    }
-
-    FileWrite fw = {1, WriteBlockCallback, fp};
-    FPDF_BOOL saved = FPDF_SaveAsCopy(destDoc.get(), &fw, FPDF_NO_INCREMENTAL);
-    fclose(fp);
 
     env->ReleaseIntArrayElements(jPageIndices, indices, JNI_ABORT);
 

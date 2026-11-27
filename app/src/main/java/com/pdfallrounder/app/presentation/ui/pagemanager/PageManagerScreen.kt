@@ -52,7 +52,14 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,6 +88,37 @@ fun PageManagerScreen(
     val isLoading by viewModel.isLoading.collectAsState()
     val statusMessage by viewModel.statusMessage.collectAsState()
     val selectedPages by viewModel.selectedPages.collectAsState()
+    val hasUnsavedChanges by viewModel.hasUnsavedChanges.collectAsState()
+    var showExitDialog by rememberSaveable { mutableStateOf(false) }
+    val requestBack = { if (hasUnsavedChanges) showExitDialog = true else onBack() }
+
+    // Edits live only in memory until saved, so never leave silently with changes.
+    BackHandler(enabled = hasUnsavedChanges) { showExitDialog = true }
+
+    if (showExitDialog) {
+        AlertDialog(
+            onDismissRequest = { showExitDialog = false },
+            title = { Text(stringResource(R.string.unsaved_changes_title)) },
+            text = { Text(stringResource(R.string.page_manager_unsaved_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExitDialog = false
+                    viewModel.save { ok -> if (ok) onBack() }
+                }) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { showExitDialog = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                    TextButton(onClick = {
+                        showExitDialog = false
+                        onBack()
+                    }) { Text(stringResource(R.string.discard)) }
+                }
+            }
+        )
+    }
     val haptic = LocalHapticFeedback.current
     val hapticConfirmation = remember { HapticConfirmation(haptic) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -109,11 +147,16 @@ fun PageManagerScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = requestBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
                 actions = {
+                    if (hasUnsavedChanges) {
+                        IconButton(onClick = { viewModel.save { } }) {
+                            Icon(Icons.Default.Save, contentDescription = stringResource(R.string.save))
+                        }
+                    }
                     if (pages.isNotEmpty()) {
                         IconButton(onClick = {
                             if (selectedPages.size == pages.size) viewModel.clearSelection()

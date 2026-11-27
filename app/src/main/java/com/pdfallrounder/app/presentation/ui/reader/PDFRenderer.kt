@@ -8,24 +8,32 @@ import kotlinx.coroutines.withContext
 /**
  * Manages a single PDFium document via [NativePdfBridge].
  *
- * All native calls happen on [Dispatchers.IO]. The caller must ensure
- * the [documentHandle] is valid before calling any page-related method.
+ * Callers render several pages at once (visible pages, prefetch, thumbnails), and the
+ * screen may close the document while a render is still running. Every sequence that
+ * takes a page handle and uses it therefore runs under [lock], together with every
+ * eviction, release and close. Without that, one render could evict and close a page
+ * that another render is still drawing, which is a native use-after-free crash.
+ *
+ * Lock order is always this JVM lock first, then the native mutex inside each JNI call,
+ * so it cannot deadlock with code that calls [NativePdfBridge] directly.
  */
 class PDFRenderer {
 
+    private val lock = Any()
+
+    @Volatile
     var documentHandle: Long = 0L
         private set
 
+    @Volatile
     var pageCount: Int = 0
         private set
 
-    // LRU page handle cache — keeps at most the last 5 pages loaded.
-    // nativeClosePage is thread-safe (guarded by the native mutex), so no
-    // extra lock is needed here — the cache's own synchronizedMap semantics
-    // during getOrPut are sufficient.
-    private val pageHandleCache = object : LinkedHashMap<Int, Long>(5, 0.75f, true) {
+    // LRU page handle cache — keeps at most the last MAX_CACHED_PAGES pages loaded.
+    // Only touched while holding [lock].
+    private val pageHandleCache = object : LinkedHashMap<Int, Long>(MAX_CACHED_PAGES, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Long>): Boolean {
-            if (size > 5) {
+            if (size > MAX_CACHED_PAGES) {
                 NativePdfBridge.nativeClosePage(eldest.value)
                 return true
             }
@@ -34,52 +42,57 @@ class PDFRenderer {
     }
 
     /** The password used to open this document, if any. */
+    @Volatile
     var lastPassword: String? = null
         private set
 
     /** Open a document at [path]. Initialises PDFium on first call. */
     suspend fun open(path: String): Result<Unit> = withContext(Dispatchers.IO) {
-        close() // Ensure previous document is closed
-        val handle = NativePdfBridge.nativeOpenDocument(path)
-        if (handle == 0L) {
-            val err = NativePdfBridge.nativeGetLastError()
+        synchronized(lock) {
+            closeLocked() // Ensure previous document is closed
+            val handle = NativePdfBridge.nativeOpenDocument(path)
+            if (handle == 0L) {
+                val err = NativePdfBridge.nativeGetLastError()
+                lastPassword = null
+                return@withContext Result.failure(
+                    RuntimeException("Failed to open PDF (error=$err)")
+                )
+            }
+            documentHandle = handle
+            pageCount = NativePdfBridge.nativeGetPageCount(handle)
             lastPassword = null
-            return@withContext Result.failure(
-                RuntimeException("Failed to open PDF (error=$err)")
-            )
+            Result.success(Unit)
         }
-        documentHandle = handle
-        pageCount = NativePdfBridge.nativeGetPageCount(handle)
-        pageHandleCache.clear()
-        lastPassword = null
-        Result.success(Unit)
     }
 
     /** Open a password-protected document. Returns ERR_PASSWORD (4) if wrong. */
     suspend fun openWithPassword(path: String, password: String): Result<Unit> = withContext(Dispatchers.IO) {
-        close() // Ensure previous document is closed
-        val handle = NativePdfBridge.nativeOpenDocWithPassword(path, password)
-        if (handle == 0L) {
-            val err = NativePdfBridge.nativeGetLastError()
-            return@withContext Result.failure(
-                RuntimeException("Failed to open PDF (error=$err)")
-            )
+        synchronized(lock) {
+            closeLocked() // Ensure previous document is closed
+            val handle = NativePdfBridge.nativeOpenDocWithPassword(path, password)
+            if (handle == 0L) {
+                val err = NativePdfBridge.nativeGetLastError()
+                return@withContext Result.failure(
+                    RuntimeException("Failed to open PDF (error=$err)")
+                )
+            }
+            documentHandle = handle
+            pageCount = NativePdfBridge.nativeGetPageCount(handle)
+            lastPassword = password
+            Result.success(Unit)
         }
-        documentHandle = handle
-        pageCount = NativePdfBridge.nativeGetPageCount(handle)
-        pageHandleCache.clear()
-        lastPassword = password
-        Result.success(Unit)
     }
 
     /** Get the page dimensions. Pair(width, height) in points. */
     suspend fun getPageSize(pageIndex: Int): Pair<Int, Int> = withContext(Dispatchers.IO) {
-        val pageHandle = getOrLoadPage(pageIndex)
-        if (pageHandle == 0L) return@withContext Pair(0, 0)
-        val packed = NativePdfBridge.nativeGetPageSize(pageHandle)
-        val width = (packed shr 32).toInt()
-        val height = (packed and 0xFFFF_FFFFL).toInt()
-        Pair(width, height)
+        synchronized(lock) {
+            val pageHandle = getOrLoadPageLocked(pageIndex)
+            if (pageHandle == 0L) return@withContext Pair(0, 0)
+            val packed = NativePdfBridge.nativeGetPageSize(pageHandle)
+            val width = (packed shr 32).toInt()
+            val height = (packed and 0xFFFF_FFFFL).toInt()
+            Pair(width, height)
+        }
     }
 
     /**
@@ -95,20 +108,21 @@ class PDFRenderer {
         widthPx: Int,
         heightPx: Int
     ): Bitmap? = withContext(Dispatchers.IO) {
-        val pageHandle = getOrLoadPage(pageIndex)
-        if (pageHandle == 0L) return@withContext null
+        val pixels = synchronized(lock) {
+            val pageHandle = getOrLoadPageLocked(pageIndex)
+            if (pageHandle == 0L) return@withContext null
+            NativePdfBridge.nativeRenderPageBitmap(
+                documentHandle, pageHandle, widthPx, heightPx
+            )
+        } ?: return@withContext null
 
-        val pixels = NativePdfBridge.nativeRenderPageBitmap(
-            documentHandle, pageHandle, widthPx, heightPx
-        ) ?: return@withContext null
-
-        // nativeRenderPageBitmap returns raw BGRA pixels — create Bitmap directly
+        // nativeRenderPageBitmap returns raw BGRA pixels — create Bitmap directly.
+        // The pixels are a JVM copy, so this part needs no lock.
         try {
             val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
             bitmap.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(pixels))
             bitmap
         } catch (e: OutOfMemoryError) {
-            // Prevent the bitmap from being leaked if allocation fails after pixel data is ready.
             android.util.Log.e("PDFRenderer", "OOM rendering page $pageIndex at ${widthPx}x$heightPx")
             null
         }
@@ -125,27 +139,29 @@ class PDFRenderer {
         dpi: Int,
         bitmap: Bitmap? = null
     ): Bitmap? = withContext(Dispatchers.IO) {
-        val pageHandle = getOrLoadPage(pageIndex)
-        if (pageHandle == 0L) return@withContext null
+        synchronized(lock) {
+            val pageHandle = getOrLoadPageLocked(pageIndex)
+            if (pageHandle == 0L) return@withContext null
 
-        val size = NativePdfBridge.nativeGetPageDimensions(pageHandle)
-        if (size.isEmpty() || size[0] <= 0f || size[1] <= 0f) return@withContext null
+            val size = NativePdfBridge.nativeGetPageDimensions(pageHandle)
+            if (size.isEmpty() || size[0] <= 0f || size[1] <= 0f) return@withContext null
 
-        val scale = dpi / 72f
-        val widthPx = (size[0] * scale).toInt()
-        val heightPx = (size[1] * scale).toInt()
+            val scale = dpi / 72f
+            val widthPx = (size[0] * scale).toInt()
+            val heightPx = (size[1] * scale).toInt()
 
-        val target = bitmap ?: try {
-            Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
-        } catch (e: OutOfMemoryError) {
-            android.util.Log.e("PDFRenderer", "OOM creating bitmap for DPI $dpi")
-            return@withContext null
+            val target = bitmap ?: try {
+                Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+            } catch (e: OutOfMemoryError) {
+                android.util.Log.e("PDFRenderer", "OOM creating bitmap for DPI $dpi")
+                return@withContext null
+            }
+
+            val success = NativePdfBridge.nativeRenderPageToBitmap(
+                pageHandle, target, 0, 0, widthPx, heightPx, 0, 0
+            )
+            if (success) target else null
         }
-
-        val success = NativePdfBridge.nativeRenderPageToBitmap(
-            pageHandle, target, 0, 0, widthPx, heightPx, 0, 0
-        )
-        if (success) target else null
     }
 
     /**
@@ -171,37 +187,61 @@ class PDFRenderer {
 
     /** Release the page handle for [pageIndex] if loaded. */
     fun releasePage(pageIndex: Int) {
-        val handle = synchronized(pageHandleCache) {
-            pageHandleCache.remove(pageIndex)
-        } ?: return
-        NativePdfBridge.nativeClosePage(handle)
+        synchronized(lock) {
+            val handle = pageHandleCache.remove(pageIndex) ?: return
+            NativePdfBridge.nativeClosePage(handle)
+        }
     }
 
     /** Release all cached page handles. */
     fun releaseAllPages() {
-        synchronized(pageHandleCache) {
-            pageHandleCache.values.forEach { NativePdfBridge.nativeClosePage(it) }
-            pageHandleCache.clear()
-        }
+        synchronized(lock) { releaseAllPagesLocked() }
     }
+
+    /**
+     * Run [block] on the open document with no page handles loaded and no render in
+     * progress. Use it for edits that change the page tree (delete, insert, reorder),
+     * which would otherwise invalidate page handles another render is holding.
+     */
+    fun <T> withExclusiveDocument(block: (docHandle: Long) -> T): T =
+        synchronized(lock) {
+            releaseAllPagesLocked()
+            block(documentHandle)
+        }
 
     /** Close the document and release all native resources.
      * PDFium library lifecycle is managed by PDFAllRounderApp — do NOT call nativeDestroy here. */
     suspend fun close() = withContext(Dispatchers.IO) {
-        releaseAllPages()
+        synchronized(lock) { closeLocked() }
+    }
+
+    // ── Internals (call only while holding [lock]) ──
+
+    private fun releaseAllPagesLocked() {
+        pageHandleCache.values.forEach { NativePdfBridge.nativeClosePage(it) }
+        pageHandleCache.clear()
+    }
+
+    private fun closeLocked() {
+        releaseAllPagesLocked()
         if (documentHandle != 0L) {
             NativePdfBridge.nativeCloseDocument(documentHandle)
             documentHandle = 0L
+            pageCount = 0
         }
     }
 
-    // ── Internals ──
+    private fun getOrLoadPageLocked(pageIndex: Int): Long {
+        // A render can still be queued after the screen closed the document.
+        if (documentHandle == 0L || pageIndex < 0 || pageIndex >= pageCount) return 0L
+        pageHandleCache[pageIndex]?.let { return it }
+        val handle = NativePdfBridge.nativeLoadPage(documentHandle, pageIndex)
+        // Never cache a failed load: it would pin a 0 handle and later "close" it.
+        if (handle != 0L) pageHandleCache[pageIndex] = handle
+        return handle
+    }
 
-    private fun getOrLoadPage(pageIndex: Int): Long {
-        return synchronized(pageHandleCache) {
-            pageHandleCache.getOrPut(pageIndex) {
-                NativePdfBridge.nativeLoadPage(documentHandle, pageIndex)
-            }
-        }
+    private companion object {
+        const val MAX_CACHED_PAGES = 5
     }
 }

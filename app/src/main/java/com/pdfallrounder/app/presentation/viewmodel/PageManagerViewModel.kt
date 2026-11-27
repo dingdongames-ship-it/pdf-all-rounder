@@ -78,15 +78,16 @@ class PageManagerViewModel : ViewModel() {
 
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
-                val doc = renderer.documentHandle
-                // Delete from last to first to preserve indices
-                for (pageIdx in selected) {
-                    NativePdfBridge.nativeDeletePage(doc, pageIdx)
+                // No page handle may be loaded or in use while pages are removed.
+                renderer.withExclusiveDocument { doc ->
+                    // Delete from last to first to preserve indices
+                    for (pageIdx in selected) {
+                        NativePdfBridge.nativeDeletePage(doc, pageIdx)
+                    }
                 }
             }
             // Reload the document to refresh state
             val path = documentPath
-            renderer.releaseAllPages()
             openDocument(path)
             _selectedPages.value = emptySet()
             _statusMessage.value = "${selected.size} page(s) deleted"

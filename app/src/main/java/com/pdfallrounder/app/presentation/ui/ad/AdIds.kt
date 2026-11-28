@@ -19,11 +19,11 @@ object AdIds {
     const val PRODUCTION_BANNER_AD_UNIT = "ca-app-pub-8970544529928890/8911252079"
 
     /**
-     * Live INTERSTITIAL unit. Leave empty until one is created in AdMob: release builds then
-     * show banners only. Do not paste a rewarded-interstitial unit here; that format needs an
-     * opt-in intro screen and a real reward.
+     * "Post-action interstitial" (plain Interstitial format). An empty value makes release
+     * builds show banners only. Do not paste a rewarded-interstitial unit here; that format
+     * needs an opt-in intro screen and a real reward.
      */
-    const val PRODUCTION_INTERSTITIAL_AD_UNIT = ""
+    const val PRODUCTION_INTERSTITIAL_AD_UNIT = "ca-app-pub-8970544529928890/2411467843"
 
     val BANNER_AD_UNIT: String =
         if (BuildConfig.DEBUG) TEST_BANNER_AD_UNIT else PRODUCTION_BANNER_AD_UNIT

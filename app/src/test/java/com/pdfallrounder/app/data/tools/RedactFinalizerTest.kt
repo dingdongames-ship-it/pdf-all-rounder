@@ -4,7 +4,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSDictionary
+import com.tom_roush.pdfbox.cos.COSInteger
 import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.cos.COSString
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDDocumentInformation
@@ -255,5 +257,120 @@ class RedactFinalizerTest {
 
         assertFalse(rawContains(out, "SECRET-ORPHAN"))
         PDDocument.load(out).use { assertEquals(1, it.numberOfPages) }
+    }
+
+    /** An uncompressed 8-bit gray image whose pixel bytes spell [marker], so its data is findable. */
+    private fun grayImage(doc: PDDocument, marker: String): COSStream {
+        val bytes = marker.repeat(8).toByteArray(Charsets.US_ASCII)
+        return doc.document.createCOSStream().apply {
+            setItem(COSName.TYPE, COSName.XOBJECT)
+            setItem(COSName.SUBTYPE, COSName.IMAGE)
+            setInt(COSName.WIDTH, bytes.size)
+            setInt(COSName.HEIGHT, 1)
+            setInt(COSName.BITS_PER_COMPONENT, 8)
+            setItem(COSName.COLORSPACE, COSName.DEVICEGRAY)
+            createOutputStream().use { it.write(bytes) }
+        }
+    }
+
+    private fun contentStream(doc: PDDocument, ops: String): COSStream =
+        doc.document.createCOSStream().apply { createOutputStream().use { it.write(ops.toByteArray()) } }
+
+    private fun form(doc: PDDocument, ops: String, resources: COSDictionary?): COSStream =
+        contentStream(doc, ops).apply {
+            setItem(COSName.TYPE, COSName.XOBJECT)
+            setItem(COSName.SUBTYPE, COSName.FORM)
+            setItem(COSName.BBOX, COSArray().apply { listOf(0, 0, 100, 100).forEach { add(COSInteger.get(it.toLong())) } })
+            if (resources != null) setItem(COSName.RESOURCES, resources)
+        }
+
+    /**
+     * PDFium's page import keeps a /Resources dictionary shared between pages (inherited from
+     * /Pages, or one object referenced by several pages). Here /Im1, a photo that was only drawn
+     * on the page that got redacted, is still listed in the resources of every kept page, of a
+     * Form XObject and of an annotation appearance. Its bytes must not reach the output.
+     */
+    @Test fun imagesOnlyDrawnOnARedactedPageDoNotLeakThroughSharedResources() {
+        val input = tmp.newFile()
+        PDDocument().use { doc ->
+            val shared = COSDictionary()
+            val xobjects = COSDictionary()
+            shared.setItem(COSName.XOBJECT, xobjects)
+            xobjects.setItem(COSName.getPDFName("Im0"), grayImage(doc, "PUBLIC-IMAGE-"))
+            xobjects.setItem(COSName.getPDFName("Im1"), grayImage(doc, "SECRET-PHOTO-"))
+            // A form that uses the same shared dictionary as its own resources.
+            xobjects.setItem(COSName.getPDFName("Fx"), form(doc, "/Im0 Do", shared))
+
+            // Page 1 (kept) inherits the shared resources from /Pages.
+            val p1 = PDPage()
+            p1.cosObject.setItem(COSName.CONTENTS, contentStream(doc, "q 10 0 0 10 0 0 cm /Im0 Do Q /Fx Do"))
+            val appearance = form(doc, "/Im0 Do", shared)
+            val square = annot("Square").apply {
+                setItem(COSName.AP, COSDictionary().apply { setItem(COSName.N, appearance) })
+            }
+            p1.cosObject.setItem(COSName.ANNOTS, COSArray().apply { add(square) })
+            doc.addPage(p1)
+            p1.cosObject.removeItem(COSName.RESOURCES)
+
+            // Page 2 is the redacted page: a single picture with its own resources.
+            val p2 = PDPage()
+            p2.cosObject.setItem(COSName.CONTENTS, contentStream(doc, "q 612 0 0 792 0 0 cm /Im9 Do Q"))
+            p2.cosObject.setItem(COSName.RESOURCES, COSDictionary().apply {
+                setItem(COSName.XOBJECT, COSDictionary().apply {
+                    setItem(COSName.getPDFName("Im9"), grayImage(doc, "REDACTED-PICTURE-"))
+                })
+            })
+            doc.addPage(p2)
+
+            // Page 3 (kept) references the same dictionary directly.
+            val p3 = PDPage()
+            p3.cosObject.setItem(COSName.CONTENTS, contentStream(doc, "/Im0 Do"))
+            doc.addPage(p3)
+            p3.cosObject.setItem(COSName.RESOURCES, shared)
+
+            doc.pages.cosObject.setItem(COSName.RESOURCES, shared)
+            doc.save(input)
+        }
+        assertTrue(deepText(input).contains("SECRET-PHOTO-"))
+
+        val out = finish(input)
+
+        val after = deepText(out)
+        assertFalse("redacted photo leaked", after.contains("SECRET-PHOTO-"))
+        // Positive controls: what the kept pages and the redacted page draw is all still there.
+        assertTrue(after.contains("PUBLIC-IMAGE-"))
+        assertTrue(after.contains("REDACTED-PICTURE-"))
+        PDDocument.load(out).use { doc ->
+            assertEquals(3, doc.numberOfPages)
+            fun xobjectNames(res: COSDictionary?) =
+                (res?.getDictionaryObject(COSName.XOBJECT) as? COSDictionary)?.keySet()?.map { it.name }?.toSet()
+            val p1 = doc.getPage(0)
+            assertEquals(setOf("Im0", "Fx"), xobjectNames(p1.resources.cosObject))
+            val fx = (p1.resources.cosObject.getDictionaryObject(COSName.XOBJECT) as COSDictionary)
+                .getDictionaryObject(COSName.getPDFName("Fx")) as COSStream
+            assertEquals(setOf("Im0"), xobjectNames(fx.getDictionaryObject(COSName.RESOURCES) as COSDictionary))
+            assertEquals(setOf("Im9"), xobjectNames(doc.getPage(1).resources.cosObject))
+            assertEquals(setOf("Im0"), xobjectNames(doc.getPage(2).resources.cosObject))
+            assertNull(doc.pages.cosObject.getDictionaryObject(COSName.RESOURCES))
+        }
+    }
+
+    /** PDFium copies /Prev and /First onto the imported page dictionary itself, too. */
+    @Test fun stalePrevAndFirstOnThePageItselfAreDropped() {
+        val input = tmp.newFile()
+        PDDocument().use { doc ->
+            val page = pageWithText(doc, "PUBLIC-0")
+            page.cosObject.setItem(COSName.getPDFName("Prev"), flateStream(doc, "SECRET-PAGE-PREV"))
+            page.cosObject.setItem(COSName.getPDFName("First"), flateStream(doc, "SECRET-PAGE-FIRST"))
+            doc.save(input)
+        }
+        assertTrue(deepText(input).contains("SECRET-PAGE-PREV"))
+
+        val out = finish(input)
+
+        val after = deepText(out)
+        assertFalse(after.contains("SECRET-PAGE-PREV"))
+        assertFalse(after.contains("SECRET-PAGE-FIRST"))
+        assertTrue(after.contains("PUBLIC-0"))
     }
 }

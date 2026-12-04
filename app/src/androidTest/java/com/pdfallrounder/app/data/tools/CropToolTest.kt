@@ -161,4 +161,46 @@ class CropToolTest {
         file.writeBytes(sb.toString().toByteArray(Charsets.US_ASCII))
         return file
     }
+
+    @Test
+    fun cropPasswordProtectedPdfKeepsItLocked() {
+        val src = encrypt(writePdf("two.pdf", listOf(PageSpec(), PageSpec())), "s3cret")
+
+        val result = runBlocking {
+            CropTool.run(
+                StagedInput(src, "two.pdf", "s3cret"),
+                CropOptions(ViewBox(0.1f, 0.1f, 0.9f, 0.9f), PageSelection.All),
+                ToolContext(tempDir = dir, reportProgress = {}, ensureActive = {}, outputDir = outDir),
+            )
+        }
+
+        val out = result.outputs.single()
+        assertEquals("two (cropped).pdf", out.name)
+        assertLockedWith(out, "s3cret")
+        assertEquals(1, outDir.list()!!.size) // no tmp file left behind
+    }
+
+    /** Locks [file] in place with AES-128 and user password [password], built with pdfbox. */
+    private fun encrypt(file: File, password: String): File {
+        com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
+        val locked = File(file.parentFile, "locked-" + file.name)
+        com.tom_roush.pdfbox.pdmodel.PDDocument.load(file).use { doc ->
+            doc.protect(
+                com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy(
+                    password, password, com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission(),
+                ).apply { encryptionKeyLength = 128 },
+            )
+            doc.save(locked)
+        }
+        return locked
+    }
+
+    /** [file] opens only with [password]. */
+    private fun assertLockedWith(file: File, password: String) {
+        assertEquals(0L, bridge.nativeOpenDocument(file.absolutePath))
+        assertEquals(NativePdfBridge.ERR_PASSWORD, bridge.nativeGetLastError())
+        val doc = bridge.nativeOpenDocWithPassword(file.absolutePath, password)
+        assertNotEquals(0L, doc)
+        bridge.nativeCloseDocument(doc)
+    }
 }

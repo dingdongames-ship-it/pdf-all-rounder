@@ -10,7 +10,9 @@ object PasswordCarrier {
     fun reapply(output: File, password: String?) {
         if (password == null) return
         ToolOutputWriter.writeAtomically(output) { tmp ->
-            PDDocument.load(output).use { doc ->
+            // Outputs saved by PDFium (Flatten, Crop) keep the input's encryption, so this load
+            // needs the password too; for an unencrypted output it is ignored.
+            PDDocument.load(output, password).use { doc ->
                 val policy = StandardProtectionPolicy(password, password, AccessPermission()).apply {
                     encryptionKeyLength = 256
                 }

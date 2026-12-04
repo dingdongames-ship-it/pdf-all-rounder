@@ -133,34 +133,48 @@ class PDFRenderer {
     /**
      * Render a page at a specific DPI (dots per inch).
      * Standard PDF is 72 DPI; 150 is medium quality; 300 is print quality.
+     * The longest side is capped at [MAX_DPI_RENDER_SIDE] px, keeping the aspect ratio.
+     *
+     * [bitmap] is an optional reuse target. It is used only when it is mutable and exactly
+     * matches the computed size; otherwise it is ignored and a new bitmap is returned.
      */
     suspend fun renderPageAtDpi(
         pageIndex: Int,
         dpi: Int,
         bitmap: Bitmap? = null
     ): Bitmap? = withContext(Dispatchers.IO) {
-        synchronized(lock) {
+        // Page size and pixels come from the same locked section; the page handle never
+        // leaves it. Bitmap creation happens outside the lock.
+        var widthPx = 0
+        var heightPx = 0
+        val pixels = synchronized(lock) {
             val pageHandle = getOrLoadPageLocked(pageIndex)
             if (pageHandle == 0L) return@withContext null
 
-            val size = NativePdfBridge.nativeGetPageDimensions(pageHandle)
-            if (size.isEmpty() || size[0] <= 0f || size[1] <= 0f) return@withContext null
+            val packed = NativePdfBridge.nativeGetPageSize(pageHandle)
+            val wPt = (packed shr 32).toInt()
+            val hPt = (packed and 0xFFFF_FFFFL).toInt()
+            if (wPt <= 0 || hPt <= 0 || dpi <= 0) return@withContext null
 
-            val scale = dpi / 72f
-            val widthPx = (size[0] * scale).toInt()
-            val heightPx = (size[1] * scale).toInt()
+            var scale = dpi / 72f
+            val longest = maxOf(wPt, hPt) * scale
+            if (longest > MAX_DPI_RENDER_SIDE) scale *= MAX_DPI_RENDER_SIDE / longest
+            widthPx = maxOf(1, (wPt * scale).toInt())
+            heightPx = maxOf(1, (hPt * scale).toInt())
 
-            val target = bitmap ?: try {
-                Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
-            } catch (e: OutOfMemoryError) {
-                android.util.Log.e("PDFRenderer", "OOM creating bitmap for DPI $dpi")
-                return@withContext null
-            }
+            NativePdfBridge.nativeRenderPageBitmap(documentHandle, pageHandle, widthPx, heightPx)
+        } ?: return@withContext null
 
-            val success = NativePdfBridge.nativeRenderPageToBitmap(
-                pageHandle, target, 0, 0, widthPx, heightPx, 0, 0
-            )
-            if (success) target else null
+        try {
+            val target = bitmap?.takeIf {
+                it.isMutable && it.width == widthPx && it.height == heightPx &&
+                    it.config == Bitmap.Config.ARGB_8888
+            } ?: Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+            target.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(pixels))
+            target
+        } catch (e: OutOfMemoryError) {
+            android.util.Log.e("PDFRenderer", "OOM rendering page $pageIndex at DPI $dpi")
+            null
         }
     }
 
@@ -248,5 +262,6 @@ class PDFRenderer {
 
     private companion object {
         const val MAX_CACHED_PAGES = 5
+        const val MAX_DPI_RENDER_SIDE = 4000
     }
 }

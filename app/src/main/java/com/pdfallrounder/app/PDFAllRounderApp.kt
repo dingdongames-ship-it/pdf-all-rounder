@@ -25,6 +25,11 @@ class PDFAllRounderApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // Staged inputs and scratch files a killed process left behind; off the main thread.
+        val startedAt = System.currentTimeMillis()
+        Thread({
+            try { com.pdfallrounder.app.data.tools.ToolCacheCleaner.clean(cacheDir, startedAt) } catch (_: Exception) {}
+        }, "tool-cache-cleaner").start()
         // PdfBox-Android (Apache-2.0) needs its bundled resources registered once.
         try { com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext) } catch (_: Throwable) {}
 

@@ -52,7 +52,9 @@ import com.pdfallrounder.app.data.tools.RedactOptions
 import com.pdfallrounder.app.data.tools.RedactPlan
 import com.pdfallrounder.app.data.tools.RedactTool
 import com.pdfallrounder.app.data.tools.StagedInput
+import com.pdfallrounder.app.data.tools.ToolErrors
 import com.pdfallrounder.app.data.tools.ViewBox
+import com.pdfallrounder.app.data.tools.openRenderer
 import com.pdfallrounder.app.presentation.ui.reader.PDFRenderer
 import com.pdfallrounder.app.presentation.ui.tools.common.BoxEditor
 import com.pdfallrounder.app.presentation.ui.tools.common.ToolScreen
@@ -93,9 +95,10 @@ fun RedactScreen(
         onBack = onBack,
         onFinished = onFinished,
         onOpenResult = onOpenResult,
-    ) { input, _ ->
+    ) { input, controller ->
         RedactContent(
             input = input,
+            onOpenFailed = controller::reportOpenFailure,
             onApply = { options ->
                 if (isPremium) viewModel.start(tool, input, options) else onUpgrade()
             },
@@ -107,6 +110,7 @@ fun RedactScreen(
 @Composable
 private fun RedactContent(
     input: StagedInput,
+    onOpenFailed: (Int) -> Unit,
     isPremium: Boolean,
     onApply: (RedactOptions) -> Unit,
 ) {
@@ -119,12 +123,8 @@ private fun RedactContent(
 
     val renderer = remember(input) { PDFRenderer() }
     LaunchedEffect(renderer) {
-        val opened = if (input.password != null) {
-            renderer.openWithPassword(input.file.absolutePath, input.password)
-        } else {
-            renderer.open(input.file.absolutePath)
-        }
-        if (opened.isSuccess) {
+        ToolErrors.catching {
+            openRenderer(renderer, input)
             // Burn comments, stamps and form field appearances into this in-memory copy so the
             // preview shows everything the redacted pages will contain. This document is never saved.
             withContext(Dispatchers.IO) {
@@ -132,8 +132,9 @@ private fun RedactContent(
                     for (i in 0 until renderer.pageCount) NativePdfBridge.nativeFlattenPage(doc, i)
                 }
             }
-            pageCount = renderer.pageCount
         }
+            .onSuccess { pageCount = renderer.pageCount }
+            .onFailure { onOpenFailed(ToolErrors.messageFor(it)) }
     }
     DisposableEffect(renderer) {
         onDispose { CoroutineScope(Dispatchers.IO).launch { renderer.close() } }

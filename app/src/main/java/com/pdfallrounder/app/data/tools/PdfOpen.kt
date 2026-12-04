@@ -19,7 +19,20 @@ object PdfOpen {
         }
     }
 
-    /** The one native open path shared by [open] and [PdfPasswordProbe]. Returns 0 on failure. */
+    /**
+     * Null when [input] opens with its password (or none), else the message [open] would fail
+     * with: [R.string.tool_enter_password], [R.string.tool_error_wrong_password] or
+     * [R.string.tool_error_not_pdf]. Opens and closes the document only; no page is loaded.
+     */
+    fun check(input: StagedInput): Int? =
+        try {
+            NativePdfBridge.nativeCloseDocument(open(input))
+            null
+        } catch (e: ToolUserException) {
+            e.userMessageRes
+        }
+
+    /** The one native open path shared by [open] and [check]. Returns 0 on failure. */
     internal fun openRaw(path: String, password: String?): Long =
         if (password != null) {
             NativePdfBridge.nativeOpenDocWithPassword(path, password)

@@ -78,4 +78,51 @@ class ToolScaffoldTest {
         show(ToolState.Idle, picked = null)
         composeRule.onNodeWithText("Choose PDF").assertIsDisplayed()
     }
+
+    private fun string(res: Int) =
+        ApplicationProvider.getApplicationContext<android.app.Application>().getString(res)
+
+    @Test
+    fun inputErrorShowsMessageAndLetsTheUserChooseAnotherFile() {
+        var dismissed = 0
+        composeRule.setContent {
+            ToolScaffold(
+                title = "Test tool",
+                state = ToolState.Idle,
+                onBack = {},
+                onPickedFile = { _, _ -> },
+                onCancel = {},
+                onOpenResult = {},
+                onDone = {},
+                picked = null,
+                needsPassword = false,
+                onPasswordEntered = {},
+                inputErrorRes = R.string.tool_error_not_pdf,
+                onDismissInputError = { dismissed++ },
+            ) { }
+        }
+        composeRule.onNodeWithText(string(R.string.tool_error_not_pdf)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.tool_choose_another)).performClick()
+        assertEquals(1, dismissed)
+    }
+
+    @Test
+    fun wrongPasswordIsShownInThePasswordDialog() {
+        composeRule.setContent {
+            ToolScaffold(
+                title = "Test tool",
+                state = ToolState.Idle,
+                onBack = {},
+                onPickedFile = { _, _ -> },
+                onCancel = {},
+                onOpenResult = {},
+                onDone = {},
+                picked = StagedInput(File("locked.pdf"), "locked.pdf", null),
+                needsPassword = true,
+                wrongPassword = true,
+                onPasswordEntered = {},
+            ) { }
+        }
+        composeRule.onNodeWithText(string(R.string.tool_error_wrong_password)).assertIsDisplayed()
+    }
 }

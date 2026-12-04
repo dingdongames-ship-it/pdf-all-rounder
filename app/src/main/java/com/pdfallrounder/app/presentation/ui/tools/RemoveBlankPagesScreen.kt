@@ -47,8 +47,9 @@ import com.pdfallrounder.app.data.tools.RemoveBlankOptions
 import com.pdfallrounder.app.data.tools.RemoveBlankPagesTool
 import com.pdfallrounder.app.data.tools.StagedInput
 import com.pdfallrounder.app.data.tools.ToolContext
-import com.pdfallrounder.app.data.tools.ToolUserException
+import com.pdfallrounder.app.data.tools.ToolErrors
 import com.pdfallrounder.app.data.tools.detectBlankPages
+import com.pdfallrounder.app.data.tools.openRenderer
 import com.pdfallrounder.app.presentation.ui.reader.PDFRenderer
 import com.pdfallrounder.app.presentation.ui.tools.common.ToolScreen
 import com.pdfallrounder.app.presentation.viewmodel.ToolRunnerViewModel
@@ -76,15 +77,15 @@ fun RemoveBlankPagesScreen(
         onBack = onBack,
         onFinished = onFinished,
         onOpenResult = onOpenResult,
-    ) { input, _ ->
-        BlankPagesContent(input) { keep ->
+    ) { input, controller ->
+        BlankPagesContent(input, controller::reportOpenFailure) { keep ->
             viewModel.start(RemoveBlankPagesTool(), input, RemoveBlankOptions(keep))
         }
     }
 }
 
 @Composable
-private fun BlankPagesContent(input: StagedInput, onRemove: (IntArray) -> Unit) {
+private fun BlankPagesContent(input: StagedInput, onOpenFailed: (Int) -> Unit, onRemove: (IntArray) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -99,12 +100,9 @@ private fun BlankPagesContent(input: StagedInput, onRemove: (IntArray) -> Unit) 
     // One renderer for the thumbnails; detection uses its own.
     val renderer = remember(input) { PDFRenderer() }
     LaunchedEffect(renderer) {
-        val opened = if (input.password != null) {
-            renderer.openWithPassword(input.file.absolutePath, input.password)
-        } else {
-            renderer.open(input.file.absolutePath)
-        }
-        if (opened.isSuccess) pageCount = renderer.pageCount
+        ToolErrors.catching { openRenderer(renderer, input) }
+            .onSuccess { pageCount = renderer.pageCount }
+            .onFailure { onOpenFailed(ToolErrors.messageFor(it)) }
     }
     DisposableEffect(renderer) {
         onDispose { CoroutineScope(Dispatchers.IO).launch { renderer.close() } }
@@ -123,16 +121,21 @@ private fun BlankPagesContent(input: StagedInput, onRemove: (IntArray) -> Unit) 
                 errorRes = null
                 scope.launch {
                     try {
-                        val found = withContext(Dispatchers.IO) {
-                            val job = coroutineContext[Job]
-                            val ctx = ToolContext(context.cacheDir, {}, { job?.ensureActive() }, context.cacheDir)
-                            detectBlankPages(input.file, input.password, sensitivity, ctx)
+                        // Any failure is shown; leaving the screen (cancellation) still stops the scan.
+                        ToolErrors.catching {
+                            withContext(Dispatchers.IO) {
+                                val job = coroutineContext[Job]
+                                val ctx = ToolContext(context.cacheDir, {}, { job?.ensureActive() }, context.cacheDir)
+                                detectBlankPages(input.file, input.password, sensitivity, ctx)
+                            }
+                        }.onSuccess { found ->
+                            selected = found.toSet()
+                            detectedCount = found.size
+                            scanned = true
+                        }.onFailure {
+                            val res = ToolErrors.messageFor(it)
+                            if (ToolErrors.isPasswordMessage(res)) onOpenFailed(res) else errorRes = res
                         }
-                        selected = found.toSet()
-                        detectedCount = found.size
-                        scanned = true
-                    } catch (e: ToolUserException) {
-                        errorRes = e.userMessageRes
                     } finally {
                         scanning = false
                     }

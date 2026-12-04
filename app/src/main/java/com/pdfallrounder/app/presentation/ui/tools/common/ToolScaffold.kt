@@ -33,9 +33,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -64,6 +64,9 @@ fun ToolScaffold(
     picked: StagedInput?,
     needsPassword: Boolean,
     onPasswordEntered: (String) -> Unit,
+    inputErrorRes: Int? = null,
+    onDismissInputError: () -> Unit = {},
+    wrongPassword: Boolean = false,
     content: @Composable (StagedInput) -> Unit,
 ) {
     val context = LocalContext.current
@@ -118,6 +121,12 @@ fun ToolScaffold(
                 state is ToolState.Failed && !dismissedFailure -> FailedCard(state.messageRes) {
                     dismissedFailure = true
                 }
+                // The picked file could not be read: say why and let the user choose another.
+                inputErrorRes != null -> FailedCard(
+                    messageRes = inputErrorRes,
+                    actionRes = R.string.tool_choose_another,
+                    onAction = onDismissInputError,
+                )
                 picked == null -> OutlinedButton(
                     onClick = { launcher.launch(arrayOf("application/pdf")) },
                     modifier = Modifier.fillMaxWidth(),
@@ -125,13 +134,15 @@ fun ToolScaffold(
                     Icon(Icons.Filled.PictureAsPdf, contentDescription = null)
                     Text(stringResource(R.string.tool_choose_pdf), modifier = Modifier.padding(start = 8.dp))
                 }
+                // Nothing to show behind the password dialog until the file is unlocked.
+                needsPassword -> Unit
                 else -> content(picked)
             }
         }
     }
 
     if (needsPassword && !running) {
-        PasswordDialog(onSubmit = onPasswordEntered, onCancel = onBack)
+        PasswordDialog(wrongPassword = wrongPassword, onSubmit = onPasswordEntered, onCancel = onBack)
     }
 }
 
@@ -148,28 +159,39 @@ private fun RunningPanel(state: ToolState.Running, onCancel: () -> Unit) {
 }
 
 @Composable
-private fun FailedCard(messageRes: Int, onTryAgain: () -> Unit) {
+private fun FailedCard(
+    messageRes: Int,
+    actionRes: Int = R.string.tool_try_again,
+    onAction: () -> Unit,
+) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(messageRes), color = MaterialTheme.colorScheme.onErrorContainer)
-            Button(onClick = onTryAgain, modifier = Modifier.align(Alignment.End)) {
-                Text(stringResource(R.string.tool_try_again))
+            Button(onClick = onAction, modifier = Modifier.align(Alignment.End)) {
+                Text(stringResource(actionRes))
             }
         }
     }
 }
 
 @Composable
-private fun PasswordDialog(onSubmit: (String) -> Unit, onCancel: () -> Unit) {
+private fun PasswordDialog(wrongPassword: Boolean, onSubmit: (String) -> Unit, onCancel: () -> Unit) {
     var password by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = {},
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.tool_enter_password))
+                if (wrongPassword) {
+                    Text(
+                        stringResource(R.string.tool_error_wrong_password),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },

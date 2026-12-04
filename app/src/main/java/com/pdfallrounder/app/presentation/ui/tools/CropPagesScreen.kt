@@ -43,7 +43,9 @@ import com.pdfallrounder.app.data.tools.CropOptions
 import com.pdfallrounder.app.data.tools.CropTool
 import com.pdfallrounder.app.data.tools.PageSelection
 import com.pdfallrounder.app.data.tools.StagedInput
+import com.pdfallrounder.app.data.tools.ToolErrors
 import com.pdfallrounder.app.data.tools.ViewBox
+import com.pdfallrounder.app.data.tools.openRenderer
 import com.pdfallrounder.app.presentation.ui.reader.PDFRenderer
 import com.pdfallrounder.app.presentation.ui.tools.common.BoxEditor
 import com.pdfallrounder.app.presentation.ui.tools.common.ToolScreen
@@ -69,13 +71,13 @@ fun CropPagesScreen(
         onBack = onBack,
         onFinished = onFinished,
         onOpenResult = onOpenResult,
-    ) { input, _ ->
-        CropContent(input) { options -> viewModel.start(CropTool, input, options) }
+    ) { input, controller ->
+        CropContent(input, controller::reportOpenFailure) { options -> viewModel.start(CropTool, input, options) }
     }
 }
 
 @Composable
-private fun CropContent(input: StagedInput, onStart: (CropOptions) -> Unit) {
+private fun CropContent(input: StagedInput, onOpenFailed: (Int) -> Unit, onStart: (CropOptions) -> Unit) {
     val scope = rememberCoroutineScope()
 
     var pageCount by remember(input) { mutableIntStateOf(0) }
@@ -89,12 +91,9 @@ private fun CropContent(input: StagedInput, onStart: (CropOptions) -> Unit) {
 
     val renderer = remember(input) { PDFRenderer() }
     LaunchedEffect(renderer) {
-        val opened = if (input.password != null) {
-            renderer.openWithPassword(input.file.absolutePath, input.password)
-        } else {
-            renderer.open(input.file.absolutePath)
-        }
-        if (opened.isSuccess) pageCount = renderer.pageCount
+        ToolErrors.catching { openRenderer(renderer, input) }
+            .onSuccess { pageCount = renderer.pageCount }
+            .onFailure { onOpenFailed(ToolErrors.messageFor(it)) }
     }
     DisposableEffect(renderer) {
         onDispose { CoroutineScope(Dispatchers.IO).launch { renderer.close() } }
@@ -153,14 +152,19 @@ private fun CropContent(input: StagedInput, onStart: (CropOptions) -> Unit) {
                 val index = pageIndex
                 scope.launch {
                     try {
-                        val bounds = withContext(Dispatchers.IO) {
-                            val bitmap = renderer.renderPageAtDpi(index, 72) ?: return@withContext null
-                            val pixels = IntArray(bitmap.width * bitmap.height)
-                            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-                            val w = bitmap.width
-                            val h = bitmap.height
-                            bitmap.recycle()
-                            BoxGeometry.contentBounds(pixels, w, h)
+                        val bounds = ToolErrors.catching {
+                            withContext(Dispatchers.IO) {
+                                val bitmap = renderer.renderPageAtDpi(index, 72) ?: return@withContext null
+                                val pixels = IntArray(bitmap.width * bitmap.height)
+                                bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                                val w = bitmap.width
+                                val h = bitmap.height
+                                bitmap.recycle()
+                                BoxGeometry.contentBounds(pixels, w, h)
+                            }
+                        }.getOrElse {
+                            messageRes = ToolErrors.messageFor(it)
+                            return@launch
                         }
                         if (bounds == null) {
                             messageRes = R.string.crop_nothing_to_trim

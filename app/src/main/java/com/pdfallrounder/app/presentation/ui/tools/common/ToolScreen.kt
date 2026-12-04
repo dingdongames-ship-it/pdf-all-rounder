@@ -2,11 +2,13 @@ package com.pdfallrounder.app.presentation.ui.tools.common
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import com.pdfallrounder.app.data.tools.StagedInput
+import com.pdfallrounder.app.data.tools.ToolErrors
 import com.pdfallrounder.app.presentation.viewmodel.ToolRunnerViewModel
 import com.pdfallrounder.app.presentation.viewmodel.ToolState
 import kotlinx.coroutines.launch
@@ -43,6 +45,13 @@ fun ToolScreen(
     DisposableEffect(viewModel) {
         onDispose { leave() }
     }
+    // A run that failed on the password asks for it again instead of retrying the same one.
+    LaunchedEffect(state) {
+        val failed = state as? ToolState.Failed
+        if (failed != null && ToolErrors.isPasswordMessage(failed.messageRes)) {
+            input.reportOpenFailure(failed.messageRes)
+        }
+    }
 
     ToolScaffold(
         title = title,
@@ -64,6 +73,9 @@ fun ToolScreen(
         },
         picked = input.picked,
         needsPassword = input.needsPassword,
-        onPasswordEntered = input::enterPassword,
+        onPasswordEntered = { password -> scope.launch { input.enterPassword(password) } },
+        inputErrorRes = input.errorRes,
+        onDismissInputError = input::dismissError,
+        wrongPassword = input.wrongPassword,
     ) { staged -> content(staged, input) }
 }

@@ -41,10 +41,12 @@ import com.pdfallrounder.app.data.tools.EditBookmarksTool
 import com.pdfallrounder.app.data.tools.OutlineEntry
 import com.pdfallrounder.app.data.tools.OutlineTree
 import com.pdfallrounder.app.data.tools.StagedInput
+import com.pdfallrounder.app.data.tools.ToolErrors
 import com.pdfallrounder.app.data.tools.readOutline
 import com.pdfallrounder.app.presentation.ui.tools.common.ToolScreen
 import com.pdfallrounder.app.presentation.viewmodel.ToolRunnerViewModel
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -70,7 +72,7 @@ fun EditBookmarksScreen(
         onFinished = onFinished,
         onOpenResult = onOpenResult,
     ) { input, controller ->
-        BookmarksEditor(input, controller.needsPassword) { entries, untitled ->
+        BookmarksEditor(input, controller::reportOpenFailure) { entries, untitled ->
             viewModel.start(EditBookmarksTool, input, EditBookmarksOptions(entries, untitled))
         }
     }
@@ -79,7 +81,7 @@ fun EditBookmarksScreen(
 @Composable
 private fun BookmarksEditor(
     input: StagedInput,
-    waitingForPassword: Boolean,
+    onOpenFailed: (Int) -> Unit,
     onSave: (List<OutlineEntry>, String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -90,16 +92,18 @@ private fun BookmarksEditor(
     var dialog by remember { mutableStateOf<BookmarkDialog?>(null) }
     val untitled = stringResource(R.string.bookmark_untitled)
 
-    LaunchedEffect(input, waitingForPassword) {
-        if (waitingForPassword) return@LaunchedEffect
-        val result = withContext(Dispatchers.IO) {
-            runCatching {
+    LaunchedEffect(input) {
+        ToolErrors.catching {
+            withContext(Dispatchers.IO) {
                 PDFBoxResourceLoader.init(context.applicationContext)
                 readOutline(input.file, input.password)
             }
         }
-        result.onSuccess { entries = it; loaded = true; readFailed = false }
-            .onFailure { readFailed = true }
+            .onSuccess { entries = it; loaded = true; readFailed = false }
+            .onFailure {
+                // A wrong password asks for it again; anything else keeps the editor with a note.
+                if (it is InvalidPasswordException) onOpenFailed(R.string.tool_error_wrong_password) else readFailed = true
+            }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

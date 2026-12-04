@@ -28,6 +28,13 @@
     <string name="blank_none_found">No blank pages found.</string>
     <string name="blank_cannot_remove_all">A PDF must keep at least one page.</string>
     <string name="blank_sensitivity">Sensitivity</string>
+    <string name="tool_crop">Crop pages</string>
+    <string name="tool_crop_desc">Trim page margins</string>
+    <string name="crop_auto_trim">Auto-trim white margins</string>
+    <string name="crop_apply_all">All pages</string>
+    <string name="crop_apply_this">This page</string>
+    <string name="crop_nothing_to_trim">This page has no content to trim around.</string>
+    <string name="crop_note">Cropping hides what\'s outside the box. To delete content for good, use Redact.</string>
     <string name="split_select_source_first">Select a source document and set output paths</string>
     <string name="split_done_files">Split into %1$d files</string>
     <string name="split_failed">Split failed: %1$s</string>

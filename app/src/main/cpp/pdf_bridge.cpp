@@ -1059,6 +1059,66 @@ Java_com_pdfallrounder_app_core_nativebridge_NativePdfBridge_nativeGetPageRotati
     return static_cast<jint>(rotation * 90);
 }
 
+static jfloatArray MakeBoxArray(JNIEnv *env, float l, float b, float r, float t) {
+    jfloatArray out = env->NewFloatArray(4);
+    if (!out) return nullptr;
+    const jfloat values[4] = {l, b, r, t};
+    env->SetFloatArrayRegion(out, 0, 4, values);
+    return out;
+}
+
+// ──────────────────────────────────────────────
+//  nativeGetMediaBox(long docHandle, int pageIndex) → float[4] {l, b, r, t}
+//  The page's own /MediaBox (unrotated user space). PDFium reads it only from
+//  the page dictionary, so when it is absent (e.g. inherited) this falls back to
+//  {0, 0, w, h} with the unrotated page size. null if the page can't be loaded.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_com_pdfallrounder_app_core_nativebridge_NativePdfBridge_nativeGetMediaBox(
+    JNIEnv *env, jobject, jlong jDoc, jint jPageIndex) {
+
+    std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return nullptr;
+
+    pdfallrounder::ScopedPdfPage page(FPDF_LoadPage(doc, static_cast<int>(jPageIndex)));
+    if (!page) return nullptr;
+
+    float l = 0, b = 0, r = 0, t = 0;
+    if (FPDFPage_GetMediaBox(page.get(), &l, &b, &r, &t)) {
+        return MakeBoxArray(env, std::min(l, r), std::min(b, t), std::max(l, r), std::max(b, t));
+    }
+    // FPDF_GetPageWidthF/HeightF are rotation-applied; undo that for the unrotated size.
+    float w = FPDF_GetPageWidthF(page.get());
+    float h = FPDF_GetPageHeightF(page.get());
+    if (FPDFPage_GetRotation(page.get()) % 2 == 1) std::swap(w, h);
+    return MakeBoxArray(env, 0.f, 0.f, w, h);
+}
+
+// ──────────────────────────────────────────────
+//  nativeGetPageBoundingBox(long docHandle, int pageIndex) → float[4] {l, b, r, t}
+//  The visible page area in unrotated user space: MediaBox ∩ CropBox, with
+//  inheritance resolved (FPDF_GetPageBoundingBox). This is the area a render shows.
+//  null if the page can't be loaded.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_com_pdfallrounder_app_core_nativebridge_NativePdfBridge_nativeGetPageBoundingBox(
+    JNIEnv *env, jobject, jlong jDoc, jint jPageIndex) {
+
+    std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return nullptr;
+
+    pdfallrounder::ScopedPdfPage page(FPDF_LoadPage(doc, static_cast<int>(jPageIndex)));
+    if (!page) return nullptr;
+
+    FS_RECTF rect;
+    if (!FPDF_GetPageBoundingBox(page.get(), &rect)) return nullptr;
+    return MakeBoxArray(env,
+                        std::min(rect.left, rect.right), std::min(rect.bottom, rect.top),
+                        std::max(rect.left, rect.right), std::max(rect.bottom, rect.top));
+}
+
 // ──────────────────────────────────────────────
 //  nativeNewDocumentFromPages(long srcDoc, int[] pageIndices) → long
 //  New in-memory document with copies of the given pages, in order.

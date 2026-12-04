@@ -337,6 +337,21 @@ object NativePdfBridge {
     external fun nativeGetPageRotation(docHandle: Long, pageIndex: Int): Int
 
     /**
+     * The page's /MediaBox as [left, bottom, right, top] in unrotated PDF user space.
+     * Only the page's own entry is read; if it is absent (for example inherited from the
+     * page tree) this returns [0, 0, w, h] with the unrotated page size.
+     * @return null if the page cannot be loaded.
+     */
+    external fun nativeGetMediaBox(docHandle: Long, pageIndex: Int): FloatArray?
+
+    /**
+     * The visible page area (MediaBox intersected with CropBox, inheritance resolved) as
+     * [left, bottom, right, top] in unrotated PDF user space. This is the area a render shows.
+     * @return null if the page cannot be loaded.
+     */
+    external fun nativeGetPageBoundingBox(docHandle: Long, pageIndex: Int): FloatArray?
+
+    /**
      * Create a new in-memory document containing copies of [pageIndices] from
      * [srcDoc], in the given order. The source document is not modified.
      * @return A new document handle (close with [nativeCloseDocument]), or `0L` if

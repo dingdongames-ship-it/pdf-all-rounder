@@ -28,4 +28,10 @@
     <string name="blank_none_found">No blank pages found.</string>
     <string name="blank_cannot_remove_all">A PDF must keep at least one page.</string>
     <string name="blank_sensitivity">Sensitivity</string>
+    <string name="split_mode_ranges">Page ranges</string>
+    <string name="split_mode_every_n">Every N pages</string>
+    <string name="split_mode_size">Max file size</string>
+    <string name="split_pages_per_part">Pages per file</string>
+    <string name="split_max_mb">Max size (MB)</string>
+    <string name="split_oversized_pages">Pages %1$s are bigger than the limit on their own and were saved as separate files.</string>
 </resources>

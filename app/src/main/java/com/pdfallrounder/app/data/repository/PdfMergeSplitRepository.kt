@@ -10,6 +10,14 @@ interface PdfMergeSplitRepository {
     suspend fun mergeDocuments(sourcePaths: List<String>, outputPath: String): Result<String>
     suspend fun splitDocument(sourcePath: String, pageRanges: List<IntArray>, outputPaths: List<String>): Result<List<String>>
     suspend fun getPageCount(path: String): Result<Int>
+
+    /** Exports each page alone into [tempDir] to measure its size in bytes; temp files are always deleted. */
+    suspend fun measurePageSizes(sourcePath: String, tempDir: String): Result<LongArray>
+
+    /** Size in bytes of a file, or 0 when it does not exist. */
+    suspend fun fileSize(path: String): Long
+
+    suspend fun deleteFile(path: String)
 }
 
 @Singleton
@@ -53,5 +61,37 @@ class PdfMergeSplitRepositoryImpl @Inject constructor() : PdfMergeSplitRepositor
         } finally {
             NativePdfBridge.nativeCloseDocument(handle)
         }
+    }
+
+    override suspend fun measurePageSizes(sourcePath: String, tempDir: String): Result<LongArray> =
+        withContext(Dispatchers.IO) {
+            val handle = NativePdfBridge.nativeOpenDocument(sourcePath)
+            if (handle == 0L) return@withContext Result.failure(RuntimeException("Failed to open document"))
+            try {
+                val count = NativePdfBridge.nativeGetPageCount(handle)
+                val sizes = LongArray(count)
+                for (i in 0 until count) {
+                    val tmp = java.io.File(tempDir, "split_measure_${System.nanoTime()}_$i.pdf")
+                    try {
+                        if (!NativePdfBridge.nativeExportPages(handle, intArrayOf(i), tmp.absolutePath)) {
+                            return@withContext Result.failure(RuntimeException("Failed to measure page ${i + 1}"))
+                        }
+                        sizes[i] = tmp.length()
+                    } finally {
+                        tmp.delete()
+                    }
+                }
+                Result.success(sizes)
+            } finally {
+                NativePdfBridge.nativeCloseDocument(handle)
+            }
+        }
+
+    override suspend fun fileSize(path: String): Long = withContext(Dispatchers.IO) {
+        java.io.File(path).let { if (it.exists()) it.length() else 0L }
+    }
+
+    override suspend fun deleteFile(path: String) {
+        withContext(Dispatchers.IO) { java.io.File(path).delete() }
     }
 }

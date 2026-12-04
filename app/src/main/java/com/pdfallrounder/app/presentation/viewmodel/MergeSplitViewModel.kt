@@ -11,16 +11,24 @@ import com.pdfallrounder.app.data.repository.DocumentRepositoryImpl
 import com.pdfallrounder.app.data.repository.IDocumentRepository
 import com.pdfallrounder.app.data.repository.PdfMergeSplitRepository
 import com.pdfallrounder.app.data.repository.PdfMergeSplitRepositoryImpl
+import com.pdfallrounder.app.data.tools.SplitPlanner
+import com.pdfallrounder.app.data.tools.ToolOutputWriter
 import com.pdfallrounder.app.domain.model.PDFDocument
 import com.pdfallrounder.app.presentation.InAppReviewManager
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 enum class MergeSplitTab { MERGE, SPLIT }
+
+enum class SplitMode { RANGES, EVERY_N_PAGES, MAX_SIZE }
 
 data class PageRange(val startPage: Int, val endPage: Int) {
     /** Human-readable label: "Page 1" for single page, "Pages 1-3" for range. */
@@ -45,7 +53,12 @@ data class MergeSplitUiState(
     val splitOutputs: List<SplitOutput> = emptyList(),
     val isSplitting: Boolean = false,
     val splitResult: String = "",
-    val splitSucceeded: Boolean = false
+    val splitSucceeded: Boolean = false,
+    val splitMode: SplitMode = SplitMode.RANGES,
+    val pagesPerPart: Int = 1,
+    val maxSizeMb: Int = 10,
+    /** 0-based indices of pages that exceed the size limit on their own. */
+    val splitOversizedPages: List<Int> = emptyList()
 )
 
 /**
@@ -53,7 +66,9 @@ data class MergeSplitUiState(
  */
 class MergeSplitViewModel(
     application: Application,
-    private val repository: PdfMergeSplitRepository = PdfMergeSplitRepositoryImpl()
+    private val repository: PdfMergeSplitRepository = PdfMergeSplitRepositoryImpl(),
+    private val cacheDirProvider: () -> File = { application.cacheDir },
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : AndroidViewModel(application) {
 
     private val documentRepository: IDocumentRepository by lazy {
@@ -64,8 +79,10 @@ class MergeSplitViewModel(
     private val _uiState = MutableStateFlow(MergeSplitUiState())
     val uiState: StateFlow<MergeSplitUiState> = _uiState.asStateFlow()
 
-    val allDocuments: StateFlow<List<PDFDocument>> = documentRepository.allDocumentsFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val allDocuments: StateFlow<List<PDFDocument>> by lazy {
+        documentRepository.allDocumentsFlow
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }
 
     fun setTab(tab: MergeSplitTab) {
         _uiState.value = _uiState.value.copy(activeTab = tab)
@@ -193,6 +210,116 @@ class MergeSplitViewModel(
         _uiState.value = state.copy(splitOutputs = outputs)
     }
 
+    fun setSplitMode(mode: SplitMode) {
+        _uiState.value = _uiState.value.copy(splitMode = mode)
+    }
+
+    fun setPagesPerPart(n: Int) {
+        if (n >= 1) _uiState.value = _uiState.value.copy(pagesPerPart = n)
+    }
+
+    fun setMaxSizeMb(mb: Int) {
+        if (mb >= 1) _uiState.value = _uiState.value.copy(maxSizeMb = mb)
+    }
+
+    /** Split for the EVERY_N_PAGES and MAX_SIZE modes; parts are named "<name> (part i of n).pdf" in [outputDir]. */
+    fun splitByMode(outputDir: String) {
+        val state = _uiState.value
+        val srcPath = state.splitSourcePath
+        if (srcPath.isBlank() || outputDir.isBlank() || state.splitSourcePageCount < 1) {
+            _uiState.value = state.copy(splitResult = "Select a source document and set output paths")
+            return
+        }
+        if (state.splitMode == SplitMode.RANGES) return
+
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                isSplitting = true, splitResult = "", splitSucceeded = false, splitOversizedPages = emptyList()
+            )
+            try {
+                val displayName = File(srcPath).name
+                val outcome = withContext(ioDispatcher) {
+                    if (state.splitMode == SplitMode.EVERY_N_PAGES) {
+                        val parts = SplitPlanner.byPageCount(state.splitSourcePageCount, state.pagesPerPart)
+                        exportParts(srcPath, File(outputDir), displayName, parts).map { it to emptyList<Int>() }
+                    } else {
+                        splitToMaxSize(srcPath, File(outputDir), displayName, state.maxSizeMb)
+                    }
+                }
+                outcome
+                    .onSuccess { (outputs, oversized) ->
+                        InAppReviewManager.maybeLaunchReview()
+                        _uiState.value = _uiState.value.copy(
+                            isSplitting = false,
+                            splitSucceeded = true,
+                            splitOutputs = outputs,
+                            splitOversizedPages = oversized,
+                            splitResult = "Split into ${outputs.size} files"
+                        )
+                    }
+                    .onFailure { e ->
+                        _uiState.value = _uiState.value.copy(
+                            isSplitting = false,
+                            splitResult = "Split failed: ${e.localizedMessage}"
+                        )
+                    }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isSplitting = false,
+                    splitResult = "Split failed: ${e.localizedMessage}"
+                )
+            }
+        }
+    }
+
+    private suspend fun exportParts(
+        srcPath: String,
+        dir: File,
+        displayName: String,
+        parts: List<IntRange>
+    ): Result<List<SplitOutput>> {
+        val paths = parts.indices.map { i ->
+            ToolOutputWriter.targetFor(dir, displayName, "split", i + 1, parts.size).absolutePath
+        }
+        return repository.splitDocument(srcPath, parts.map { it.toList().toIntArray() }, paths)
+            .map { parts.mapIndexed { i, r -> SplitOutput(PageRange(r.first, r.last), paths[i], true) } }
+    }
+
+    private suspend fun splitToMaxSize(
+        srcPath: String,
+        dir: File,
+        displayName: String,
+        maxSizeMb: Int
+    ): Result<Pair<List<SplitOutput>, List<Int>>> {
+        val maxBytes = maxSizeMb.toLong() * 1024L * 1024L
+        val sizes = repository.measurePageSizes(srcPath, cacheDirProvider().absolutePath)
+            .getOrElse { return Result.failure(it) }
+        val plan = SplitPlanner.bySize(sizes, maxBytes)
+        var parts = plan.parts
+        var outputs: List<SplitOutput>
+        var round = 0
+        while (true) {
+            outputs = exportParts(srcPath, dir, displayName, parts).getOrElse { return Result.failure(it) }
+            val tooBig = outputs.indices.filter { i ->
+                parts[i].count() > 1 && repository.fileSize(outputs[i].outputPath) > maxBytes
+            }
+            if (tooBig.isEmpty() || round >= MAX_SIZE_ROUNDS) break
+            // Names embed the part total, so drop this round's files and re-export with the new split.
+            outputs.forEach { repository.deleteFile(it.outputPath) }
+            parts = parts.flatMapIndexed { i, r ->
+                if (i in tooBig) {
+                    val mid = r.first + (r.count() - 1) / 2
+                    listOf(r.first..mid, (mid + 1)..r.last)
+                } else listOf(r)
+            }
+            round++
+        }
+        val oversized = outputs.indices
+            .filter { i -> parts[i].count() == 1 && repository.fileSize(outputs[i].outputPath) > maxBytes }
+            .map { parts[it].first }
+        return Result.success(outputs to (plan.oversizedPages + oversized).distinct().sorted())
+    }
+
     fun splitDocument() {
         val state = _uiState.value
         val srcPath = state.splitSourcePath
@@ -226,6 +353,8 @@ class MergeSplitViewModel(
     }
 
     companion object {
+        private const val MAX_SIZE_ROUNDS = 3
+
         /** Factory that creates [MergeSplitViewModel] with just an [Application]. */
         val Factory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")

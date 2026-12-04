@@ -6,6 +6,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import com.pdfallrounder.app.presentation.haptics.HapticConfirmation
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.FilterChip
+import androidx.compose.ui.text.input.KeyboardType
+import com.pdfallrounder.app.presentation.viewmodel.SplitMode
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -346,6 +351,8 @@ private fun SplitTab(
     val splitConfirmation = remember { HapticConfirmation(haptic) }
     var prevSplitting by remember { mutableStateOf(false) }
     var outputDir by remember { mutableStateOf("") }
+    var pagesPerPartText by remember { mutableStateOf(state.pagesPerPart.toString()) }
+    var maxSizeText by remember { mutableStateOf(state.maxSizeMb.toString()) }
 
     // Completion-time confirmation: tick only when the split run finishes
     // successfully (isSplitting true→false with a "Split into …" result).
@@ -395,6 +402,55 @@ private fun SplitTab(
 
         Spacer(Modifier.height(12.dp))
 
+        // Split mode
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                SplitMode.RANGES to R.string.split_mode_ranges,
+                SplitMode.EVERY_N_PAGES to R.string.split_mode_every_n,
+                SplitMode.MAX_SIZE to R.string.split_mode_size
+            ).forEach { (mode, label) ->
+                FilterChip(
+                    selected = state.splitMode == mode,
+                    onClick = { viewModel.setSplitMode(mode) },
+                    label = { Text(stringResource(label)) }
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        if (state.splitMode == SplitMode.EVERY_N_PAGES) {
+            OutlinedTextField(
+                value = pagesPerPartText,
+                onValueChange = {
+                    pagesPerPartText = it.filter(Char::isDigit).take(4)
+                    pagesPerPartText.toIntOrNull()?.let(viewModel::setPagesPerPart)
+                },
+                label = { Text(stringResource(R.string.split_pages_per_part)) },
+                isError = (pagesPerPartText.toIntOrNull() ?: 0) < 1,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+        } else if (state.splitMode == SplitMode.MAX_SIZE) {
+            OutlinedTextField(
+                value = maxSizeText,
+                onValueChange = {
+                    maxSizeText = it.filter(Char::isDigit).take(4)
+                    maxSizeText.toIntOrNull()?.let(viewModel::setMaxSizeMb)
+                },
+                label = { Text(stringResource(R.string.split_max_mb)) },
+                isError = (maxSizeText.toIntOrNull() ?: 0) < 1,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+        }
+
+        if (state.splitMode == SplitMode.RANGES) {
         // Page ranges
         Text(
             text = stringResource(R.string.page_ranges),
@@ -429,11 +485,12 @@ private fun SplitTab(
                 label = stringResource(R.string.add_range)
             )
         }
+        }
 
         Spacer(Modifier.height(12.dp))
 
-        // Generate filenames
-        if (state.splitSourcePath.isNotBlank() && outputDir.isNotBlank()) {
+        // Generate filenames (page-range mode only)
+        if (state.splitMode == SplitMode.RANGES && state.splitSourcePath.isNotBlank() && outputDir.isNotBlank()) {
             val baseName = File(state.splitSourcePath).nameWithoutExtension
             LaunchedEffect(outputDir, state.splitSourcePath) {
                 viewModel.generateSplitOutputs(outputDir, baseName)
@@ -445,14 +502,18 @@ private fun SplitTab(
             onClick = {
                 if (isPremium) {
                     splitConfirmation.begin()
-                    viewModel.splitDocument()
+                    if (state.splitMode == SplitMode.RANGES) viewModel.splitDocument()
+                    else viewModel.splitByMode(outputDir.ifBlank { File(state.splitSourcePath).parent ?: "" })
                 } else {
                     onUpgrade()
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            enabled = state.splitSourcePath.isNotBlank() && state.splitOutputs.isNotEmpty()
-                    && state.splitOutputs.all { it.outputPath.isNotBlank() } && !state.isSplitting,
+            enabled = state.splitSourcePath.isNotBlank() && !state.isSplitting && when (state.splitMode) {
+                SplitMode.RANGES -> state.splitOutputs.isNotEmpty() && state.splitOutputs.all { it.outputPath.isNotBlank() }
+                SplitMode.EVERY_N_PAGES -> (pagesPerPartText.toIntOrNull() ?: 0) >= 1 && state.splitSourcePageCount > 0
+                SplitMode.MAX_SIZE -> (maxSizeText.toIntOrNull() ?: 0) >= 1 && state.splitSourcePageCount > 0
+            },
             shape = RoundedCornerShape(8.dp)
         ) {
             if (state.isSplitting) {
@@ -466,8 +527,23 @@ private fun SplitTab(
             } else {
                 Icon(Icons.Default.Clear, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.split_into, state.splitOutputs.size))
+                Text(
+                    if (state.splitMode == SplitMode.RANGES) stringResource(R.string.split_into, state.splitOutputs.size)
+                    else stringResource(R.string.split)
+                )
             }
+        }
+
+        if (state.splitOversizedPages.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(
+                    R.string.split_oversized_pages,
+                    state.splitOversizedPages.joinToString(", ") { (it + 1).toString() }
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
         }
 
         // Result message

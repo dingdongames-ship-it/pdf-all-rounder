@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tool_error_not_pdf">This file can\'t be opened as a PDF.</string>
+    <string name="tool_error_wrong_password">That password isn\'t right.</string>
+    <string name="tool_error_generic">Something went wrong. Your original file was not changed.</string>
+    <string name="tool_error_storage">Couldn\'t save the result. Check that your phone has free space.</string>
+    <string name="tool_progress_page">Page %1$d of %2$d</string>
+</resources>

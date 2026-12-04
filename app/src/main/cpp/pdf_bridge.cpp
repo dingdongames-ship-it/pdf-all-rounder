@@ -1,5 +1,6 @@
 #include <jni.h>
 #include <android/log.h>
+#include <cmath>
 #include <cstring>
 #include <cstdio>
 #include <string>
@@ -13,6 +14,12 @@
 #include <fpdf_text.h>
 #include <android/bitmap.h>
 
+#include <fpdf_flatten.h>
+#include <fpdf_transformpage.h>
+
+// raii::* wrappers used by the existing functions (formerly pdfium_raii.h).
+#include "pdfium_raii_legacy.h"
+// Owner-supplied pdfallrounder::Scoped* wrappers, used by the Wave 1 functions.
 #include "pdfium_raii.h"
 
 #include <mutex>
@@ -858,6 +865,249 @@ Java_com_pdfallrounder_app_core_nativebridge_NativePdfBridge_nativeExportPages(
 
     LOGI("nativeExportPages OK — %d pages exported", static_cast<int>(count));
     return saved ? JNI_TRUE : JNI_FALSE;
+}
+
+// ══════════════════════════════════════════════
+//  WAVE 1 TOOLS: flatten, crop box, JPEG page insert, rotation, page subset
+//  Handle lifetimes use the owner-supplied pdfallrounder::Scoped* types.
+// ══════════════════════════════════════════════
+
+// ──────────────────────────────────────────────
+//  nativeFlattenPage(long docHandle, int pageIndex) → int
+//  FPDFPage_Flatten(page, FLAT_PRINT). Returns FLATTEN_FAIL (0),
+//  FLATTEN_SUCCESS (1) or FLATTEN_NOTHINGTODO (2).
+//  PDFium requires a flattened page to be closed and reloaded before further
+//  use, so the page is closed here and never reused.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jint JNICALL
+Java_com_pdfallrounder_app_core_nativebridge_NativePdfBridge_nativeFlattenPage(
+    JNIEnv *, jobject, jlong jDoc, jint jPageIndex) {
+
+    std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return FLATTEN_FAIL;
+
+    pdfallrounder::ScopedPdfPage page(FPDF_LoadPage(doc, static_cast<int>(jPageIndex)));
+    if (!page) {
+        LOGE("nativeFlattenPage — FPDF_LoadPage(%d) failed", static_cast<int>(jPageIndex));
+        return FLATTEN_FAIL;
+    }
+
+    int result = FPDFPage_Flatten(page.get(), FLAT_PRINT);
+    page.reset();  // must not be reused after flattening
+
+    if (result != FLATTEN_SUCCESS && result != FLATTEN_NOTHINGTODO) result = FLATTEN_FAIL;
+    LOGI("nativeFlattenPage — page %d → %d", static_cast<int>(jPageIndex), result);
+    return static_cast<jint>(result);
+}
+
+// ──────────────────────────────────────────────
+//  nativeSetCropBox(long docHandle, int pageIndex,
+//                   float left, float bottom, float right, float top) → boolean
+//  Sets /CropBox in unrotated PDF user space. Rejects empty or non-finite rects.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_pdfallrounder_app_core_nativebridge_NativePdfBridge_nativeSetCropBox(
+    JNIEnv *, jobject, jlong jDoc, jint jPageIndex,
+    jfloat jLeft, jfloat jBottom, jfloat jRight, jfloat jTop) {
+
+    std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return JNI_FALSE;
+
+    if (!std::isfinite(jLeft) || !std::isfinite(jBottom) ||
+        !std::isfinite(jRight) || !std::isfinite(jTop) ||
+        jRight <= jLeft || jTop <= jBottom) {
+        LOGE("nativeSetCropBox — invalid rect (%.1f,%.1f,%.1f,%.1f)", jLeft, jBottom, jRight, jTop);
+        return JNI_FALSE;
+    }
+
+    pdfallrounder::ScopedPdfPage page(FPDF_LoadPage(doc, static_cast<int>(jPageIndex)));
+    if (!page) {
+        LOGE("nativeSetCropBox — FPDF_LoadPage(%d) failed", static_cast<int>(jPageIndex));
+        return JNI_FALSE;
+    }
+
+    FPDFPage_SetCropBox(page.get(), jLeft, jBottom, jRight, jTop);
+    LOGI("nativeSetCropBox OK — page %d (%.1f,%.1f,%.1f,%.1f)",
+         static_cast<int>(jPageIndex), jLeft, jBottom, jRight, jTop);
+    return JNI_TRUE;
+}
+
+// ── FPDF_FILEACCESS over an in-memory buffer (used for JPEG loading) ──
+struct MemoryFileAccess {
+    const std::vector<unsigned char> *data;
+};
+
+static int MemoryGetBlock(void *param, unsigned long position,
+                          unsigned char *pBuf, unsigned long size) {
+    auto *access = static_cast<MemoryFileAccess *>(param);
+    const auto &bytes = *access->data;
+    if (position > bytes.size() || size > bytes.size() - position) return 0;
+    if (size > 0) memcpy(pBuf, bytes.data() + position, size);
+    return 1;
+}
+
+// ──────────────────────────────────────────────
+//  nativeInsertJpegPage(long docHandle, int index, float widthPt,
+//                       float heightPt, byte[] jpeg) → boolean
+//  Inserts a new widthPt × heightPt page at [index] whose only content is the
+//  JPEG (embedded inline as DCTDecode), scaled to fill the page.
+//  On any failure the new page is deleted, so the page count is unchanged.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_pdfallrounder_app_core_nativebridge_NativePdfBridge_nativeInsertJpegPage(
+    JNIEnv *env, jobject, jlong jDoc, jint jIndex,
+    jfloat jWidth, jfloat jHeight, jbyteArray jJpeg) {
+
+    std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc || !jJpeg) return JNI_FALSE;
+
+    const int pageCount = FPDF_GetPageCount(doc);
+    const int index = static_cast<int>(jIndex);
+    if (index < 0 || index > pageCount) {
+        LOGE("nativeInsertJpegPage — index %d out of range [0,%d]", index, pageCount);
+        return JNI_FALSE;
+    }
+    if (!std::isfinite(jWidth) || !std::isfinite(jHeight) || jWidth <= 0 || jHeight <= 0) {
+        LOGE("nativeInsertJpegPage — invalid size %.1fx%.1f", jWidth, jHeight);
+        return JNI_FALSE;
+    }
+
+    // Copy the JPEG so the bytes stay valid for the whole call.
+    const jsize len = env->GetArrayLength(jJpeg);
+    if (len < 4) {
+        LOGE("nativeInsertJpegPage — JPEG too short (%d bytes)", static_cast<int>(len));
+        return JNI_FALSE;
+    }
+    std::vector<unsigned char> jpeg(static_cast<size_t>(len));
+    env->GetByteArrayRegion(jJpeg, 0, len, reinterpret_cast<jbyte *>(jpeg.data()));
+    if (env->ExceptionCheck()) return JNI_FALSE;
+    // SOI marker: FPDFImageObj_LoadJpegFileInline reports success even for non-JPEG
+    // data, so reject anything that does not start like a JPEG.
+    if (jpeg[0] != 0xFF || jpeg[1] != 0xD8 || jpeg[2] != 0xFF) {
+        LOGE("nativeInsertJpegPage — data is not a JPEG");
+        return JNI_FALSE;
+    }
+
+    MemoryFileAccess access{&jpeg};
+    FPDF_FILEACCESS fileAccess;
+    fileAccess.m_FileLen = static_cast<unsigned long>(jpeg.size());
+    fileAccess.m_GetBlock = MemoryGetBlock;
+    fileAccess.m_Param = &access;
+
+    const double w = jWidth, h = jHeight;
+    pdfallrounder::ScopedPdfPage page(FPDFPage_New(doc, index, w, h));
+    if (!page) {
+        LOGE("nativeInsertJpegPage — FPDFPage_New failed");
+        return JNI_FALSE;
+    }
+
+    // From here on, any failure must remove the page we just added.
+    auto fail = [&](const char *why, FPDF_PAGEOBJECT orphan) -> jboolean {
+        LOGE("nativeInsertJpegPage — %s", why);
+        if (orphan) FPDFPageObj_Destroy(orphan);
+        page.reset();
+        FPDFPage_Delete(doc, index);
+        return JNI_FALSE;
+    };
+
+    FPDF_PAGEOBJECT img = FPDFPageObj_NewImageObj(doc);
+    if (!img) return fail("FPDFPageObj_NewImageObj failed", nullptr);
+
+    FPDF_PAGE rawPage = page.get();
+    if (!FPDFImageObj_LoadJpegFileInline(&rawPage, 1, img, &fileAccess)) {
+        return fail("FPDFImageObj_LoadJpegFileInline failed", img);
+    }
+    // A JPEG whose header could not be parsed leaves the image without dimensions.
+    unsigned int pxW = 0, pxH = 0;
+    if (!FPDFImageObj_GetImagePixelSize(img, &pxW, &pxH) || pxW == 0 || pxH == 0) {
+        return fail("JPEG could not be decoded (no pixel size)", img);
+    }
+    if (!FPDFImageObj_SetMatrix(img, w, 0, 0, h, 0, 0)) {
+        return fail("FPDFImageObj_SetMatrix failed", img);
+    }
+
+    FPDFPage_InsertObject(page.get(), img);  // page now owns img
+    if (!FPDFPage_GenerateContent(page.get())) {
+        return fail("FPDFPage_GenerateContent failed", nullptr);
+    }
+
+    LOGI("nativeInsertJpegPage OK — index %d, %.1fx%.1f pt, %ux%u px",
+         index, jWidth, jHeight, pxW, pxH);
+    return JNI_TRUE;
+}
+
+// ──────────────────────────────────────────────
+//  nativeGetPageRotation(long docHandle, int pageIndex) → int
+//  /Rotate in degrees (0, 90, 180, 270), or -1 on failure.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jint JNICALL
+Java_com_pdfallrounder_app_core_nativebridge_NativePdfBridge_nativeGetPageRotation(
+    JNIEnv *, jobject, jlong jDoc, jint jPageIndex) {
+
+    std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
+    auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
+    if (!doc) return -1;
+
+    pdfallrounder::ScopedPdfPage page(FPDF_LoadPage(doc, static_cast<int>(jPageIndex)));
+    if (!page) return -1;
+
+    int rotation = FPDFPage_GetRotation(page.get());
+    if (rotation < 0 || rotation > 3) return -1;
+    return static_cast<jint>(rotation * 90);
+}
+
+// ──────────────────────────────────────────────
+//  nativeNewDocumentFromPages(long srcDoc, int[] pageIndices) → long
+//  New in-memory document with copies of the given pages, in order.
+//  Returns an owned handle (caller closes with nativeCloseDocument), or 0.
+// ──────────────────────────────────────────────
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_pdfallrounder_app_core_nativebridge_NativePdfBridge_nativeNewDocumentFromPages(
+    JNIEnv *env, jobject, jlong jSrcDoc, jintArray jPageIndices) {
+
+    std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
+    auto *src = reinterpret_cast<FPDF_DOCUMENT>(jSrcDoc);
+    if (!src || !jPageIndices) return 0;
+
+    const jsize count = env->GetArrayLength(jPageIndices);
+    // FPDF_ImportPagesByIndex treats an empty list as "all pages"; reject it.
+    if (count <= 0) {
+        LOGE("nativeNewDocumentFromPages — no page indices");
+        return 0;
+    }
+    std::vector<int> indices(static_cast<size_t>(count));
+    env->GetIntArrayRegion(jPageIndices, 0, count, reinterpret_cast<jint *>(indices.data()));
+    if (env->ExceptionCheck()) return 0;
+
+    const int srcCount = FPDF_GetPageCount(src);
+    for (int idx : indices) {
+        if (idx < 0 || idx >= srcCount) {
+            LOGE("nativeNewDocumentFromPages — index %d out of range [0,%d)", idx, srcCount);
+            return 0;
+        }
+    }
+
+    pdfallrounder::ScopedPdfDocument dest(FPDF_CreateNewDocument());
+    if (!dest) {
+        LOGE("nativeNewDocumentFromPages — FPDF_CreateNewDocument failed");
+        return 0;
+    }
+    if (!FPDF_ImportPagesByIndex(dest.get(), src, indices.data(),
+                                 static_cast<unsigned long>(indices.size()), 0)) {
+        LOGE("nativeNewDocumentFromPages — FPDF_ImportPagesByIndex failed");
+        return 0;
+    }
+    if (FPDF_GetPageCount(dest.get()) != count) {
+        LOGE("nativeNewDocumentFromPages — imported %d pages, expected %d",
+             FPDF_GetPageCount(dest.get()), static_cast<int>(count));
+        return 0;
+    }
+
+    LOGI("nativeNewDocumentFromPages OK — %d pages", static_cast<int>(count));
+    return reinterpret_cast<jlong>(dest.release());  // ownership passes to Kotlin
 }
 
 // ══════════════════════════════════════════════

@@ -286,6 +286,64 @@ object NativePdfBridge {
         outputPath: String
     ): Boolean
 
+    // ── Wave 1 tools: flatten, crop, JPEG page insert, rotation, page subset ──
+
+    /** [nativeFlattenPage] result: the page could not be loaded or flattened. */
+    const val FLATTEN_FAIL = 0
+
+    /** [nativeFlattenPage] result: annotations / form fields were flattened into content. */
+    const val FLATTEN_SUCCESS = 1
+
+    /** [nativeFlattenPage] result: the page had nothing to flatten. */
+    const val FLATTEN_NOTHINGTODO = 2
+
+    /**
+     * Flatten the annotations and form fields of one page into its content
+     * (`FPDFPage_Flatten(page, FLAT_PRINT)`). The page is closed afterwards.
+     * @return [FLATTEN_FAIL], [FLATTEN_SUCCESS] or [FLATTEN_NOTHINGTODO].
+     */
+    external fun nativeFlattenPage(docHandle: Long, pageIndex: Int): Int
+
+    /**
+     * Set the page's /CropBox in unrotated PDF user space (points).
+     * @return false if the document/page is invalid or the rect is empty or non-finite.
+     */
+    external fun nativeSetCropBox(
+        docHandle: Long,
+        pageIndex: Int,
+        left: Float,
+        bottom: Float,
+        right: Float,
+        top: Float
+    ): Boolean
+
+    /**
+     * Insert a new page of [widthPt] x [heightPt] points at [index] (0..pageCount) whose
+     * only content is the given JPEG, scaled to fill the page. The JPEG is embedded
+     * as-is (DCTDecode); no text or other objects are added.
+     * @return false on any failure, in which case the page count is unchanged.
+     */
+    external fun nativeInsertJpegPage(
+        docHandle: Long,
+        index: Int,
+        widthPt: Float,
+        heightPt: Float,
+        jpeg: ByteArray
+    ): Boolean
+
+    /**
+     * @return The page's /Rotate in degrees (0, 90, 180 or 270), or -1 on failure.
+     */
+    external fun nativeGetPageRotation(docHandle: Long, pageIndex: Int): Int
+
+    /**
+     * Create a new in-memory document containing copies of [pageIndices] from
+     * [srcDoc], in the given order. The source document is not modified.
+     * @return A new document handle (close with [nativeCloseDocument]), or `0L` if
+     *         [pageIndices] is empty, any index is out of range, or the import fails.
+     */
+    external fun nativeNewDocumentFromPages(srcDoc: Long, pageIndices: IntArray): Long
+
     // ── Merge ──
 
     /**

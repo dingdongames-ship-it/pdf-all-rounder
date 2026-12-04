@@ -71,6 +71,35 @@ class OutlineTreeTest {
         assertEquals(list, OutlineTree.delete(list, 99))
     }
 
+    // A(1) { A1(2), A2(3) }, B(4)
+    private val nested = listOf(e(1, "A"), e(2, "A1", depth = 1), e(3, "A2", depth = 1), e(4, "B"))
+
+    @Test fun moveAmongNestedSiblings() {
+        val up = OutlineTree.moveUp(nested, 3)
+        assertEquals(listOf("A", "A2", "A1", "B"), titles(up))
+        assertEquals(listOf(0, 1, 1, 0), depths(up))
+        assertEquals(nested, OutlineTree.moveUp(nested, 2))
+        val down = OutlineTree.moveDown(nested, 2)
+        assertEquals(listOf("A", "A2", "A1", "B"), titles(down))
+        assertEquals(nested, OutlineTree.moveDown(nested, 3))
+    }
+
+    @Test fun addAfterNestedChild() {
+        val r = OutlineTree.add(nested, 2L, "New", 5)
+        assertEquals(listOf("A", "A1", "New", "A2", "B"), titles(r))
+        assertEquals(listOf(0, 1, 1, 1, 0), depths(r))
+    }
+
+    @Test fun indentAndOutdentCarryChildren() {
+        // B has a previous sibling A, so B (with its child) moves under A.
+        val list = listOf(e(1, "A"), e(2, "B"), e(3, "B1", depth = 1))
+        val r = OutlineTree.indent(list, 2)
+        assertEquals(listOf(0, 1, 2), depths(r))
+        assertEquals(list, OutlineTree.outdent(r, 2))
+        // Indenting a nested entry with no previous sibling is refused.
+        assertEquals(r, OutlineTree.indent(r, 3))
+    }
+
     @Test fun renameAndSetPage() {
         val list = listOf(e(1, "A"), e(2, "B"))
         assertEquals("Z", OutlineTree.rename(list, 2, "Z")[1].title)

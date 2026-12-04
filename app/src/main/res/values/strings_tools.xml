@@ -51,6 +51,7 @@
     <string name="bookmark_untitled">Untitled</string>
     <string name="bookmark_page_short">p. %1$d</string>
     <string name="bookmark_more_options">Bookmark options</string>
+    <string name="bookmarks_read_failed">Couldn\'t read this PDF\'s bookmarks.</string>
     <string name="bookmark_ok">OK</string>
     <string name="split_select_source_first">Select a source document and set output paths</string>
     <string name="split_done_files">Split into %1$d files</string>

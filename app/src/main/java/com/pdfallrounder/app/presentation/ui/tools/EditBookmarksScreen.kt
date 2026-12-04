@@ -118,24 +118,33 @@ private fun BookmarksEditor(
     val context = LocalContext.current
     var entries by remember(input) { mutableStateOf<List<OutlineEntry>>(emptyList()) }
     var loaded by remember(input) { mutableStateOf(false) }
+    var readFailed by remember(input) { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<Long?>(null) }
     var dialog by remember { mutableStateOf<BookmarkDialog?>(null) }
     val untitled = stringResource(R.string.bookmark_untitled)
 
     LaunchedEffect(input, waitingForPassword) {
         if (waitingForPassword) return@LaunchedEffect
-        entries = withContext(Dispatchers.IO) {
+        val result = withContext(Dispatchers.IO) {
             runCatching {
                 PDFBoxResourceLoader.init(context.applicationContext)
                 readOutline(input.file, input.password)
-            }.getOrDefault(emptyList())
+            }
         }
-        loaded = true
+        result.onSuccess { entries = it; loaded = true; readFailed = false }
+            .onFailure { readFailed = true }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.tool_edit_bookmarks_desc), style = MaterialTheme.typography.bodyLarge)
 
+        if (readFailed) {
+            Text(
+                stringResource(R.string.bookmarks_read_failed),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         if (loaded && entries.isEmpty()) {
             Text(stringResource(R.string.bookmarks_empty), style = MaterialTheme.typography.bodyMedium)
         }

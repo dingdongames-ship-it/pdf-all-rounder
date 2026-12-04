@@ -29,10 +29,10 @@ object OutlineTree {
     }
 
     /** [after] is an entry id; null appends at depth 0. Inserts after that entry's whole block, at its depth. */
-    fun add(list: List<OutlineEntry>, after: Int?, title: String, pageIndex: Int): List<OutlineEntry> {
+    fun add(list: List<OutlineEntry>, after: Long?, title: String, pageIndex: Int): List<OutlineEntry> {
         val newId = (list.maxOfOrNull { it.id } ?: 0L) + 1
         if (after == null) return list + OutlineEntry(newId, title, pageIndex, 0)
-        val idx = indexOf(list, after.toLong()) ?: return list
+        val idx = indexOf(list, after) ?: return list
         val end = blockEnd(list, idx)
         val entry = OutlineEntry(newId, title, pageIndex, list[idx].depth)
         return list.subList(0, end) + entry + list.subList(end, list.size)

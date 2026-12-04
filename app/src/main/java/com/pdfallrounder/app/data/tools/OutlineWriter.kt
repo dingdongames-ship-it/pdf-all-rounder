@@ -3,6 +3,7 @@ package com.pdfallrounder.app.data.tools
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PageMode
 import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionGoTo
+import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDNamedDestination
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageFitDestination
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDocumentOutline
@@ -69,6 +70,8 @@ object EditBookmarksTool : PdfTool<EditBookmarksOptions> {
     }
 }
 
+private const val MAX_OUTLINE_DEPTH = 64
+
 /** Reads a PDF's bookmarks as a flat list in display order (unresolvable destinations become page 0). */
 fun readOutline(file: File, password: String?): List<OutlineEntry> {
     PDDocument.load(file, password ?: "").use { doc ->
@@ -77,7 +80,8 @@ fun readOutline(file: File, password: String?): List<OutlineEntry> {
         var nextId = 1L
 
         fun pageOf(item: PDOutlineItem): Int {
-            val dest = item.destination ?: (item.action as? PDActionGoTo)?.destination
+            var dest = item.destination ?: (item.action as? PDActionGoTo)?.destination
+            if (dest is PDNamedDestination) dest = doc.documentCatalog.findNamedDestinationPage(dest)
             if (dest !is PDPageDestination) return 0
             val page = dest.page
             if (page != null) {
@@ -87,10 +91,17 @@ fun readOutline(file: File, password: String?): List<OutlineEntry> {
             return dest.pageNumber.coerceIn(0, (doc.numberOfPages - 1).coerceAtLeast(0))
         }
 
+        // Malformed files can loop through /Next or /First; visit each item once and cap the depth.
+        val visited = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Any, Boolean>())
+
         fun walk(node: PDOutlineNode, depth: Int) {
-            for (item in node.children()) {
+            if (depth > MAX_OUTLINE_DEPTH) return
+            var item = node.firstChild
+            while (item != null) {
+                if (!visited.add(item.cosObject)) return
                 out.add(OutlineEntry(nextId++, item.title ?: "", pageOf(item), depth))
                 walk(item, depth + 1)
+                item = item.nextSibling
             }
         }
         walk(root, 0)

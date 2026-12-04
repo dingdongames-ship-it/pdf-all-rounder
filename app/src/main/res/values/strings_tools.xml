@@ -21,4 +21,11 @@
     <string name="tool_flatten">Flatten</string>
     <string name="tool_flatten_desc">Lock form answers and comments into the page</string>
     <string name="flatten_nothing">This PDF has no form fields or comments to flatten.</string>
+    <string name="tool_remove_blank">Remove blank pages</string>
+    <string name="tool_remove_blank_desc">Find and delete empty pages</string>
+    <string name="blank_find">Find blank pages</string>
+    <string name="blank_remove_n">Remove %1$d pages</string>
+    <string name="blank_none_found">No blank pages found.</string>
+    <string name="blank_cannot_remove_all">A PDF must keep at least one page.</string>
+    <string name="blank_sensitivity">Sensitivity</string>
 </resources>

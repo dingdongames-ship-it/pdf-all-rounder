@@ -60,6 +60,7 @@ private sealed interface BookmarkDialog {
 fun EditBookmarksScreen(
     onBack: () -> Unit,
     onFinished: (File) -> Unit,
+    onOpenResult: (File) -> Unit,
     viewModel: ToolRunnerViewModel = viewModel(key = "tool-edit-bookmarks"),
 ) {
     ToolScreen(
@@ -67,6 +68,7 @@ fun EditBookmarksScreen(
         viewModel = viewModel,
         onBack = onBack,
         onFinished = onFinished,
+        onOpenResult = onOpenResult,
     ) { input, controller ->
         BookmarksEditor(input, controller.needsPassword) { entries, untitled ->
             viewModel.start(EditBookmarksTool, input, EditBookmarksOptions(entries, untitled))

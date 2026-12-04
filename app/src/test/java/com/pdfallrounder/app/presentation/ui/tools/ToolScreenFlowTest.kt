@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.pdfallrounder.app.data.tools.PdfTool
 import com.pdfallrounder.app.data.tools.StagedInput
@@ -44,10 +45,27 @@ class ToolScreenFlowTest {
     fun reenteringAToolAfterAFinishedJobShowsChoosePdf() {
         val (vm, _) = finishedRunner()
 
-        composeRule.setContent { FlattenScreen(onBack = {}, onFinished = {}, viewModel = vm) }
+        composeRule.setContent { FlattenScreen(onBack = {}, onFinished = {}, onOpenResult = {}, viewModel = vm) }
 
         composeRule.onNodeWithText("Choose PDF").assertIsDisplayed()
         composeRule.onNodeWithText("old (flattened).pdf").assertDoesNotExist()
         assertEquals(ToolState.Idle, vm.state.value)
+    }
+
+    @Test
+    fun openOnTheResultOpensTheOutputFile() {
+        val vm = ToolRunnerViewModel(app, tmp.newFolder(), Dispatchers.Unconfined)
+        val out = tmp.newFile("doc (flattened).pdf")
+        val opened = mutableListOf<File>()
+        composeRule.setContent {
+            FlattenScreen(onBack = {}, onFinished = {}, onOpenResult = { opened += it }, viewModel = vm)
+        }
+
+        composeRule.runOnIdle {
+            vm.start(PdfTool<Unit> { _, _, _ -> ToolResult(listOf(out), 1) }, StagedInput(tmp.newFile("in.pdf"), "in.pdf", null), Unit)
+        }
+        composeRule.onNodeWithText("Open").performClick()
+
+        assertEquals(listOf(out), opened)
     }
 }

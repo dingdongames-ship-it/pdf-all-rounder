@@ -21,6 +21,7 @@ import java.io.File
 fun FlattenScreen(
     onBack: () -> Unit,
     onFinished: (File) -> Unit,
+    onOpenResult: (File) -> Unit,
     viewModel: ToolRunnerViewModel = viewModel(key = "tool-flatten"),
 ) {
     ToolScreen(
@@ -28,6 +29,7 @@ fun FlattenScreen(
         viewModel = viewModel,
         onBack = onBack,
         onFinished = onFinished,
+        onOpenResult = onOpenResult,
     ) { input, _ ->
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(stringResource(R.string.tool_flatten_desc), style = MaterialTheme.typography.bodyLarge)

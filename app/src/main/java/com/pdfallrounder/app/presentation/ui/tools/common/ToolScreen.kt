@@ -24,6 +24,7 @@ fun ToolScreen(
     viewModel: ToolRunnerViewModel,
     onBack: () -> Unit,
     onFinished: (File) -> Unit,
+    onOpenResult: (File) -> Unit,
     content: @Composable (StagedInput, ToolInputController) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -52,7 +53,10 @@ fun ToolScreen(
         },
         onPickedFile = { uri, name -> scope.launch { input.pick(uri, name) } },
         onCancel = viewModel::cancel,
-        onOpenResult = { /* Task 11 wires opening a result in the viewer. */ },
+        onOpenResult = { file ->
+            leave()
+            onOpenResult(file)
+        },
         onDone = {
             val first = (state as? ToolState.Done)?.result?.outputs?.firstOrNull()
             leave()

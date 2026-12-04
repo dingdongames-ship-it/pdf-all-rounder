@@ -67,6 +67,7 @@ private const val THUMB_WIDTH_PX = 150
 fun RemoveBlankPagesScreen(
     onBack: () -> Unit,
     onFinished: (File) -> Unit,
+    onOpenResult: (File) -> Unit,
     viewModel: ToolRunnerViewModel = viewModel(key = "tool-remove-blank"),
 ) {
     ToolScreen(
@@ -74,6 +75,7 @@ fun RemoveBlankPagesScreen(
         viewModel = viewModel,
         onBack = onBack,
         onFinished = onFinished,
+        onOpenResult = onOpenResult,
     ) { input, _ ->
         BlankPagesContent(input) { keep ->
             viewModel.start(RemoveBlankPagesTool(), input, RemoveBlankOptions(keep))

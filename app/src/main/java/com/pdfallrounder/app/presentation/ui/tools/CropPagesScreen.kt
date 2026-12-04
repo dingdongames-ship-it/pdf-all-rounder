@@ -60,6 +60,7 @@ private const val PREVIEW_WIDTH_PX = 1000
 fun CropPagesScreen(
     onBack: () -> Unit,
     onFinished: (File) -> Unit,
+    onOpenResult: (File) -> Unit,
     viewModel: ToolRunnerViewModel = viewModel(key = "tool-crop"),
 ) {
     ToolScreen(
@@ -67,6 +68,7 @@ fun CropPagesScreen(
         viewModel = viewModel,
         onBack = onBack,
         onFinished = onFinished,
+        onOpenResult = onOpenResult,
     ) { input, _ ->
         CropContent(input) { options -> viewModel.start(CropTool, input, options) }
     }

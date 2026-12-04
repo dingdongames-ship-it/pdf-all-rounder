@@ -885,6 +885,10 @@ class MainActivity : FragmentActivity() {
                             isPremium = isPremium,
                             onUpgrade = { screen = Screen.Paywall },
                             onBack = { screen = Screen.Tools },
+                            onOpenResult = { file ->
+                                fileListViewModel.triggerScan()
+                                screen = Screen.Reader(file.absolutePath)
+                            },
                             onFinished = { _ ->
                                 fileListViewModel.triggerScan()
                                 InterstitialAdManager.showPostActionAd(
@@ -900,6 +904,10 @@ class MainActivity : FragmentActivity() {
                     is Screen.Flatten -> {
                         FlattenScreen(
                             onBack = { screen = Screen.Tools },
+                            onOpenResult = { file ->
+                                fileListViewModel.triggerScan()
+                                screen = Screen.Reader(file.absolutePath)
+                            },
                             onFinished = { _ ->
                                 fileListViewModel.triggerScan()
                                 InterstitialAdManager.showPostActionAd(
@@ -915,6 +923,10 @@ class MainActivity : FragmentActivity() {
                     is Screen.CropPages -> {
                         CropPagesScreen(
                             onBack = { screen = Screen.Tools },
+                            onOpenResult = { file ->
+                                fileListViewModel.triggerScan()
+                                screen = Screen.Reader(file.absolutePath)
+                            },
                             onFinished = { _ ->
                                 fileListViewModel.triggerScan()
                                 InterstitialAdManager.showPostActionAd(
@@ -930,6 +942,10 @@ class MainActivity : FragmentActivity() {
                     is Screen.RemoveBlankPages -> {
                         RemoveBlankPagesScreen(
                             onBack = { screen = Screen.Tools },
+                            onOpenResult = { file ->
+                                fileListViewModel.triggerScan()
+                                screen = Screen.Reader(file.absolutePath)
+                            },
                             onFinished = { _ ->
                                 fileListViewModel.triggerScan()
                                 InterstitialAdManager.showPostActionAd(
@@ -945,6 +961,10 @@ class MainActivity : FragmentActivity() {
                     is Screen.EditBookmarks -> {
                         EditBookmarksScreen(
                             onBack = { screen = Screen.Tools },
+                            onOpenResult = { file ->
+                                fileListViewModel.triggerScan()
+                                screen = Screen.Reader(file.absolutePath)
+                            },
                             onFinished = { _ ->
                                 fileListViewModel.triggerScan()
                                 InterstitialAdManager.showPostActionAd(

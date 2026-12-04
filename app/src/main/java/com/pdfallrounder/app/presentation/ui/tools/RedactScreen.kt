@@ -72,6 +72,7 @@ fun RedactScreen(
     onUpgrade: () -> Unit,
     onBack: () -> Unit,
     onFinished: (File) -> Unit,
+    onOpenResult: (File) -> Unit,
     viewModel: ToolRunnerViewModel = viewModel(key = "tool-redact"),
 ) {
     val context = LocalContext.current
@@ -91,6 +92,7 @@ fun RedactScreen(
         viewModel = viewModel,
         onBack = onBack,
         onFinished = onFinished,
+        onOpenResult = onOpenResult,
     ) { input, _ ->
         RedactContent(
             input = input,

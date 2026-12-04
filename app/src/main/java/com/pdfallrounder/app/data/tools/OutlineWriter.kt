@@ -26,28 +26,33 @@ object OutlineWriter {
         untitledTitle: String = "Untitled",
     ) {
         PDDocument.load(input, password ?: "").use { doc ->
-            val lastPage = (doc.numberOfPages - 1).coerceAtLeast(0)
-            val outline = PDDocumentOutline()
-            // stack[0] is the outline root; stack[d + 1] is the latest item at depth d.
-            val stack = ArrayList<PDOutlineNode>().apply { add(outline) }
-            for (entry in entries) {
-                val depth = entry.depth.coerceIn(0, stack.size - 1)
-                while (stack.size > depth + 1) stack.removeAt(stack.size - 1)
-                val item = PDOutlineItem().apply {
-                    title = entry.title.trim().ifEmpty { untitledTitle }
-                    destination = PDPageFitDestination().apply {
-                        page = doc.getPage(entry.pageIndex.coerceIn(0, lastPage))
-                    }
-                }
-                stack.last().addLast(item)
-                stack.add(item)
-            }
-            outline.openNode()
-            doc.documentCatalog.documentOutline = outline
-            doc.documentCatalog.pageMode = PageMode.USE_OUTLINES
+            applyOutline(doc, entries, untitledTitle)
             doc.isAllSecurityToBeRemoved = true
             doc.save(output)
         }
+    }
+
+    /** Replaces [doc]'s outline with [entries] (pages clamped to the document) and opens it on launch. */
+    internal fun applyOutline(doc: PDDocument, entries: List<OutlineEntry>, untitledTitle: String = "Untitled") {
+        val lastPage = (doc.numberOfPages - 1).coerceAtLeast(0)
+        val outline = PDDocumentOutline()
+        // stack[0] is the outline root; stack[d + 1] is the latest item at depth d.
+        val stack = ArrayList<PDOutlineNode>().apply { add(outline) }
+        for (entry in entries) {
+            val depth = entry.depth.coerceIn(0, stack.size - 1)
+            while (stack.size > depth + 1) stack.removeAt(stack.size - 1)
+            val item = PDOutlineItem().apply {
+                title = entry.title.trim().ifEmpty { untitledTitle }
+                destination = PDPageFitDestination().apply {
+                    page = doc.getPage(entry.pageIndex.coerceIn(0, lastPage))
+                }
+            }
+            stack.last().addLast(item)
+            stack.add(item)
+        }
+        outline.openNode()
+        doc.documentCatalog.documentOutline = outline
+        doc.documentCatalog.pageMode = PageMode.USE_OUTLINES
     }
 }
 

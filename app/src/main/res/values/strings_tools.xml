@@ -61,5 +61,14 @@
     <string name="split_mode_size">Max file size</string>
     <string name="split_pages_per_part">Pages per file</string>
     <string name="split_max_mb">Max size (MB)</string>
+    <string name="tool_redact">Redact</string>
+    <string name="tool_redact_desc">Permanently remove private text and images</string>
+    <string name="redact_hint">Drag over anything you want to remove for good.</string>
+    <string name="redact_apply">Redact %1$d areas</string>
+    <string name="redact_confirm_title">Remove for good?</string>
+    <string name="redact_confirm_body">Everything inside the boxes will be permanently removed. Pages with redactions become images, so their text can no longer be selected. The document\'s title and author info will be cleared.</string>
+    <string name="redact_done_summary">%1$d pages redacted</string>
+    <string name="redact_delete_selected">Delete selected box</string>
+    <string name="redact_page_has_boxes">Page %1$d, has redactions</string>
     <string name="split_oversized_pages">Pages %1$s are bigger than the limit on their own and were saved as separate files.</string>
 </resources>

@@ -18,4 +18,7 @@
     <string name="tool_unlock">Unlock</string>
     <string name="tool_back">Back</string>
     <string name="tool_share_chooser">Share result</string>
+    <string name="tool_flatten">Flatten</string>
+    <string name="tool_flatten_desc">Lock form answers and comments into the page</string>
+    <string name="flatten_nothing">This PDF has no form fields or comments to flatten.</string>
 </resources>

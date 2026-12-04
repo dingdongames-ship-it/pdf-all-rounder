@@ -71,7 +71,7 @@ object CropTool : PdfTool<CropOptions> {
                     }
                     ctx.reportProgress((n + 1f) / indices.size)
                 }
-                ToolOutputWriter.writeAtomically(target) { tmp ->
+                ctx.writeOutput(target) { tmp ->
                     if (!NativePdfBridge.nativeSaveCopy(doc, tmp.absolutePath)) {
                         throw IOException("Could not save cropped PDF")
                     }

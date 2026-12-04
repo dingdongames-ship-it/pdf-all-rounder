@@ -65,7 +65,7 @@ object EditBookmarksTool : PdfTool<EditBookmarksOptions> {
         ctx.ensureActive()
         val target = ToolOutputWriter.targetFor(ctx.outputDir, input.displayName, "bookmarks")
         var pages = 0
-        ToolOutputWriter.writeAtomically(target) { tmp ->
+        ctx.writeOutput(target) { tmp ->
             OutlineWriter.write(input.file, tmp, input.password, options.entries, options.untitledTitle)
             pages = PDDocument.load(tmp).use { it.numberOfPages }
         }

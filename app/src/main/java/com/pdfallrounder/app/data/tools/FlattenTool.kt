@@ -21,7 +21,7 @@ object FlattenTool : PdfTool<Unit> {
             if (flattened == 0) throw ToolUserException(R.string.flatten_nothing)
 
             val target = ToolOutputWriter.targetFor(ctx.outputDir, input.displayName, "flattened")
-            ToolOutputWriter.writeAtomically(target) { tmp ->
+            ctx.writeOutput(target) { tmp ->
                 if (!NativePdfBridge.nativeSaveCopy(doc, tmp.absolutePath)) {
                     throw IOException("Could not save flattened PDF")
                 }

@@ -9,7 +9,6 @@ import com.pdfallrounder.app.R
 import com.pdfallrounder.app.data.tools.PdfTool
 import com.pdfallrounder.app.data.tools.StagedInput
 import com.pdfallrounder.app.data.tools.ToolContext
-import com.pdfallrounder.app.data.tools.ToolOutputWriter
 import com.pdfallrounder.app.data.tools.ToolResult
 import com.pdfallrounder.app.data.tools.ToolUserException
 import kotlinx.coroutines.CancellationException
@@ -172,7 +171,7 @@ class ToolRunnerViewModelTest {
 
     private fun writeTwoOutputs(ctx: ToolContext) {
         for (n in 1..2) {
-            ToolOutputWriter.writeAtomically(File(ctx.outputDir, "out$n.pdf")) { it.writeText("x") }
+            ctx.writeOutput(File(ctx.outputDir, "out$n.pdf")) { it.writeText("x") }
         }
     }
 
@@ -257,5 +256,37 @@ class ToolRunnerViewModelTest {
 
         assertEquals(ToolState.Idle, vm.state.value)
         assertEquals(2, processed)
+    }
+
+    @Test
+    fun outOfMemoryMapsToGenericErrorInsteadOfCrashing() = runTest {
+        val outDir = tmp.newFolder()
+        val vm = ToolRunnerViewModel(app, outDir, StandardTestDispatcher(testScheduler))
+
+        vm.start(PdfTool<Unit> { _, _, ctx ->
+            writeTwoOutputs(ctx)
+            throw OutOfMemoryError("page too large")
+        }, input, Unit)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(ToolState.Failed(R.string.tool_error_generic), vm.state.value)
+        assertEquals(0, outDir.listFiles()!!.size)
+    }
+
+    @Test
+    fun failureDeletesOnlyFilesThisRunWrote() = runTest {
+        val outDir = tmp.newFolder()
+        val vm = ToolRunnerViewModel(app, outDir, StandardTestDispatcher(testScheduler))
+
+        vm.start(PdfTool<Unit> { _, _, ctx ->
+            writeTwoOutputs(ctx)
+            // Saved meanwhile by another tool or app into the same shared folder.
+            File(ctx.outputDir, "someone else.pdf").writeText("keep")
+            throw IllegalStateException("boom")
+        }, input, Unit)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(ToolState.Failed(R.string.tool_error_generic), vm.state.value)
+        assertEquals(listOf("someone else.pdf"), outDir.list()!!.toList())
     }
 }

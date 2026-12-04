@@ -19,13 +19,23 @@ data class StagedInput(val file: File, val displayName: String, val password: St
 /**
  * @param tempDir scratch space, deleted by the runner when the run ends.
  * @param ensureActive throws [ToolCancelledException] when cancelled; call between pages.
- * @param outputDir where finished files belong; write them with [ToolOutputWriter].
+ * @param outputDir where finished files belong; write them with [writeOutput].
+ * @param onOutputWritten told about every file [writeOutput] finished, so a failed or cancelled
+ *   run can delete exactly what it wrote and nothing else in the shared folder.
  */
 class ToolContext(
     val tempDir: File,
     val reportProgress: (Float) -> Unit,
     val ensureActive: () -> Unit,
     val outputDir: File,
-)
+    val onOutputWritten: (File) -> Unit = {},
+) {
+    /** Writes [target] with [ToolOutputWriter.writeAtomically] and records it as this run's output. */
+    fun <T> writeOutput(target: File, write: (tmp: File) -> T): T {
+        val result = ToolOutputWriter.writeAtomically(target, write)
+        onOutputWritten(target)
+        return result
+    }
+}
 
 data class ToolResult(val outputs: List<File>, val pageCount: Int, val summary: String? = null)

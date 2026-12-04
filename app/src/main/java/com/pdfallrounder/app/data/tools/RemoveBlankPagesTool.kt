@@ -22,7 +22,7 @@ class RemoveBlankPagesTool : PdfTool<RemoveBlankOptions> {
         try {
             ctx.ensureActive()
             val target = ToolOutputWriter.targetFor(ctx.outputDir, input.displayName, "no blank pages")
-            ToolOutputWriter.writeAtomically(target) { tmp ->
+            ctx.writeOutput(target) { tmp ->
                 if (!NativePdfBridge.nativeExportPages(doc, options.keepIndices, tmp.absolutePath)) {
                     throw IOException("Could not export pages")
                 }

@@ -96,14 +96,14 @@ open class ToolRunnerViewModel(
         }
         val tempDir = File(getApplication<Application>().cacheDir, "tool-tmp/${UUID.randomUUID()}")
         val runJob = currentCoroutineContext()[Job]
-        var existingOutputs: Set<String> = emptySet()
+        // Only what this run wrote: the output folder is shared with other tools and apps.
+        val written = java.util.Collections.synchronizedList(ArrayList<File>())
         var succeeded = false
         try {
             tempDir.mkdirs()
             if (!outputDir.isDirectory && !outputDir.mkdirs() && !outputDir.isDirectory) {
                 throw IOException("Cannot create output directory")
             }
-            existingOutputs = outputDir.list()?.toSet().orEmpty()
             val ctx = ToolContext(
                 tempDir = tempDir,
                 reportProgress = { p -> publish(ToolState.Running(p, null)) },
@@ -111,6 +111,7 @@ open class ToolRunnerViewModel(
                     if (cancelRequested || runJob?.isActive == false) throw ToolCancelledException()
                 },
                 outputDir = outputDir,
+                onOutputWritten = { written.add(it) },
             )
             publish(ToolState.Done(tool.run(input, options, ctx)))
             succeeded = true
@@ -125,11 +126,14 @@ open class ToolRunnerViewModel(
             publish(ToolState.Failed(R.string.tool_error_storage))
         } catch (e: Exception) {
             publish(ToolState.Failed(R.string.tool_error_generic))
+        } catch (e: OutOfMemoryError) {
+            // A huge page or image must not take the app down; the user gets the generic error.
+            publish(ToolState.Failed(R.string.tool_error_generic))
         } finally {
             tempDir.deleteRecursively()
             if (!succeeded) {
-                // A cancelled or failed run leaves nothing behind in the output folder.
-                outputDir.listFiles()?.filter { it.name !in existingOutputs }?.forEach { it.delete() }
+                // A cancelled or failed run leaves none of its own files behind.
+                synchronized(written) { written.toList() }.forEach { it.delete() }
             }
         }
     }

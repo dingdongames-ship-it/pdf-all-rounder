@@ -96,7 +96,7 @@ object RedactTool : PdfTool<RedactOptions> {
             val target = ToolOutputWriter.targetFor(ctx.outputDir, input.displayName, "redacted")
             // Always re-saved through pdfbox, even without bookmarks: PDFium keeps each replaced
             // page as an unreferenced object, and copying its file would ship the original text.
-            ToolOutputWriter.writeAtomically(target) { tmp -> RedactFinalizer.finish(saved, tmp, outline) }
+            ctx.writeOutput(target) { tmp -> RedactFinalizer.finish(saved, tmp, outline) }
             PasswordCarrier.reapply(target, input.password)
             ctx.reportProgress(1f)
             return ToolResult(listOf(target), pageCount)

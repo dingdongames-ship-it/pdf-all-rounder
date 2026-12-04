@@ -76,6 +76,7 @@
     <string name="tool_add_image">Add image</string>
     <string name="tool_add_image_desc">Place a photo or logo on a page</string>
     <string name="tool_new_badge">New</string>
+    <string name="tool_open_file_failed">Couldn\'t open that file</string>
     <string name="fill_form_no_fields">This PDF has no fillable fields.</string>
     <string name="split_oversized_pages">Pages %1$s are bigger than the limit on their own and were saved as separate files.</string>
 </resources>

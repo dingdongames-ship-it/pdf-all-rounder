@@ -587,6 +587,16 @@ class PDFReaderViewModel : ViewModel() {
     private val _hasFormFields = MutableStateFlow(false)
     val hasFormFields: StateFlow<Boolean> = _hasFormFields.asStateFlow()
 
+    /** True when any page of the open document has at least one form field. */
+    suspend fun documentHasFormFields(): Boolean = withContext(Dispatchers.IO) {
+        renderer.withExclusiveDocument { handle ->
+            if (handle == 0L) false
+            else anyPageHasItems(renderer.pageCount) { page ->
+                NativePdfBridge.nativeGetFormFields(handle, page).size
+            }
+        }
+    }
+
     /** Load form fields for the current page. Call after document opens and on page change. */
     private fun loadFormFields() {
         viewModelScope.launch {

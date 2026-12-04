@@ -399,15 +399,14 @@ fun PDFReaderScreen(
         viewModel.openDocument(documentPath)
     }
 
-    // "Fill form" shortcut: once the first page is up, tell the user if there is nothing to fill.
+    // "Fill form" shortcut: scan every page and tell the user if there is nothing to fill.
     // Fields are tapped directly on the page, so no extra form UI needs opening.
     val formSnackbarHostState = remember { SnackbarHostState() }
     val noFieldsMessage = stringResource(R.string.fill_form_no_fields)
     androidx.compose.runtime.LaunchedEffect(openForms, documentPath) {
         if (openForms) {
-            viewModel.pageBitmap.first { it != null }
-            kotlinx.coroutines.delay(600) // form fields load right after the first render
-            if (!viewModel.hasFormFields.value) {
+            viewModel.pageBitmap.first { it != null } // document is open once a page is rendered
+            if (!viewModel.documentHasFormFields()) {
                 formSnackbarHostState.showSnackbar(noFieldsMessage)
             }
         }

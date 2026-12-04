@@ -17,7 +17,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class)
+// Tall screen so the lazy grid composes every tile and the badge count is exact.
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w360dp-h4000dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ToolsScreenWave1Test {
 
@@ -73,11 +74,10 @@ class ToolsScreenWave1Test {
     @Test
     fun newBadgeShownOnWave1Tools() {
         setScreen()
-        scrollToTile("Redact")
-        // One "New" badge per Wave 1 tool while WAVE1_NEW_UNTIL is in the future.
+        // Exactly one "New" badge per Wave 1 tool (7) while WAVE1_NEW_UNTIL is in the future.
         val count = composeRule.onAllNodesWithText("New", useUnmergedTree = true)
             .fetchSemanticsNodes().size
-        assert(count >= 1) { "expected at least one New badge, saw $count" }
+        assertEquals(7, count)
     }
 
     @Test

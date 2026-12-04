@@ -401,7 +401,7 @@ class MainActivity : FragmentActivity() {
                         }
                     } else {
                         android.widget.Toast.makeText(
-                            this@MainActivity, "Couldn't open that file", android.widget.Toast.LENGTH_SHORT
+                            this@MainActivity, getString(com.pdfallrounder.app.R.string.tool_open_file_failed), android.widget.Toast.LENGTH_SHORT
                         ).show()
                     }
                 }

@@ -189,10 +189,15 @@ as an update to that same listing (versionCode 8+), first to closed testing.
 - Add the eight entries under the existing categories: Redact (Security), Flatten (Edit),
   Crop (Organize), Remove blank pages (Organize), Edit bookmarks (Edit), Fill form (Edit),
   Add image (Edit); Split modes live inside Split. A "New" badge on Wave 1 tools for 30 days.
-- **Conflict to resolve before building:** the working tree has uncommitted, unreviewed changes
-  to `ToolsScreen.kt`, `MainActivity.kt`, `strings.xml` and a new `PdfPipelineScreen.kt`
-  (category tabs + a "PDF Pipeline" tool). Wave 1 builds on top of that redesign only after the
-  owner says whether it stays.
+- Builds on the owner's Tools-screen redesign (category tabs via `ToolCategory`: All, Organize,
+  Convert, Edit & Sign, Optimize & Security, AI & Utilities; each `ToolItem` has title,
+  description, category, icon, color) and the owner's new "PDF Pipeline" tool
+  (`PdfPipelineScreen.kt`). Confirmed by the owner on 2026-12-04 to stay. That work must be
+  committed (by the owner, or by me on their say-so) before Wave 1 code starts, so Wave 1's
+  changes stay reviewable on their own.
+- Category mapping: Redact → Optimize & Security; Flatten, Edit bookmarks, Fill form,
+  Add image → Edit & Sign; Crop, Remove blank pages → Organize.
+- Adding Wave 1 tools as steps inside the PDF Pipeline is out of scope for Wave 1.
 
 ### Strings and languages
 

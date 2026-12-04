@@ -33,6 +33,7 @@ class ToolsScreenWave1Test {
         onOpenRedact: () -> Unit = {},
         onOpenFillForm: () -> Unit = {},
         onOpenAddImage: () -> Unit = {},
+        nowMillis: Long = WAVE1_NEW_UNTIL - 1,
     ) {
         composeRule.setContent {
             ToolsScreen(
@@ -55,6 +56,7 @@ class ToolsScreenWave1Test {
                 onOpenEditBookmarks = {},
                 onOpenFillForm = onOpenFillForm,
                 onOpenAddImage = onOpenAddImage,
+                nowMillis = nowMillis,
             )
         }
     }
@@ -74,7 +76,7 @@ class ToolsScreenWave1Test {
     @Test
     fun newBadgeShownOnWave1Tools() {
         setScreen()
-        // Exactly one "New" badge per Wave 1 tool (7) while WAVE1_NEW_UNTIL is in the future.
+        // Exactly one "New" badge per Wave 1 tool (7) before WAVE1_NEW_UNTIL (time is injected so the test never ages out).
         val count = composeRule.onAllNodesWithText("New", useUnmergedTree = true)
             .fetchSemanticsNodes().size
         assertEquals(7, count)

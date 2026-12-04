@@ -24,8 +24,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Wave 1 tools show a "New" badge until this epoch-millis; Task 12 sets the real date. */
-const val WAVE1_NEW_UNTIL: Long = Long.MAX_VALUE
+/** Wave 1 tools show a "New" badge until this epoch-millis: 2027-01-04T00:00:00Z (release 2026-12-05 + 30 days). */
+const val WAVE1_NEW_UNTIL: Long = 1799020800000L
 
 data class ToolItem(
     val title: String,
@@ -69,7 +69,8 @@ fun ToolsScreen(
     onOpenRemoveBlank: () -> Unit = {},
     onOpenEditBookmarks: () -> Unit = {},
     onOpenFillForm: () -> Unit = {},
-    onOpenAddImage: () -> Unit = {}
+    onOpenAddImage: () -> Unit = {},
+    nowMillis: Long = System.currentTimeMillis()
 ) {
     // Only SHIPPED tools are shown. Unbuilt tiles (Word/PPT conversion, PDF to
     // image, ID card, image to text, edit text, annotate, compress, watermark,
@@ -150,15 +151,15 @@ fun ToolsScreen(
         ) {
             // ── Convert Section ──
             item(span = { GridItemSpan(4) }) { SectionHeader(stringResource(R.string.convert)) }
-            items(convertTools) { tool -> ToolGridItem(tool) }
+            items(convertTools) { tool -> ToolGridItem(tool, nowMillis) }
 
             // ── Edit Section ──
             item(span = { GridItemSpan(4) }) { SectionHeader(stringResource(R.string.edit)) }
-            items(editTools) { tool -> ToolGridItem(tool) }
+            items(editTools) { tool -> ToolGridItem(tool, nowMillis) }
 
             // ── Manage Section ──
             item(span = { GridItemSpan(4) }) { SectionHeader(stringResource(R.string.manage)) }
-            items(manageTools) { tool -> ToolGridItem(tool) }
+            items(manageTools) { tool -> ToolGridItem(tool, nowMillis) }
 
             // ── Feedback Banner ──
             item(span = { GridItemSpan(4) }) {
@@ -195,7 +196,7 @@ private fun SectionHeader(title: String) {
 }
 
 @Composable
-private fun ToolGridItem(tool: ToolItem) {
+private fun ToolGridItem(tool: ToolItem, nowMillis: Long) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.clickable(onClick = tool.onClick)
@@ -219,7 +220,7 @@ private fun ToolGridItem(tool: ToolItem) {
                     Text(stringResource(R.string.ad_badge), fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
                 }
             }
-            if (tool.isNew && System.currentTimeMillis() < WAVE1_NEW_UNTIL) {
+            if (tool.isNew && nowMillis < WAVE1_NEW_UNTIL) {
                 Surface(
                     modifier = Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp),
                     color = Color(0xFFE53935),

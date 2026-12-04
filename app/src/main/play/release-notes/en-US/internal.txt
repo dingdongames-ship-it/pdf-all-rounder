@@ -1,1 +1,1 @@
-Faster, more reliable PDF library and reader. You can now open files without granting full storage access. Fixes a scanner crash on some devices and improves the home-screen widget in dark mode.
+New tools: Redact (permanently remove private text and images), Flatten forms, Crop pages, Remove blank pages, Edit bookmarks, and Split by page count or file size. Plus quick shortcuts to Fill form and Add image.

@@ -25,7 +25,7 @@ class ToolContext(
     val tempDir: File,
     val reportProgress: (Float) -> Unit,
     val ensureActive: () -> Unit,
-    val outputDir: File = tempDir,
+    val outputDir: File,
 )
 
 data class ToolResult(val outputs: List<File>, val pageCount: Int, val summary: String? = null)

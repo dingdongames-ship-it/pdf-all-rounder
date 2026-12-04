@@ -9,6 +9,7 @@ import com.pdfallrounder.app.R
 import com.pdfallrounder.app.data.tools.PdfTool
 import com.pdfallrounder.app.data.tools.StagedInput
 import com.pdfallrounder.app.data.tools.ToolContext
+import com.pdfallrounder.app.data.tools.ToolOutputWriter
 import com.pdfallrounder.app.data.tools.ToolResult
 import com.pdfallrounder.app.data.tools.ToolUserException
 import kotlinx.coroutines.CancellationException
@@ -142,5 +143,83 @@ class ToolRunnerViewModelTest {
         testScheduler.advanceUntilIdle()
 
         assertTrue(observedCancellation)
+    }
+
+    @Test
+    fun onClearedStopsBlockingToolWithinOnePage() = runTest {
+        val store = ViewModelStore()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val outDir = tmp.newFolder()
+        val vm = ViewModelProvider(store, object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                ToolRunnerViewModel(app, outDir, dispatcher) as T
+        })[ToolRunnerViewModel::class.java]
+        var processed = 0
+
+        vm.start(PdfTool<Unit> { _, _, ctx ->
+            for (page in 1..10) {
+                ctx.ensureActive()
+                processed++
+                if (page == 3) store.clear()
+            }
+            ToolResult(emptyList(), 10)
+        }, input, Unit)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(3, processed)
+    }
+
+    private fun writeTwoOutputs(ctx: ToolContext) {
+        for (n in 1..2) {
+            ToolOutputWriter.writeAtomically(File(ctx.outputDir, "out$n.pdf")) { it.writeText("x") }
+        }
+    }
+
+    @Test
+    fun cancelDeletesFinishedOutputsFromThisRun() = runTest {
+        val outDir = tmp.newFolder()
+        val keep = File(outDir, "existing.pdf").apply { writeText("keep") }
+        lateinit var vm: ToolRunnerViewModel
+        vm = ToolRunnerViewModel(app, outDir, StandardTestDispatcher(testScheduler))
+
+        vm.start(PdfTool<Unit> { _, _, ctx ->
+            writeTwoOutputs(ctx)
+            vm.cancel()
+            ctx.ensureActive()
+            ToolResult(emptyList(), 2)
+        }, input, Unit)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(ToolState.Idle, vm.state.value)
+        assertEquals(listOf(keep.name), outDir.list()!!.toList())
+    }
+
+    @Test
+    fun failureDeletesFinishedOutputsFromThisRun() = runTest {
+        val outDir = tmp.newFolder()
+        val vm = ToolRunnerViewModel(app, outDir, StandardTestDispatcher(testScheduler))
+
+        vm.start(PdfTool<Unit> { _, _, ctx ->
+            writeTwoOutputs(ctx)
+            throw IllegalStateException("boom")
+        }, input, Unit)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(ToolState.Failed(R.string.tool_error_generic), vm.state.value)
+        assertEquals(0, outDir.listFiles()!!.size)
+    }
+
+    @Test
+    fun unusableOutputDirFailsWithStorageError() = runTest {
+        val blocker = tmp.newFile("blocker")
+        val vm = ToolRunnerViewModel(app, File(blocker, "sub"), StandardTestDispatcher(testScheduler))
+        var ran = false
+
+        vm.start(PdfTool<Unit> { _, _, _ -> ran = true; ToolResult(emptyList(), 0) }, input, Unit)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(ToolState.Failed(R.string.tool_error_storage), vm.state.value)
+        assertFalse(ran)
     }
 }

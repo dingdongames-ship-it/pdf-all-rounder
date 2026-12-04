@@ -2,10 +2,6 @@ package com.pdfallrounder.app.data.tools
 
 import java.io.File
 import java.io.IOException
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.FileSystemException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 object ToolOutputWriter {
 
@@ -34,16 +30,25 @@ object ToolOutputWriter {
         val tmp = File(target.parentFile, target.name + ".tmp")
         try {
             val result = write(tmp)
-            try {
-                Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            }
+            moveInto(tmp, target)
             return result
         } catch (t: Throwable) {
             tmp.delete()
-            if (t is FileSystemException) throw IOException(t.message, t)
             throw t
         }
+    }
+
+    /** API 24 safe: no java.nio.file. Rename, else replace-then-rename, else copy. */
+    private fun moveInto(tmp: File, target: File) {
+        if (tmp.renameTo(target)) return
+        if (target.exists() && !target.delete()) throw IOException("Cannot replace ${target.name}")
+        if (tmp.renameTo(target)) return
+        try {
+            tmp.copyTo(target, overwrite = true)
+        } catch (e: Exception) {
+            target.delete()
+            throw if (e is IOException) e else IOException(e.message, e)
+        }
+        tmp.delete()
     }
 }

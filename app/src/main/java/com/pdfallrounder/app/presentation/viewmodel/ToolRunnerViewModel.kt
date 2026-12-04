@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -44,7 +45,7 @@ open class ToolRunnerViewModel(
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
             "PDF All Rounder",
         ),
-        Dispatchers.Default,
+        Dispatchers.IO,
     )
 
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -68,16 +69,25 @@ open class ToolRunnerViewModel(
 
     private suspend fun <O> execute(tool: PdfTool<O>, input: StagedInput, options: O) {
         val tempDir = File(getApplication<Application>().cacheDir, "tool-tmp/${UUID.randomUUID()}")
+        val runJob = currentCoroutineContext()[Job]
+        var existingOutputs: Set<String> = emptySet()
+        var succeeded = false
         try {
             tempDir.mkdirs()
-            outputDir.mkdirs()
+            if (!outputDir.isDirectory && !outputDir.mkdirs() && !outputDir.isDirectory) {
+                throw IOException("Cannot create output directory")
+            }
+            existingOutputs = outputDir.list()?.toSet().orEmpty()
             val ctx = ToolContext(
                 tempDir = tempDir,
                 reportProgress = { p -> _state.value = ToolState.Running(p, null) },
-                ensureActive = { if (cancelRequested) throw ToolCancelledException() },
+                ensureActive = {
+                    if (cancelRequested || runJob?.isActive == false) throw ToolCancelledException()
+                },
                 outputDir = outputDir,
             )
             _state.value = ToolState.Done(tool.run(input, options, ctx))
+            succeeded = true
         } catch (e: ToolCancelledException) {
             _state.value = ToolState.Idle
         } catch (e: CancellationException) {
@@ -91,10 +101,15 @@ open class ToolRunnerViewModel(
             _state.value = ToolState.Failed(R.string.tool_error_generic)
         } finally {
             tempDir.deleteRecursively()
+            if (!succeeded) {
+                // A cancelled or failed run leaves nothing behind in the output folder.
+                outputDir.listFiles()?.filter { it.name !in existingOutputs }?.forEach { it.delete() }
+            }
         }
     }
 
     override fun onCleared() {
+        cancelRequested = true
         scope.cancel()
         ToolInputStager(getApplication()).clear()
     }

@@ -216,5 +216,15 @@ private fun displayNameOf(context: Context, uri: Uri): String {
             if (c.moveToFirst()) c.getString(0) else null
         }
     }.getOrNull()
-    return fromProvider ?: uri.lastPathSegment ?: "document.pdf"
+    return safeFileName(fromProvider ?: uri.lastPathSegment ?: "")
+}
+
+/**
+ * [name] usable as a file name in the output folder: path separators, characters Android or a
+ * FAT/exFAT card reject, and control characters become "_". A document URI's last segment can be
+ * "primary:Download/report.pdf". A blank name becomes "document.pdf".
+ */
+internal fun safeFileName(name: String): String {
+    val cleaned = name.trim().map { c -> if (c < ' ' || c in "/\\:*?\"<>|") '_' else c }.joinToString("")
+    return cleaned.ifBlank { "document.pdf" }
 }

@@ -49,14 +49,13 @@ import com.pdfallrounder.app.data.tools.openRenderer
 import com.pdfallrounder.app.presentation.ui.reader.PDFRenderer
 import com.pdfallrounder.app.presentation.ui.tools.common.BoxEditor
 import com.pdfallrounder.app.presentation.ui.tools.common.ToolScreen
+import com.pdfallrounder.app.presentation.ui.tools.common.previewSize
 import com.pdfallrounder.app.presentation.viewmodel.ToolRunnerViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-
-private const val PREVIEW_WIDTH_PX = 1000
 
 @Composable
 fun CropPagesScreen(
@@ -104,8 +103,9 @@ private fun CropContent(input: StagedInput, onOpenFailed: (Int) -> Unit, onStart
         // getPageSize is the displayed (rotation-applied) size, so the preview matches the screen.
         val (w, h) = renderer.getPageSize(pageIndex)
         if (w > 0 && h > 0) {
-            val height = (PREVIEW_WIDTH_PX * h.toFloat() / w).toInt().coerceAtLeast(1)
-            preview = renderer.renderPage(pageIndex, PREVIEW_WIDTH_PX, height)?.asImageBitmap()
+            // Longest side capped, so a very tall page can't ask for a huge bitmap.
+            val (pw, ph) = previewSize(w, h)
+            preview = renderer.renderPage(pageIndex, pw, ph)?.asImageBitmap()
         }
     }
 

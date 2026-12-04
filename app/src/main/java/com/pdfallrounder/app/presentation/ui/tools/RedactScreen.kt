@@ -58,15 +58,13 @@ import com.pdfallrounder.app.data.tools.openRenderer
 import com.pdfallrounder.app.presentation.ui.reader.PDFRenderer
 import com.pdfallrounder.app.presentation.ui.tools.common.BoxEditor
 import com.pdfallrounder.app.presentation.ui.tools.common.ToolScreen
+import com.pdfallrounder.app.presentation.ui.tools.common.previewSize
 import com.pdfallrounder.app.presentation.viewmodel.ToolRunnerViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-
-/** Longest side of the on-screen page preview; only the current page is rendered. */
-private const val PREVIEW_MAX_SIDE_PX = 1080
 
 @Composable
 fun RedactScreen(
@@ -145,9 +143,7 @@ private fun RedactContent(
         // getPageSize is the displayed (rotation-applied) size, so boxes are drawn on what the user sees.
         val (w, h) = renderer.getPageSize(pageIndex)
         if (w > 0 && h > 0) {
-            val scale = PREVIEW_MAX_SIDE_PX.toFloat() / maxOf(w, h)
-            val pw = (w * scale).toInt().coerceAtLeast(1)
-            val ph = (h * scale).toInt().coerceAtLeast(1)
+            val (pw, ph) = previewSize(w, h)
             preview = renderer.renderPage(pageIndex, pw, ph)?.asImageBitmap()
         }
     }

@@ -134,6 +134,19 @@ class MergeSplitViewModelTest {
         )
         assertTrue(vm.uiState.value.splitSucceeded)
         assertEquals(3, vm.uiState.value.splitOutputs.size)
+        assertEquals(SplitMessage(com.pdfallrounder.app.R.string.split_done_files, listOf(3)), vm.uiState.value.splitMessage)
+    }
+
+    @Test
+    fun `splitByMode without a source reports a resource message`() = runTest(testDispatcher) {
+        val vm = vm(FakeRepo(LongArray(1)))
+        vm.setSplitMode(SplitMode.EVERY_N_PAGES)
+        vm.splitByMode(tmp.root.absolutePath)
+        advanceUntilIdle()
+        assertEquals(
+            SplitMessage(com.pdfallrounder.app.R.string.split_select_source_first),
+            vm.uiState.value.splitMessage
+        )
     }
 
     @Test

@@ -547,7 +547,10 @@ private fun SplitTab(
         }
 
         // Result message
-        if (state.splitResult.isNotBlank()) {
+        val resultText = state.splitMessage
+            ?.let { stringResource(it.resId, *it.args.toTypedArray()) }
+            ?: state.splitResult
+        if (resultText.isNotBlank()) {
             Spacer(Modifier.height(12.dp))
             Surface(
                 color = if (state.splitSucceeded) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
@@ -555,7 +558,7 @@ private fun SplitTab(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = state.splitResult,
+                    text = resultText,
                     style = MaterialTheme.typography.bodySmall,
                     color = if (state.splitSucceeded) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.padding(12.dp)

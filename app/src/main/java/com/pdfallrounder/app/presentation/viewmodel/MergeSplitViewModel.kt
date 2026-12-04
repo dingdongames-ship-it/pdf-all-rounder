@@ -5,7 +5,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.annotation.StringRes
 import com.pdfallrounder.app.PDFAllRounderApp
+import com.pdfallrounder.app.R
 import com.pdfallrounder.app.data.document.SafePath
 import com.pdfallrounder.app.data.repository.DocumentRepositoryImpl
 import com.pdfallrounder.app.data.repository.IDocumentRepository
@@ -30,6 +32,8 @@ enum class MergeSplitTab { MERGE, SPLIT }
 
 enum class SplitMode { RANGES, EVERY_N_PAGES, MAX_SIZE }
 
+data class SplitMessage(@StringRes val resId: Int, val args: List<Any> = emptyList())
+
 data class PageRange(val startPage: Int, val endPage: Int) {
     /** Human-readable label: "Page 1" for single page, "Pages 1-3" for range. */
     val label: String
@@ -53,6 +57,8 @@ data class MergeSplitUiState(
     val splitOutputs: List<SplitOutput> = emptyList(),
     val isSplitting: Boolean = false,
     val splitResult: String = "",
+    /** Message for the new split modes, resolved to a string resource by the UI. */
+    val splitMessage: SplitMessage? = null,
     val splitSucceeded: Boolean = false,
     val splitMode: SplitMode = SplitMode.RANGES,
     val pagesPerPart: Int = 1,
@@ -227,14 +233,14 @@ class MergeSplitViewModel(
         val state = _uiState.value
         val srcPath = state.splitSourcePath
         if (srcPath.isBlank() || outputDir.isBlank() || state.splitSourcePageCount < 1) {
-            _uiState.value = state.copy(splitResult = "Select a source document and set output paths")
+            _uiState.value = state.copy(splitMessage = SplitMessage(R.string.split_select_source_first))
             return
         }
         if (state.splitMode == SplitMode.RANGES) return
 
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
-                isSplitting = true, splitResult = "", splitSucceeded = false, splitOversizedPages = emptyList()
+                isSplitting = true, splitResult = "", splitMessage = null, splitSucceeded = false, splitOversizedPages = emptyList()
             )
             try {
                 val displayName = File(srcPath).name
@@ -254,19 +260,19 @@ class MergeSplitViewModel(
                             splitSucceeded = true,
                             splitOutputs = outputs,
                             splitOversizedPages = oversized,
-                            splitResult = "Split into ${outputs.size} files"
+                            splitMessage = SplitMessage(R.string.split_done_files, listOf(outputs.size))
                         )
                     }
                     .onFailure { e ->
                         _uiState.value = _uiState.value.copy(
                             isSplitting = false,
-                            splitResult = "Split failed: ${e.localizedMessage}"
+                            splitMessage = SplitMessage(R.string.split_failed, listOf(e.localizedMessage ?: ""))
                         )
                     }
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isSplitting = false,
-                    splitResult = "Split failed: ${e.localizedMessage}"
+                    splitMessage = SplitMessage(R.string.split_failed, listOf(e.localizedMessage ?: ""))
                 )
             }
         }
@@ -329,7 +335,7 @@ class MergeSplitViewModel(
         }
 
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isSplitting = true, splitResult = "")
+            _uiState.value = _uiState.value.copy(isSplitting = true, splitResult = "", splitMessage = null)
             
             val ranges = state.splitOutputs.map { (it.range.startPage..it.range.endPage).toList().toIntArray() }
             val paths = state.splitOutputs.map { it.outputPath }

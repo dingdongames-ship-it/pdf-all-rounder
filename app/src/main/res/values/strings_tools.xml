@@ -28,6 +28,9 @@
     <string name="blank_none_found">No blank pages found.</string>
     <string name="blank_cannot_remove_all">A PDF must keep at least one page.</string>
     <string name="blank_sensitivity">Sensitivity</string>
+    <string name="split_select_source_first">Select a source document and set output paths</string>
+    <string name="split_done_files">Split into %1$d files</string>
+    <string name="split_failed">Split failed: %1$s</string>
     <string name="split_mode_ranges">Page ranges</string>
     <string name="split_mode_every_n">Every N pages</string>
     <string name="split_mode_size">Max file size</string>

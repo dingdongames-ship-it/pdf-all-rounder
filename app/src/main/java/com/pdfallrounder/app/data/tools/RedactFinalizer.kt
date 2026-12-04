@@ -20,6 +20,8 @@ import java.util.IdentityHashMap
  * - References that still lead to a replaced page or to one of its annotations (a link destination
  *   on another page, a reply comment's /IRT, a radio group's /Kids) are cut, so those objects are
  *   unreachable too.
+ * - /Parent, /Prev and /First entries inside kept pages, which PDFium copies with stale object
+ *   numbers, are removed (see [scrubStaleLinks]).
  * - The document Info dictionary and the catalog's XMP /Metadata are removed.
  * Requires PDFBoxResourceLoader.init to have run.
  */
@@ -37,6 +39,7 @@ object RedactFinalizer {
     /** Writes [input] to [output] with [outline] (if any), no metadata and no detached objects, then verifies it. */
     fun finish(input: File, output: File, outline: List<OutlineEntry>) {
         PDDocument.load(input).use { doc ->
+            scrubStaleLinks(doc)
             if (outline.isNotEmpty()) OutlineWriter.applyOutline(doc, outline)
             stripMetadata(doc)
             dropDetached(doc)
@@ -44,6 +47,70 @@ object RedactFinalizer {
             doc.save(output)
         }
         verify(output)
+    }
+
+    private val PREV = COSName.getPDFName("Prev")
+    private val FIRST = COSName.getPDFName("First")
+    private val POPUP_KEY = COSName.getPDFName("Popup")
+    private val IRT = COSName.getPDFName("IRT")
+
+    /**
+     * PDFium's page import (CPDF_PageOrganizer::UpdateReference) copies /Parent, /Prev and /First
+     * inside every nested dictionary with the SOURCE object number unchanged. In the new document
+     * that number can name any object, including a content stream or image of a replaced page that
+     * PDFium still writes. So, from each page (never its own /Parent, never into the page tree or
+     * other pages), every /Parent, /Prev and /First is removed, except a Popup's /Parent that is an
+     * annotation of the same page. /Popup and /IRT are kept only if they lead to an annotation of
+     * the same page. The output has no /AcroForm, so a widget's /Parent always goes.
+     * @return the number of entries removed.
+     */
+    internal fun scrubStaleLinks(doc: PDDocument): Int {
+        val pages = identitySet()
+        for (page in doc.pages) pages.add(page.cosObject)
+        var cut = 0
+        for (page in doc.pages) {
+            val pageDict = page.cosObject
+            val annots = identitySet()
+            (pageDict.getDictionaryObject(COSName.ANNOTS) as? COSArray)?.let { list ->
+                for (i in 0 until list.size()) (resolve(list.get(i)) as? COSDictionary)?.let { annots.add(it) }
+            }
+            fun leadsToOwnAnnot(d: COSDictionary, key: COSName) = resolve(d.getItem(key)).let { it is COSDictionary && it in annots }
+
+            val visited = identitySet()
+            visited.add(pageDict)
+            val stack = ArrayDeque<COSBase>()
+            for (key in pageDict.keySet().toList()) {
+                if (key != COSName.PARENT) resolve(pageDict.getItem(key))?.let { stack.add(it) }
+            }
+            while (stack.isNotEmpty()) {
+                val node = stack.removeLast()
+                if (!visited.add(node)) continue
+                when (node) {
+                    is COSDictionary -> {
+                        // Other pages are scrubbed in their own turn; the page tree is left alone.
+                        if (node in pages || node.getCOSName(COSName.TYPE) == COSName.PAGES) continue
+                        for (key in node.keySet().toList()) {
+                            val keep = when (key) {
+                                COSName.PARENT -> node in annots &&
+                                    node.getCOSName(COSName.SUBTYPE)?.name == "Popup" &&
+                                    leadsToOwnAnnot(node, COSName.PARENT)
+                                PREV, FIRST -> false
+                                POPUP_KEY, IRT -> leadsToOwnAnnot(node, key)
+                                else -> true
+                            }
+                            if (!keep) {
+                                node.removeItem(key)
+                                cut++
+                            } else {
+                                resolve(node.getItem(key))?.let { stack.add(it) }
+                            }
+                        }
+                    }
+                    is COSArray -> for (i in 0 until node.size()) resolve(node.get(i))?.let { stack.add(it) }
+                }
+            }
+        }
+        return cut
     }
 
     /** Never call doc.documentInformation here: pdfbox creates an Info dictionary on read. */

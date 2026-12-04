@@ -46,6 +46,96 @@ class RedactFinalizerTest {
 
     private fun rawContains(f: File, s: String) = String(f.readBytes(), Charsets.ISO_8859_1).contains(s)
 
+    /** Raw bytes plus every stream inflated. */
+    private fun deepText(f: File): String {
+        val data = f.readBytes()
+        val raw = String(data, Charsets.ISO_8859_1)
+        val sb = StringBuilder(raw)
+        var i = 0
+        while (true) {
+            i = raw.indexOf("stream", i)
+            if (i < 0) break
+            if (i >= 3 && raw.startsWith("end", i - 3)) { i += 6; continue }
+            var s = i + 6
+            if (s < raw.length && raw[s] == '\r') s++
+            if (s < raw.length && raw[s] == '\n') s++
+            val e = raw.indexOf("endstream", s)
+            if (e < 0) break
+            try {
+                val inf = java.util.zip.Inflater()
+                inf.setInput(data, s, e - s)
+                val buf = ByteArray(8192)
+                val bo = java.io.ByteArrayOutputStream()
+                while (!inf.finished()) {
+                    val k = inf.inflate(buf)
+                    if (k == 0 && (inf.needsInput() || inf.needsDictionary())) break
+                    bo.write(buf, 0, k)
+                }
+                inf.end()
+                sb.append(' ').append(String(bo.toByteArray(), Charsets.ISO_8859_1))
+            } catch (_: java.util.zip.DataFormatException) {
+            }
+            i = e + 9
+        }
+        return sb.toString()
+    }
+
+    private fun flateStream(doc: PDDocument, text: String) =
+        PDStream(doc, java.io.ByteArrayInputStream(text.toByteArray()), COSName.FLATE_DECODE).cosObject
+
+    private fun annot(subtype: String) = COSDictionary().apply {
+        setItem(COSName.TYPE, COSName.ANNOT)
+        setItem(COSName.SUBTYPE, COSName.getPDFName(subtype))
+        setItem(COSName.RECT, COSArray().apply { repeat(4) { add(com.tom_roush.pdfbox.cos.COSInteger.get(10)) } })
+    }
+
+    /**
+     * PDFium copies /Parent, /Prev and /First with stale object numbers that can name a stream of
+     * a replaced page. Simulated here by pointing them at bare streams holding secret text.
+     */
+    @Test fun staleParentPrevFirstAreDroppedButOwnPopupIsKept() {
+        val input = tmp.newFile()
+        PDDocument().use { doc ->
+            val page = PDPage()
+            page.setContents(PDStream(doc, java.io.ByteArrayInputStream("BT (PUBLIC-STREAM) Tj ET".toByteArray()), COSName.FLATE_DECODE))
+            doc.addPage(page)
+            val note = annot("Text")
+            val popup = annot("Popup").apply { setItem(COSName.PARENT, note) }
+            note.setItem(COSName.getPDFName("Popup"), popup)
+            val strayPopup = annot("Popup").apply { setItem(COSName.PARENT, flateStream(doc, "SECRET-STREAM")) }
+            val widget = annot("Widget").apply { setItem(COSName.PARENT, flateStream(doc, "SECRET-WIDGET")) }
+            val reply = annot("Text").apply { setItem(COSName.getPDFName("IRT"), flateStream(doc, "SECRET-IRT")) }
+            val nested = COSDictionary().apply {
+                setItem(COSName.getPDFName("Prev"), flateStream(doc, "SECRET-PREV"))
+                setItem(COSName.getPDFName("First"), flateStream(doc, "SECRET-FIRST"))
+            }
+            note.setItem(COSName.getPDFName("Extra"), nested)
+            page.cosObject.setItem(COSName.ANNOTS, COSArray().apply { add(note); add(popup); add(strayPopup); add(widget); add(reply) })
+            doc.save(input)
+        }
+        val before = deepText(input)
+        listOf("SECRET-STREAM", "SECRET-WIDGET", "SECRET-IRT", "SECRET-PREV", "SECRET-FIRST").forEach {
+            assertTrue(it, before.contains(it))
+        }
+
+        val out = finish(input)
+
+        val after = deepText(out)
+        assertTrue(after.contains("PUBLIC-STREAM")) // positive control: compressed text is searched
+        listOf("SECRET-STREAM", "SECRET-WIDGET", "SECRET-IRT", "SECRET-PREV", "SECRET-FIRST").forEach {
+            assertFalse(it, after.contains(it))
+        }
+        PDDocument.load(out).use { doc ->
+            val annots = doc.getPage(0).cosObject.getDictionaryObject(COSName.ANNOTS) as COSArray
+            assertEquals(5, annots.size())
+            val note = annots.getObject(0) as COSDictionary
+            val popup = annots.getObject(1) as COSDictionary
+            assertTrue(popup.getDictionaryObject(COSName.PARENT) === note)
+            assertTrue(note.getDictionaryObject(COSName.getPDFName("Popup")) === popup)
+            assertEquals(1, doc.numberOfPages) // the page tree is intact
+        }
+    }
+
     private fun finish(input: File, outline: List<OutlineEntry> = emptyList()): File {
         val out = tmp.newFile()
         RedactFinalizer.finish(input, out, outline)

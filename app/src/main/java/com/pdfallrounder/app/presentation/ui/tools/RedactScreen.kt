@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pdfallrounder.app.R
+import com.pdfallrounder.app.core.nativebridge.NativePdfBridge
 import com.pdfallrounder.app.data.tools.PdfPasswordProbe
 import com.pdfallrounder.app.data.tools.PdfTool
 import com.pdfallrounder.app.data.tools.RedactOptions
@@ -153,7 +154,16 @@ private fun RedactContent(
         } else {
             renderer.open(input.file.absolutePath)
         }
-        if (opened.isSuccess) pageCount = renderer.pageCount
+        if (opened.isSuccess) {
+            // Burn comments, stamps and form field appearances into this in-memory copy so the
+            // preview shows everything the redacted pages will contain. This document is never saved.
+            withContext(Dispatchers.IO) {
+                renderer.withExclusiveDocument { doc ->
+                    for (i in 0 until renderer.pageCount) NativePdfBridge.nativeFlattenPage(doc, i)
+                }
+            }
+            pageCount = renderer.pageCount
+        }
     }
     DisposableEffect(renderer) {
         onDispose { CoroutineScope(Dispatchers.IO).launch { renderer.close() } }
@@ -252,7 +262,16 @@ private fun RedactContent(
         AlertDialog(
             onDismissRequest = { confirming = false },
             title = { Text(stringResource(R.string.redact_confirm_title)) },
-            text = { Text(stringResource(R.string.redact_confirm_body)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.redact_confirm_body))
+                    Text(
+                        stringResource(R.string.redact_confirm_bookmarks),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirming = false

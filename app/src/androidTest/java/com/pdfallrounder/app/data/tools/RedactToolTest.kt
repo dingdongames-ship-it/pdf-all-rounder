@@ -185,6 +185,172 @@ class RedactToolTest {
         assertFalse(text[2].contains("SECRET-2"))
     }
 
+    /**
+     * PDFium's import keeps /Parent with the source object number. Make a kept page's Popup carry
+     * the number that page 1's content stream gets in the copy, prove the collision, then check
+     * nothing of page 1 is reachable in the output.
+     */
+    @Test
+    fun stalePopupParentCollisionDoesNotLeak() {
+        val probe = pdfiumCopyWithoutPage1(RedactFixtures.popupDoc(dir, "popup1.pdf", "8 0 R"), "probe.pdf")
+        val n = objectBodies(probe).entries.single { it.value.contains("SECRET-1") }.key
+        val src = RedactFixtures.popupDoc(dir, "popup2.pdf", "$n 0 R")
+        val copy = objectBodies(pdfiumCopyWithoutPage1(src, "probe2.pdf"))
+        assertTrue(copy.values.any { it.contains("/Subtype/Popup") && it.contains("/Parent $n 0 R") })
+        assertTrue(copy.getValue(n).contains("SECRET-1"))
+
+        val out = runTool(src, mapOf(1 to listOf(secretBox))).outputs.single()
+
+        val text = searchableText(out)
+        assertTrue(text.contains("PUBLIC-0"))
+        assertFalse(text.contains("SECRET-1"))
+        assertFalse(text.contains("PUBLIC-1"))
+    }
+
+    @Test
+    fun imageOnRedactedPageIsGone() {
+        val src = RedactFixtures.extras(dir)
+        assertTrue(searchableText(src).contains("IMGPATTERN"))
+        val out = runTool(src, mapOf(0 to listOf(secretBox))).outputs.single()
+
+        val doc = open(out)
+        try {
+            val images = bridge.nativeExtractPageImages(doc, 0)
+            assertEquals(1, images.size)
+            assertFalse((images[0][1] as String).startsWith("4,4,"))
+        } finally {
+            bridge.nativeCloseDocument(doc)
+        }
+        assertFalse(searchableText(out).contains("IMGPATTERN"))
+        val bmp = render(out, 0)
+        try {
+            assertTrue(meanLuma(bmp, ViewBox(300f / 612, 242f / 792, 400f / 612, 342f / 792)) < 250) // still visible as pixels
+        } finally {
+            bmp.recycle()
+        }
+    }
+
+    @Test
+    fun formFieldValueIsGone() {
+        val src = RedactFixtures.extras(dir)
+        assertTrue(searchableText(src).contains("FIELD-SECRET"))
+        val out = runTool(src, mapOf(0 to listOf(secretBox))).outputs.single()
+
+        val text = searchableText(out)
+        assertFalse(text.contains("FIELD-SECRET"))
+        assertFalse(text.contains("/AcroForm"))
+        assertEquals("", pageTexts(out)[0].trim())
+        val bmp = render(out, 0)
+        try {
+            assertTrue(meanLuma(bmp, ViewBox(300f / 612, 462f / 792, 500f / 612, 492f / 792)) < 250) // burnt in
+        } finally {
+            bmp.recycle()
+        }
+    }
+
+    @Test
+    fun rotated180PageRedactsVisibleArea() {
+        redactsExtrasPage(1, ViewBox(0.6f, 0.85f, 0.95f, 0.95f), "SECRET-180", "600x800")
+    }
+
+    @Test
+    fun rotated270PageRedactsVisibleArea() {
+        redactsExtrasPage(2, ViewBox(0.05f, 0.6f, 0.2f, 0.95f), "SECRET-270", "800x600")
+    }
+
+    @Test
+    fun cropBoxOffsetBoxLandsWhereDrawn() {
+        val out = redactsExtrasPage(3, ViewBox(0.1f, 0.1f, 0.5f, 0.2f), "SECRET-c", "400x600")
+        val bmp = render(out, 3)
+        try {
+            assertTrue(meanLuma(bmp, ViewBox(0.12f, 0.79f, 0.42f, 0.84f)) < 250) // PUBLIC-c still visible
+            assertTrue(meanLuma(bmp, ViewBox(0.6f, 0.4f, 0.9f, 0.6f)) > 245) // outside the box untouched
+        } finally {
+            bmp.recycle()
+        }
+    }
+
+    private fun redactsExtrasPage(page: Int, box: ViewBox, secret: String, displayed: String): File {
+        val src = RedactFixtures.extras(dir)
+        val before = render(src, page)
+        try {
+            assertTrue(meanLuma(before, box) < 250) // the box really covers the text
+        } finally {
+            before.recycle()
+        }
+        val out = runTool(src, mapOf(page to listOf(box))).outputs.single()
+
+        assertEquals("", pageTexts(out)[page].trim())
+        assertFalse(searchableText(out).contains(secret))
+        val doc = open(out)
+        try {
+            assertEquals(0, bridge.nativeGetPageRotation(doc, page))
+            val p = bridge.nativeLoadPage(doc, page)
+            val packed = bridge.nativeGetPageSize(p)
+            bridge.nativeClosePage(p)
+            assertEquals(displayed, "${(packed shr 32).toInt()}x${(packed and 0xFFFF_FFFFL).toInt()}")
+        } finally {
+            bridge.nativeCloseDocument(doc)
+        }
+        val bmp = render(out, page)
+        try {
+            assertTrue(meanLuma(bmp, box) < 10)
+        } finally {
+            bmp.recycle()
+        }
+        return out
+    }
+
+    /** What the tool's PDFium step leaves for a 2-page file: all pages copied, page 1 deleted, saved. */
+    private fun pdfiumCopyWithoutPage1(src: File, name: String): File {
+        val doc = open(src)
+        try {
+            val out = bridge.nativeNewDocumentFromPages(doc, intArrayOf(0, 1))
+            assertNotEquals(0L, out)
+            try {
+                bridge.nativeDeletePage(out, 1)
+                val saved = File(dir, name)
+                assertTrue(bridge.nativeSaveCopy(out, saved.absolutePath))
+                return saved
+            } finally {
+                bridge.nativeCloseDocument(out)
+            }
+        } finally {
+            bridge.nativeCloseDocument(doc)
+        }
+    }
+
+    /** Object number -> object text, with its stream inflated when possible. */
+    private fun objectBodies(file: File): Map<Int, String> {
+        val data = file.readBytes()
+        val raw = String(data, Charsets.ISO_8859_1)
+        val result = HashMap<Int, String>()
+        for (m in Regex("(\\d+) 0 obj").findAll(raw)) {
+            val start = m.range.last + 1
+            val end = raw.indexOf("endobj", start)
+            if (end < 0) continue
+            var body = raw.substring(start, end)
+            val si = body.indexOf("stream")
+            if (si >= 0) {
+                var s = start + si + 6
+                if (raw[s] == '\r') s++
+                if (raw[s] == '\n') s++
+                val e = raw.indexOf("endstream", s)
+                try {
+                    val inf = java.util.zip.Inflater()
+                    inf.setInput(data, s, e - s)
+                    val buf = ByteArray(65536)
+                    val k = inf.inflate(buf)
+                    inf.end()
+                    if (k > 0) body += " " + String(buf, 0, k, Charsets.ISO_8859_1)
+                } catch (_: java.util.zip.DataFormatException) {
+                }
+            }
+            result[m.groupValues[1].toInt()] = body
+        }
+        return result
+    }
+
     private fun runTool(file: File, boxes: Map<Int, List<ViewBox>>): ToolResult = runBlocking {
         RedactTool.run(
             StagedInput(file, file.name, null),
@@ -337,6 +503,72 @@ internal object RedactFixtures {
             stream(text("r")),
         )
         return write(File(dir, "rotated.pdf"), objs, "")
+    }
+
+    /** Page 0 kept: Text note + Popup (/Parent = [popupParent]) + radio widget; page 1: "SECRET-1" + second widget. */
+    fun popupDoc(dir: File, name: String, popupParent: String): File {
+        val objs = listOf(
+            "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [11 0 R] >> >>",
+            "<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> " +
+                "/Contents 5 0 R /Annots [8 0 R 9 0 R 10 0 R] >>",
+            stream("BT /F1 24 Tf 72 700 Td (PUBLIC-0) Tj ET"),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> " +
+                "/Contents 7 0 R /Annots [12 0 R] >>",
+            stream(text("1")),
+            "<< /Type /Annot /Subtype /Text /Rect [400 700 420 720] /Contents (note) /P 4 0 R /Popup 9 0 R >>",
+            "<< /Type /Annot /Subtype /Popup /Rect [420 600 600 700] /Parent $popupParent /P 4 0 R >>",
+            "<< /Type /Annot /Subtype /Widget /FT /Btn /Rect [72 500 90 518] /Parent 11 0 R /P 4 0 R /AS /Off /F 4 " +
+                "/AP << /N << /On 13 0 R /Off 13 0 R >> >> >>",
+            "<< /FT /Btn /Ff 49152 /T (grp) /Kids [10 0 R 12 0 R] /V /Off >>",
+            "<< /Type /Annot /Subtype /Widget /FT /Btn /Rect [72 400 90 418] /Parent 11 0 R /P 6 0 R /AS /Off /F 4 " +
+                "/AP << /N << /On 13 0 R /Off 13 0 R >> >> >>",
+            "<< /Type /XObject /Subtype /Form /BBox [0 0 18 18] /Length 18 >>\nstream\n0 g 2 2 14 14 re S\nendstream",
+        )
+        return write(File(dir, name), objs, "")
+    }
+
+    /** 48 bytes of recognisable pixel data. */
+    val IMAGE_DATA: String = buildString {
+        append("IMGPATTERN-")
+        while (length < 48) append('A' + length % 26)
+    }
+
+    /**
+     * p0 (612x792): SECRET-0/PUBLIC-0, a 4x4 image drawn at 300..400 x 450..550 and a filled text
+     * field "FIELD-SECRET" with an appearance stream; p1 600x800 /Rotate 180 and p2 /Rotate 270 with
+     * SECRET-180 / SECRET-270; p3 612x792 with /CropBox [100 100 500 700], SECRET-c at (150, 600)
+     * and PUBLIC-c at (150, 200).
+     */
+    fun extras(dir: File): File {
+        val ap = "/Tx BMC BT /F1 12 Tf 2 10 Td (FIELD-SECRET) Tj ET EMC"
+        val c3 = "BT /F1 24 Tf 150 600 Td (SECRET-c) Tj ET BT /F1 24 Tf 150 200 Td (PUBLIC-c) Tj ET"
+        val objs = listOf(
+            "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [8 0 R] /DA (/F1 12 Tf 0 g) " +
+                "/DR << /Font << /F1 3 0 R >> >> >> >>",
+            "<< /Type /Pages /Kids [4 0 R 9 0 R 11 0 R 13 0 R] /Count 4 >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> " +
+                "/XObject << /Im1 7 0 R >> >> /Contents 5 0 R /Annots [8 0 R] >>",
+            stream(text("0") + " q 100 0 0 100 300 450 cm /Im1 Do Q"),
+            "<< /Type /XObject /Subtype /Form /BBox [0 0 200 30] /Resources << /Font << /F1 3 0 R >> >> " +
+                "/Length ${ap.length} >>\nstream\n$ap\nendstream",
+            "<< /Type /XObject /Subtype /Image /Width 4 /Height 4 /ColorSpace /DeviceRGB /BitsPerComponent 8 " +
+                "/Length 48 >>\nstream\n$IMAGE_DATA\nendstream",
+            "<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /V (FIELD-SECRET) /Rect [300 300 500 330] /F 4 " +
+                "/P 4 0 R /DA (/F1 12 Tf 0 g) /AP << /N 6 0 R >> >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Rotate 180 /Resources << /Font << /F1 3 0 R >> >> " +
+                "/Contents 10 0 R >>",
+            stream(text("180")),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Rotate 270 /Resources << /Font << /F1 3 0 R >> >> " +
+                "/Contents 12 0 R >>",
+            stream(text("270")),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /CropBox [100 100 500 700] " +
+                "/Resources << /Font << /F1 3 0 R >> >> /Contents 14 0 R >>",
+            stream(c3),
+        )
+        return write(File(dir, "extras.pdf"), objs, "")
     }
 
     private fun page(contents: Int, extra: String) =

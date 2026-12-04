@@ -67,6 +67,7 @@
     <string name="redact_apply">Redact %1$d areas</string>
     <string name="redact_confirm_title">Remove for good?</string>
     <string name="redact_confirm_body">Everything inside the boxes will be permanently removed. Pages with redactions become images, so their text can no longer be selected. The document\'s title and author info will be cleared.</string>
+    <string name="redact_confirm_bookmarks">Bookmark titles and web links on other pages are kept as they are.</string>
     <string name="redact_done_summary">%1$d pages redacted</string>
     <string name="redact_delete_selected">Delete selected box</string>
     <string name="redact_page_has_boxes">Page %1$d, has redactions</string>

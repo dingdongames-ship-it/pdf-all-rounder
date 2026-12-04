@@ -222,4 +222,40 @@ class ToolRunnerViewModelTest {
         assertEquals(ToolState.Failed(R.string.tool_error_storage), vm.state.value)
         assertFalse(ran)
     }
+
+    @Test
+    fun resetAfterDoneReturnsToIdleAndDeletesStagedInput() = runTest {
+        val outDir = tmp.newFolder()
+        val staged = tmp.newFile("staged.pdf").apply { writeText("pdf") }
+        val vm = ToolRunnerViewModel(app, outDir, StandardTestDispatcher(testScheduler))
+
+        vm.start(PdfTool<Unit> { _, _, _ -> ToolResult(emptyList(), 1) }, StagedInput(staged, "s.pdf", null), Unit)
+        testScheduler.advanceUntilIdle()
+        assertTrue(vm.state.value is ToolState.Done)
+
+        vm.reset()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(ToolState.Idle, vm.state.value)
+        assertFalse(staged.exists())
+    }
+
+    @Test
+    fun resetWhileRunningCancelsTheJob() = runTest {
+        val vm = ToolRunnerViewModel(app, tmp.newFolder(), StandardTestDispatcher(testScheduler))
+        var processed = 0
+
+        vm.start(PdfTool<Unit> { _, _, ctx ->
+            for (page in 1..10) {
+                ctx.ensureActive()
+                processed++
+                if (page == 2) vm.reset()
+            }
+            ToolResult(emptyList(), 10)
+        }, input, Unit)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(ToolState.Idle, vm.state.value)
+        assertEquals(2, processed)
+    }
 }

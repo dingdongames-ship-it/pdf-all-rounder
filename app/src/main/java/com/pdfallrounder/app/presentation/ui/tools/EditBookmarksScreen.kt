@@ -23,13 +23,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -42,17 +40,12 @@ import com.pdfallrounder.app.data.tools.EditBookmarksOptions
 import com.pdfallrounder.app.data.tools.EditBookmarksTool
 import com.pdfallrounder.app.data.tools.OutlineEntry
 import com.pdfallrounder.app.data.tools.OutlineTree
-import com.pdfallrounder.app.data.tools.PdfPasswordProbe
 import com.pdfallrounder.app.data.tools.StagedInput
-import com.pdfallrounder.app.data.tools.ToolInputStager
-import com.pdfallrounder.app.data.tools.ToolUserException
 import com.pdfallrounder.app.data.tools.readOutline
-import com.pdfallrounder.app.presentation.ui.tools.common.ToolScaffold
+import com.pdfallrounder.app.presentation.ui.tools.common.ToolScreen
 import com.pdfallrounder.app.presentation.viewmodel.ToolRunnerViewModel
-import com.pdfallrounder.app.presentation.viewmodel.ToolState
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -67,43 +60,15 @@ private sealed interface BookmarkDialog {
 fun EditBookmarksScreen(
     onBack: () -> Unit,
     onFinished: (File) -> Unit,
-    viewModel: ToolRunnerViewModel = viewModel(),
+    viewModel: ToolRunnerViewModel = viewModel(key = "tool-edit-bookmarks"),
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val state by viewModel.state.collectAsState()
-    var picked by remember { mutableStateOf<StagedInput?>(null) }
-    var needsPassword by remember { mutableStateOf(false) }
-
-    ToolScaffold(
+    ToolScreen(
         title = stringResource(R.string.tool_edit_bookmarks),
-        state = state,
+        viewModel = viewModel,
         onBack = onBack,
-        onPickedFile = { uri, name ->
-            scope.launch {
-                try {
-                    val file = ToolInputStager(context).stage(uri, name)
-                    needsPassword = withContext(Dispatchers.IO) { PdfPasswordProbe.needsPassword(file) }
-                    picked = StagedInput(file, name, null)
-                } catch (_: ToolUserException) {
-                    // Staging failed; the picker stays up so the user can choose another file.
-                }
-            }
-        },
-        onCancel = viewModel::cancel,
-        onOpenResult = { /* Task 11 wires opening a result in the viewer. */ },
-        onDone = {
-            val first = (state as? ToolState.Done)?.result?.outputs?.firstOrNull()
-            if (first != null) onFinished(first) else onBack()
-        },
-        picked = picked,
-        needsPassword = needsPassword,
-        onPasswordEntered = { password ->
-            picked = picked?.copy(password = password)
-            needsPassword = false
-        },
-    ) { input ->
-        BookmarksEditor(input, needsPassword) { entries, untitled ->
+        onFinished = onFinished,
+    ) { input, controller ->
+        BookmarksEditor(input, controller.needsPassword) { entries, untitled ->
             viewModel.start(EditBookmarksTool, input, EditBookmarksOptions(entries, untitled))
         }
     }

@@ -55,11 +55,19 @@ open class ToolRunnerViewModel(
     private var job: Job? = null
     @Volatile private var cancelRequested = false
 
+    /** Bumped by [start] and [reset]; a run only publishes state while its own generation is current. */
+    @Volatile private var generation = 0
+
+    /** The staged copy the last run read, deleted by [reset]. */
+    private var lastInput: File? = null
+
     fun <O> start(tool: PdfTool<O>, input: StagedInput, options: O) {
         if (job?.isActive == true) return
         cancelRequested = false
+        val gen = ++generation
+        lastInput = input.file
         _state.value = ToolState.Running(0f, null)
-        job = scope.launch { execute(tool, input, options) }
+        job = scope.launch { execute(gen, tool, input, options) }
     }
 
     fun cancel() {
@@ -67,7 +75,25 @@ open class ToolRunnerViewModel(
         job?.cancel()
     }
 
-    private suspend fun <O> execute(tool: PdfTool<O>, input: StagedInput, options: O) {
+    /**
+     * Back to [ToolState.Idle] for the next use of the tool screen: cancels any active job and
+     * deletes the staged input it was given. Tool screens share one Activity, so without this a
+     * finished result would still be showing the next time the tool is opened.
+     */
+    fun reset() {
+        cancel()
+        generation++
+        _state.value = ToolState.Idle
+        val staged = lastInput
+        lastInput = null
+        if (staged != null) scope.launch { staged.delete() }
+    }
+
+    private suspend fun <O> execute(gen: Int, tool: PdfTool<O>, input: StagedInput, options: O) {
+        // A run that was reset away must not overwrite the state of whatever came after it.
+        fun publish(s: ToolState) {
+            if (gen == generation) _state.value = s
+        }
         val tempDir = File(getApplication<Application>().cacheDir, "tool-tmp/${UUID.randomUUID()}")
         val runJob = currentCoroutineContext()[Job]
         var existingOutputs: Set<String> = emptySet()
@@ -80,25 +106,25 @@ open class ToolRunnerViewModel(
             existingOutputs = outputDir.list()?.toSet().orEmpty()
             val ctx = ToolContext(
                 tempDir = tempDir,
-                reportProgress = { p -> _state.value = ToolState.Running(p, null) },
+                reportProgress = { p -> publish(ToolState.Running(p, null)) },
                 ensureActive = {
                     if (cancelRequested || runJob?.isActive == false) throw ToolCancelledException()
                 },
                 outputDir = outputDir,
             )
-            _state.value = ToolState.Done(tool.run(input, options, ctx))
+            publish(ToolState.Done(tool.run(input, options, ctx)))
             succeeded = true
         } catch (e: ToolCancelledException) {
-            _state.value = ToolState.Idle
+            publish(ToolState.Idle)
         } catch (e: CancellationException) {
-            _state.value = ToolState.Idle
+            publish(ToolState.Idle)
             throw e
         } catch (e: ToolUserException) {
-            _state.value = ToolState.Failed(e.userMessageRes)
+            publish(ToolState.Failed(e.userMessageRes))
         } catch (e: IOException) {
-            _state.value = ToolState.Failed(R.string.tool_error_storage)
+            publish(ToolState.Failed(R.string.tool_error_storage))
         } catch (e: Exception) {
-            _state.value = ToolState.Failed(R.string.tool_error_generic)
+            publish(ToolState.Failed(R.string.tool_error_generic))
         } finally {
             tempDir.deleteRecursively()
             if (!succeeded) {

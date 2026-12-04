@@ -22,6 +22,10 @@
     <string name="tool_flatten">Flatten</string>
     <string name="tool_flatten_desc">Lock form answers and comments into the page</string>
     <string name="flatten_nothing">This PDF has no form fields or comments to flatten.</string>
+    <plurals name="flatten_pages_failed">
+        <item quantity="one">%1$d page couldn\'t be flattened.</item>
+        <item quantity="other">%1$d pages couldn\'t be flattened.</item>
+    </plurals>
     <string name="tool_remove_blank">Remove blank pages</string>
     <string name="tool_remove_blank_desc">Find and delete empty pages</string>
     <string name="blank_find">Find blank pages</string>

@@ -38,4 +38,10 @@ class ToolContext(
     }
 }
 
-data class ToolResult(val outputs: List<File>, val pageCount: Int, val summary: String? = null)
+/** @param failedPages pages the tool could not process; the rest of the result is still good. */
+data class ToolResult(
+    val outputs: List<File>,
+    val pageCount: Int,
+    val summary: String? = null,
+    val failedPages: Int = 0,
+)

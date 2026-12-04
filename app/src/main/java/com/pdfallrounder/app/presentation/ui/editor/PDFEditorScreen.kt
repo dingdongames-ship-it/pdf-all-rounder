@@ -136,6 +136,7 @@ fun PDFEditorScreen(
     onUpgrade: () -> Unit = {},
     onOpenReader: () -> Unit = {},
     onSaveSuccess: () -> Unit = onBack,
+    startImagePlacement: Boolean = false,
     viewModel: PDFEditorViewModel = viewModel()
 ) {
     val currentPage by viewModel.currentPage.collectAsState()
@@ -266,6 +267,15 @@ fun PDFEditorScreen(
 
     LaunchedEffect(documentPath) {
         viewModel.openDocument(documentPath)
+    }
+
+    // "Add image" shortcut: open the image picker once on entry (same path as the toolbar button).
+    var startImageHandled by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(startImagePlacement) {
+        if (startImagePlacement && !startImageHandled) {
+            startImageHandled = true
+            if (isPremium) imagePickerLauncher.launch("image/*") else onUpgrade()
+        }
     }
 
     Scaffold(

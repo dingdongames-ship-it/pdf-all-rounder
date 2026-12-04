@@ -75,6 +75,11 @@ import com.pdfallrounder.app.presentation.permission.StoragePermissionHelper
 import com.pdfallrounder.app.presentation.ui.security.PDFSecurityScreen
 import com.pdfallrounder.app.presentation.ui.security.SecurityMode
 import com.pdfallrounder.app.presentation.ui.tools.AddPageNumbersScreen
+import com.pdfallrounder.app.presentation.ui.tools.CropPagesScreen
+import com.pdfallrounder.app.presentation.ui.tools.EditBookmarksScreen
+import com.pdfallrounder.app.presentation.ui.tools.FlattenScreen
+import com.pdfallrounder.app.presentation.ui.tools.RedactScreen
+import com.pdfallrounder.app.presentation.ui.tools.RemoveBlankPagesScreen
 import com.pdfallrounder.app.presentation.ui.tools.PdfMetadataScreen
 import com.pdfallrounder.app.presentation.ui.tools.SignatureScreen
 import com.pdfallrounder.app.presentation.ui.tools.ToolsScreen
@@ -98,8 +103,8 @@ private sealed class Screen {
     data object Tools : Screen()
     data object Recent : Screen()
     data object Bookmarks : Screen()
-    data class Reader(val path: String) : Screen()
-    data class Editor(val path: String) : Screen()
+    data class Reader(val path: String, val openForms: Boolean = false) : Screen()
+    data class Editor(val path: String, val startImagePlacement: Boolean = false) : Screen()
     data class DocumentViewer(val path: String) : Screen()
     data class PageManager(val path: String) : Screen()
     data object Scanner : Screen()
@@ -124,6 +129,11 @@ private sealed class Screen {
     data object AddPageNumbers : Screen()
     data object WatermarkStamp : Screen()
     data class AiAssistant(val path: String) : Screen()
+    data object Redact : Screen()
+    data object Flatten : Screen()
+    data object CropPages : Screen()
+    data object RemoveBlankPages : Screen()
+    data object EditBookmarks : Screen()
 }
 
 /** Where system back should land for [screen], or null to exit the app. */
@@ -138,7 +148,9 @@ private fun Screen.backTarget(firstRun: Boolean): Screen? = when (this) {
     is Screen.ImageToPdf, is Screen.TextToPdf, is Screen.Signature, is Screen.LockPdf,
     is Screen.UnlockPdf, is Screen.PdfToImage, is Screen.CompressPdf, is Screen.PdfToText,
     is Screen.BatchMerge, is Screen.BatchCompress, is Screen.ListenPdf, is Screen.FileToPdf,
-    is Screen.EditMetadata, is Screen.AddPageNumbers, is Screen.WatermarkStamp -> Screen.Tools
+    is Screen.EditMetadata, is Screen.AddPageNumbers, is Screen.WatermarkStamp,
+    is Screen.Redact, is Screen.Flatten, is Screen.CropPages, is Screen.RemoveBlankPages,
+    is Screen.EditBookmarks -> Screen.Tools
 }
 
 // Theme colors moved to ui/theme/Theme.kt — uses Dynamic Color (Monet) on Android 12+
@@ -360,6 +372,45 @@ class MainActivity : FragmentActivity() {
 
         fun launchAiDocumentPicker() {
             openAiDocumentLauncher.launch(arrayOf("application/pdf"))
+        }
+
+        // Tools-screen shortcuts: pick a PDF, import it, then open the reader (Fill form)
+        // or the editor straight into image placement (Add image).
+        var pdfShortcutIsFillForm by remember { mutableStateOf(true) }
+        val openPdfShortcutLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            uri?.let { pickedUri ->
+                val name = runCatching {
+                    contentResolver.query(
+                        pickedUri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                        null, null, null
+                    )?.use { c ->
+                        if (c.moveToFirst()) c.getString(0) else null
+                    }
+                }.getOrNull()
+
+                lifecycleScope.launch {
+                    val doc = fileListViewModel.importDocument(pickedUri, name)
+                    if (doc != null) {
+                        fileListViewModel.markOpened(doc)
+                        screen = if (pdfShortcutIsFillForm) {
+                            Screen.Reader(doc.path, openForms = true)
+                        } else {
+                            Screen.Editor(doc.path, startImagePlacement = true)
+                        }
+                    } else {
+                        android.widget.Toast.makeText(
+                            this@MainActivity, "Couldn't open that file", android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+        }
+
+        fun launchPdfShortcutPicker(fillForm: Boolean) {
+            pdfShortcutIsFillForm = fillForm
+            openPdfShortcutLauncher.launch(arrayOf("application/pdf"))
         }
 
         // Permission gate is now visible in the FileList composable below.
@@ -651,7 +702,14 @@ class MainActivity : FragmentActivity() {
                             onOpenFileToPdf = { screen = Screen.FileToPdf },
                             onOpenEditMetadata = { screen = Screen.EditMetadata },
                             onOpenAddPageNumbers = { screen = Screen.AddPageNumbers },
-                            onOpenWatermarkStamp = { screen = Screen.WatermarkStamp }
+                            onOpenWatermarkStamp = { screen = Screen.WatermarkStamp },
+                            onOpenRedact = { screen = Screen.Redact },
+                            onOpenFlatten = { screen = Screen.Flatten },
+                            onOpenCrop = { screen = Screen.CropPages },
+                            onOpenRemoveBlank = { screen = Screen.RemoveBlankPages },
+                            onOpenEditBookmarks = { screen = Screen.EditBookmarks },
+                            onOpenFillForm = { launchPdfShortcutPicker(fillForm = true) },
+                            onOpenAddImage = { launchPdfShortcutPicker(fillForm = false) }
                         )
                     }
                     is Screen.ImageToPdf -> {
@@ -822,12 +880,90 @@ class MainActivity : FragmentActivity() {
                             }
                         )
                     }
+                    is Screen.Redact -> {
+                        RedactScreen(
+                            isPremium = isPremium,
+                            onUpgrade = { screen = Screen.Paywall },
+                            onBack = { screen = Screen.Tools },
+                            onFinished = { _ ->
+                                fileListViewModel.triggerScan()
+                                InterstitialAdManager.showPostActionAd(
+                                    activity = this@MainActivity,
+                                    isPremium = isPremium,
+                                    actionName = "redact"
+                                ) {
+                                    screen = Screen.Tools
+                                }
+                            }
+                        )
+                    }
+                    is Screen.Flatten -> {
+                        FlattenScreen(
+                            onBack = { screen = Screen.Tools },
+                            onFinished = { _ ->
+                                fileListViewModel.triggerScan()
+                                InterstitialAdManager.showPostActionAd(
+                                    activity = this@MainActivity,
+                                    isPremium = isPremium,
+                                    actionName = "flatten"
+                                ) {
+                                    screen = Screen.Tools
+                                }
+                            }
+                        )
+                    }
+                    is Screen.CropPages -> {
+                        CropPagesScreen(
+                            onBack = { screen = Screen.Tools },
+                            onFinished = { _ ->
+                                fileListViewModel.triggerScan()
+                                InterstitialAdManager.showPostActionAd(
+                                    activity = this@MainActivity,
+                                    isPremium = isPremium,
+                                    actionName = "crop_pages"
+                                ) {
+                                    screen = Screen.Tools
+                                }
+                            }
+                        )
+                    }
+                    is Screen.RemoveBlankPages -> {
+                        RemoveBlankPagesScreen(
+                            onBack = { screen = Screen.Tools },
+                            onFinished = { _ ->
+                                fileListViewModel.triggerScan()
+                                InterstitialAdManager.showPostActionAd(
+                                    activity = this@MainActivity,
+                                    isPremium = isPremium,
+                                    actionName = "remove_blank_pages"
+                                ) {
+                                    screen = Screen.Tools
+                                }
+                            }
+                        )
+                    }
+                    is Screen.EditBookmarks -> {
+                        EditBookmarksScreen(
+                            onBack = { screen = Screen.Tools },
+                            onFinished = { _ ->
+                                fileListViewModel.triggerScan()
+                                InterstitialAdManager.showPostActionAd(
+                                    activity = this@MainActivity,
+                                    isPremium = isPremium,
+                                    actionName = "edit_bookmarks"
+                                ) {
+                                    screen = Screen.Tools
+                                }
+                            }
+                        )
+                    }
                     is Screen.Reader -> {
                         PDFReaderScreen(
                             documentPath = current.path,
                             onBack = { screen = Screen.Editor(current.path) },
                             isPremium = isPremium,
-                            onUpgrade = { screen = Screen.Paywall }
+                            onUpgrade = { screen = Screen.Paywall },
+                            openForms = current.openForms
                         )
                     }
                     is Screen.DocumentViewer -> {
@@ -857,7 +993,8 @@ class MainActivity : FragmentActivity() {
                             },
                             isPremium = isPremium,
                             onUpgrade = { screen = Screen.Paywall },
-                            onOpenReader = { screen = Screen.Reader(current.path) }
+                            onOpenReader = { screen = Screen.Reader(current.path) },
+                            startImagePlacement = current.startImagePlacement
                         )
                     }
                     is Screen.PageManager -> {

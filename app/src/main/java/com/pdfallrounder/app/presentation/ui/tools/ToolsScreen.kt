@@ -24,13 +24,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Wave 1 tools show a "New" badge until this epoch-millis; Task 12 sets the real date. */
+const val WAVE1_NEW_UNTIL: Long = Long.MAX_VALUE
+
 data class ToolItem(
     val title: String,
     val icon: ImageVector,
     val color: Color,
     val onClick: () -> Unit,
     val showAdBadge: Boolean = false,
-    val showNewBadge: Boolean = false
+    val showNewBadge: Boolean = false,
+    val isNew: Boolean = false
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,7 +62,14 @@ fun ToolsScreen(
     onOpenFileToPdf: () -> Unit = {},
     onOpenEditMetadata: () -> Unit = {},
     onOpenAddPageNumbers: () -> Unit = {},
-    onOpenWatermarkStamp: () -> Unit = {}
+    onOpenWatermarkStamp: () -> Unit = {},
+    onOpenRedact: () -> Unit = {},
+    onOpenFlatten: () -> Unit = {},
+    onOpenCrop: () -> Unit = {},
+    onOpenRemoveBlank: () -> Unit = {},
+    onOpenEditBookmarks: () -> Unit = {},
+    onOpenFillForm: () -> Unit = {},
+    onOpenAddImage: () -> Unit = {}
 ) {
     // Only SHIPPED tools are shown. Unbuilt tiles (Word/PPT conversion, PDF to
     // image, ID card, image to text, edit text, annotate, compress, watermark,
@@ -85,13 +96,21 @@ fun ToolsScreen(
         ToolItem(stringResource(R.string.batch_compress), Icons.Default.Compress, Color(0xFF9C27B0), onOpenBatchCompress),
         ToolItem(stringResource(R.string.add_page_numbers), Icons.Default.FormatListNumbered, Color(0xFF00897B), onOpenAddPageNumbers),
         ToolItem(stringResource(R.string.watermark_stamp), Icons.Default.Approval, Color(0xFFD81B60), onOpenWatermarkStamp),
-        ToolItem(stringResource(R.string.edit_metadata), Icons.Default.EditNote, Color(0xFF5E35B1), onOpenEditMetadata)
+        ToolItem(stringResource(R.string.edit_metadata), Icons.Default.EditNote, Color(0xFF5E35B1), onOpenEditMetadata),
+        // Wave 1 tools (Crop / Remove blank pages sit beside Merge / Split-style page tools).
+        ToolItem(stringResource(R.string.tool_crop), Icons.Default.Crop, Color(0xFF3949AB), onOpenCrop, isNew = true),
+        ToolItem(stringResource(R.string.tool_remove_blank), Icons.Default.DeleteSweep, Color(0xFF6D4C41), onOpenRemoveBlank, isNew = true),
+        ToolItem(stringResource(R.string.tool_flatten), Icons.Default.Layers, Color(0xFF00838F), onOpenFlatten, isNew = true),
+        ToolItem(stringResource(R.string.tool_edit_bookmarks), Icons.Default.Bookmarks, Color(0xFFEF6C00), onOpenEditBookmarks, isNew = true),
+        ToolItem(stringResource(R.string.tool_fill_form), Icons.Default.EditNote, Color(0xFF2E7D32), onOpenFillForm, isNew = true),
+        ToolItem(stringResource(R.string.tool_add_image), Icons.Default.AddPhotoAlternate, Color(0xFFAD1457), onOpenAddImage, isNew = true)
     )
 
     val manageTools = listOf(
         ToolItem(stringResource(R.string.lock_pdf), Icons.Default.Lock, Color(0xFF00BCD4), onOpenLock),
         ToolItem(stringResource(R.string.unlock_pdf), Icons.Default.LockOpen, Color(0xFF8BC34A), onOpenUnlock),
-        ToolItem(stringResource(R.string.recycle_bin), Icons.Default.Delete, Color(0xFF4CAF50), onOpenTrash)
+        ToolItem(stringResource(R.string.recycle_bin), Icons.Default.Delete, Color(0xFF4CAF50), onOpenTrash),
+        ToolItem(stringResource(R.string.tool_redact), Icons.Default.HideSource, Color(0xFF212121), onOpenRedact, isNew = true)
     )
 
     Scaffold(
@@ -198,6 +217,15 @@ private fun ToolGridItem(tool: ToolItem) {
                     shape = RoundedCornerShape(4.dp)
                 ) {
                     Text(stringResource(R.string.ad_badge), fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
+                }
+            }
+            if (tool.isNew && System.currentTimeMillis() < WAVE1_NEW_UNTIL) {
+                Surface(
+                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp),
+                    color = Color(0xFFE53935),
+                    shape = RoundedCornerShape(4.dp)
+                ) {
+                    Text(stringResource(R.string.tool_new_badge), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 4.dp))
                 }
             }
         }

@@ -6,6 +6,9 @@ import com.pdfallrounder.app.presentation.ui.components.GoToPageDialog
 
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -141,6 +144,7 @@ fun PDFReaderScreen(
     modifier: Modifier = Modifier,
     isPremium: Boolean = true,
     onUpgrade: () -> Unit = {},
+    openForms: Boolean = false,
     viewModel: PDFReaderViewModel = viewModel()
 ) {
     val currentPage by viewModel.currentPage.collectAsState()
@@ -395,6 +399,20 @@ fun PDFReaderScreen(
         viewModel.openDocument(documentPath)
     }
 
+    // "Fill form" shortcut: once the first page is up, tell the user if there is nothing to fill.
+    // Fields are tapped directly on the page, so no extra form UI needs opening.
+    val formSnackbarHostState = remember { SnackbarHostState() }
+    val noFieldsMessage = stringResource(R.string.fill_form_no_fields)
+    androidx.compose.runtime.LaunchedEffect(openForms, documentPath) {
+        if (openForms) {
+            viewModel.pageBitmap.first { it != null }
+            kotlinx.coroutines.delay(600) // form fields load right after the first render
+            if (!viewModel.hasFormFields.value) {
+                formSnackbarHostState.showSnackbar(noFieldsMessage)
+            }
+        }
+    }
+
     // Auto-hide the floating toolbars after a few seconds of no interaction, unless a menu,
     // search or read-aloud is in use.
     androidx.compose.runtime.LaunchedEffect(chromeVisible, chromeTouch, showMenu, isSearchActive, isSpeaking) {
@@ -406,6 +424,7 @@ fun PDFReaderScreen(
 
     Scaffold(
         containerColor = readerBgColor,
+        snackbarHost = { SnackbarHost(formSnackbarHostState) },
         topBar = {
             AnimatedVisibility(
                 visible = !isImmersiveMode && chromeVisible,

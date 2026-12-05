@@ -1,4 +1,4 @@
-# ✅ Play Console Submission Walkthrough — PDF All Rounder v1.0.0
+# ✅ Play Console Submission Walkthrough — PDF All Rounder v1.0.5
 
 > Step-by-step checklist for uploading **PDF All Rounder** to Google Play.
 > Tick boxes as you complete each step. All copy text lives in `PLAY_STORE_LISTING.md`;
@@ -7,8 +7,8 @@
 > 📋 For the **Internal → Closed testing track** (exact tester steps, opt-in flow,
 > paste-ready All Files Access justification), see **`PLAY_TESTING_CHECKLIST.md`**.
 
-**Artifacts (all verified):**
-- AAB: `app/build/outputs/bundle/release/app-release.aab` (94.6 MB, signed)
+**Artifacts:**
+- Build a fresh release AAB from current source. The existing AAB (dated Oct 23, 2026) predates pending reader/editor changes; rebuild and verify before upload.
 - Icon: `store-assets/app-icon-512.png` (512×512)
 - Feature graphic: `store-assets/feature-graphic-1024x500.png` (1024×500)
 - Screenshots: `store-assets/screenshots/screenshot-1..5.jpg` (1080×1920)
@@ -17,73 +17,9 @@
 
 ---
 
-## ☐ Step 0 — Pre-flight (before touching Play Console)
+## Step 3a - No external AI API key required
 
-- [ ] Pay the one-time **$25 developer registration** at [play.google.com/console](https://play.google.com/console)
-- [ ] **Host the privacy policy**: publish `docs/index.html` at a public HTTPS URL
-      (GitHub Pages / Google Drive public link / personal domain) — required before submit
-- [ ] Replace the **placeholder contact** in `docs/index.html` (your real email + policy URL)
-- [ ] Replace **AdMob test IDs** with your real ones (optional for first upload; required before
-      real-user rollout of ads): `AdIds.kt` + manifest `com.google.android.gms.ads.APPLICATION_ID`
-- [ ] Open two tabs: Play Console + `PLAY_STORE_LISTING.md`
-
-## ☐ Step 1 — Create the app
-
-- [ ] Play Console → **All apps** → **Create app**
-- [ ] App name: `PDF All Rounder: Edit & Read` (25/30 chars ✅)
-- [ ] Default language: **English (United States)**
-- [ ] Type: **App** · **Free**
-- [ ] Tick the 3 declaration checkboxes
-- [ ] **Create app**
-
-## ☐ Step 2 — Store listing
-
-Left menu → **Grow → Store presence → Store listing**
-
-- [ ] **Title:** `PDF All Rounder: Edit & Read`
-- [ ] **Short description:** `Read, edit, scan, merge & convert PDFs — fast, on-device and privacy-first.` (76/80 ✅)
-- [ ] **Full description:** paste from `PLAY_STORE_LISTING.md` §1
-- [ ] **App icon:** `store-assets/app-icon-512.png`
-- [ ] **Feature graphic:** `store-assets/feature-graphic-1024x500.png`
-- [ ] **Phone screenshots:** all 5 from `store-assets/screenshots/`
-- [ ] **Category:** Productivity → Tools
-- [ ] **Tags:** PDF, Document, Scanner, OCR
-- [ ] **Contact email:** `dingdonggames@gmail.com`
-- [ ] **Privacy policy URL:** your hosted `docs/index.html` URL
-- [ ] **Website:** optional (GitHub Pages URL)
-
-## ☐ Step 3 — Create first release + **opt into Play App Signing**
-
-> ⚠️ On your FIRST release, Play Console asks you to opt into **Play App Signing**.
-> This is mandatory for new apps. Google then manages your **App Signing Key**
-> (the key that actually signs what users install); your local keystore becomes
-> the **Upload Key** (used only to verify you when you upload). Keep BOTH safe.
-
-- [ ] **Release → Testing → Closed testing → Create new release** (see Step 3b)
-- [ ] When prompted, **opt into Play App Signing** (accept the key-upload wizard —
-      it will ask for the upload key certificate; you can either export it from
-      the keystore or let Play derive it from the AAB)
-- [ ] Drag in `app-release.aab`
-- [ ] Release notes: `Initial release — PDF reader, editor, scanner, converter, security & AI chat.`
-- [ ] **Do NOT roll out to Production yet** — see Step 3b (Closed Testing first)
-
-## ☐ Step 3a — Register fingerprints with API providers (Gemini)
-
-> This app's only third-party API is the **Google Gemini AI chat** (optional
-> feature, off by default). No Firebase, no Maps. If you plan to ship the AI
-> chat with a live key, restrict that key to this app in Google AI Studio
-> (aistudio.google.com → API key → restrictions) using the **App Signing Key**
-> SHA-1 once available.
-
-- [ ] In Play Console: **Test and release → App integrity → Play app signing**,
-      copy the **App Signing Key certificate SHA-1** (this is Google's final
-      signing key — what live devices see)
-- [ ] In Google AI Studio, restrict your Gemini API key by app package
-      (`com.pdfallrounder.app`) + the App Signing Key SHA-1
-- [ ] **Your local upload key fingerprints** (for reference / dev builds —
-      they will NOT match the production App Signing Key):
-      - SHA-1:   `0F:DB:FB:3B:2B:4D:AC:A2:4C:8E:53:77:AF:A5:12:09:E9:62:15:43`
-      - SHA-256: `72:4C:B6:EF:78:EA:C9:D1:2A:12:54:5B:17:7E:FE:0C:41:78:07:1A:73:C7:28:C2:59:CB:D9:F4:82:A2:77:DC`
+The current document assistant processes PDF text locally and does not call Gemini or another cloud AI API. No AI API key or provider fingerprint setup is required.
 
 ## ☐ Step 3b — 14-day Closed Testing (MANDATORY for personal accounts created after Nov 13, 2023)
 
@@ -122,9 +58,8 @@ Left menu → **Grow → Store presence → Store listing**
 - [ ] Declare **No data collected/shared** for: location, personal info, financial, health, messages, photos/videos (camera + OCR are on-device)
 - [ ] **Files & docs:** Not collected (processed locally)
 - [ ] **Device IDs / ad interactions:** collected by **AdMob** in free tier → declare when ads go live
-- [ ] **User-generated text (AI chat):** collected/processed server-side **only** when optional Gemini chat is used
 - [ ] Encryption in transit: **Yes** (HTTPS)
-- [ ] Data deletion: on-device deletion; chat not stored by us
+- [ ] Data deletion: on-device deletion; no server-side document chat storage.
 - [ ] Children: not directed at children
 
 > ⚠️ Revisit after monetization: AdMob + Google UMP consent SDK may change these answers.
@@ -133,7 +68,7 @@ Left menu → **Grow → Store presence → Store listing**
 
 **Policy → App content → All files access**
 
-- [ ] Categories: tick **File managers** + **File transfer**
+- [ ] Choose the **file management / document management** use case that matches the app; do not claim file transfer.
 - [ ] Purpose: file management is the app's primary function
 - [ ] Use case statement — use the ~120-word justification:
 

@@ -26,7 +26,7 @@ abstract class PDFDatabase : RoomDatabase() {
                     PDFDatabase::class.java,
                     "pdf_all_rounder.db"
                 )
-                    .fallbackToDestructiveMigration()
+                    .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }
             }

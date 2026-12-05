@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="devtools_title">Developer tools</string>
+    <string name="devtools_section">Developer</string>
+    <string name="devtools_search_hint">Search tools</string>
+    <string name="devtools_no_match">No tools match your search.</string>
+    <string name="devtools_copy">Copy</string>
+    <string name="devtools_copied">Copied</string>
+    <string name="devtools_share">Share</string>
+    <string name="devtools_clear">Clear</string>
+    <string name="devtools_back">Back</string>
+    <string name="devtools_too_large">That text is too large. Try a smaller input.</string>
+    <string name="devtools_timed_out">This took too long and was stopped.</string>
+    <string name="devtools_truncated">Output was shortened because it is very long.</string>
+    <string name="devtools_result_too_large_to_share">Result is too large to copy or share.</string>
+    <string name="devtools_jwt_unverified">Signature is not checked. Never trust a token just because it decodes.</string>
+
+    <string name="devtools_json_title">JSON formatter</string>
+    <string name="devtools_json_desc">Format, minify and validate JSON</string>
+    <string name="devtools_base64_title">Base64 encode/decode</string>
+    <string name="devtools_base64_desc">Convert text to Base64 and back</string>
+    <string name="devtools_hash_title">Hash generator</string>
+    <string name="devtools_hash_desc">MD5, SHA-1, SHA-256 and SHA-512 digests</string>
+    <string name="devtools_url_title">URL encode/decode</string>
+    <string name="devtools_url_desc">Escape or unescape text for web addresses</string>
+    <string name="devtools_uuid_title">UUID generator</string>
+    <string name="devtools_uuid_desc">Create random unique identifiers</string>
+    <string name="devtools_regex_title">Regex tester</string>
+    <string name="devtools_regex_desc">Try a pattern and see every match</string>
+    <string name="devtools_diff_title">Text diff</string>
+    <string name="devtools_diff_desc">Compare two texts line by line</string>
+    <string name="devtools_jwt_title">JWT decoder</string>
+    <string name="devtools_jwt_desc">Read the header and claims of a token</string>
+    <string name="devtools_timestamp_title">Timestamp converter</string>
+    <string name="devtools_timestamp_desc">Switch between Unix time and dates</string>
+    <string name="devtools_textcase_title">Text case converter</string>
+    <string name="devtools_textcase_desc">camelCase, snake_case, Title Case and more</string>
+
+    <string name="devtools_error_json">That is not valid JSON.</string>
+    <string name="devtools_error_base64">That is not valid Base64.</string>
+    <string name="devtools_error_url">That text has invalid percent-encoding.</string>
+    <string name="devtools_error_regex">That regular expression is not valid.</string>
+    <string name="devtools_error_jwt">That is not a valid JWT.</string>
+    <string name="devtools_error_date">That date or time could not be read.</string>
+    <string name="devtools_error_position">%1$s (line %2$d, column %3$d)</string>
+    <string name="devtools_error_line">%1$s (line %2$d)</string>
+
+    <string name="devtools_input_label">Input</string>
+    <string name="devtools_mode_format">Format</string>
+    <string name="devtools_mode_minify">Minify</string>
+    <string name="devtools_mode_encode">Encode</string>
+    <string name="devtools_mode_decode">Decode</string>
+    <string name="devtools_base64_urlsafe">URL-safe</string>
+    <string name="devtools_base64_binary">This Base64 decodes to binary data, not text.</string>
+    <string name="devtools_base64_save">Save as file</string>
+    <string name="devtools_base64_encode_file">Encode a file</string>
+    <string name="devtools_file_too_large">That file is too large. The limit is 5 MB.</string>
+    <string name="devtools_file_error">The file could not be read or saved.</string>
+    <string name="devtools_file_saved">Saved</string>
+    <string name="devtools_hash_file">Hash a file</string>
+    <string name="devtools_hash_copy_named">Copy %1$s</string>
+    <string name="devtools_uuid_count">How many (1 to 100)</string>
+    <string name="devtools_uuid_uppercase">Uppercase</string>
+    <string name="devtools_uuid_generate">Generate</string>
+
+    <string name="devtools_timed_out_hint">Try possessive quantifiers such as a++ or atomic groups such as (?>...) to avoid slow backtracking.</string>
+    <string name="devtools_regex_failed">The regex checker could not run. Try again.</string>
+    <string name="devtools_regex_pattern">Pattern</string>
+    <string name="devtools_regex_text">Test text</string>
+    <string name="devtools_regex_flag_i">Ignore case</string>
+    <string name="devtools_regex_flag_m">Multiline</string>
+    <string name="devtools_regex_flag_s">Dot matches newline</string>
+    <plurals name="devtools_regex_count">
+        <item quantity="one">%d match</item>
+        <item quantity="other">%d matches</item>
+    </plurals>
+    <string name="devtools_regex_match_n">Match %1$d</string>
+    <string name="devtools_regex_group_n">Group %1$d</string>
+    <string name="devtools_regex_group_unmatched">(no value)</string>
+    <string name="devtools_regex_summary_match">Match %1$d: %2$s</string>
+    <string name="devtools_regex_summary_group">Group %1$d: %2$s</string>
+    <string name="devtools_regex_showing_first">Showing the first %1$d matches.</string>
+
+    <string name="devtools_diff_original">Original</string>
+    <string name="devtools_diff_changed">Changed</string>
+    <string name="devtools_diff_compare">Compare</string>
+    <string name="devtools_diff_identical">The two texts are identical.</string>
+
+    <string name="devtools_jwt_token">Token</string>
+    <string name="devtools_jwt_header">Header</string>
+    <string name="devtools_jwt_status_valid">Not expired</string>
+    <string name="devtools_jwt_status_expired">Expired</string>
+    <string name="devtools_jwt_status_not_yet_valid">Not valid yet</string>
+    <string name="devtools_jwt_status_no_expiry">No expiry</string>
+    <string name="devtools_jwt_exp">Expires: %1$s</string>
+    <string name="devtools_jwt_iat">Issued: %1$s</string>
+    <string name="devtools_jwt_nbf">Not before: %1$s</string>
+
+    <string name="devtools_timestamp_value">Unix timestamp</string>
+    <string name="devtools_timestamp_seconds">Seconds</string>
+    <string name="devtools_timestamp_millis">Milliseconds</string>
+    <string name="devtools_timestamp_auto">Unit detected automatically. Tap a unit to override.</string>
+    <string name="devtools_timestamp_zone">Time zone</string>
+    <string name="devtools_timestamp_now">Now</string>
+    <string name="devtools_timestamp_reverse">Date and time (yyyy-MM-dd HH:mm:ss)</string>
+    <string name="devtools_timestamp_result_seconds">Seconds: %1$d</string>
+    <string name="devtools_timestamp_result_millis">Milliseconds: %1$d</string>
+
+    <string name="devtools_case_upper">UPPER CASE</string>
+    <string name="devtools_case_lower">lower case</string>
+    <string name="devtools_case_title">Title Case</string>
+    <string name="devtools_case_camel">camelCase</string>
+    <string name="devtools_case_snake">snake_case</string>
+    <string name="devtools_case_kebab">kebab-case</string>
+    <string name="devtools_case_counts">Characters: %1$d, without spaces: %2$d, words: %3$d, lines: %4$d</string>
+</resources>

@@ -6,6 +6,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import com.pdfallrounder.app.presentation.haptics.HapticConfirmation
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.FilterChip
+import androidx.compose.ui.text.input.KeyboardType
+import com.pdfallrounder.app.presentation.viewmodel.SplitMode
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -42,6 +47,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -56,10 +62,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.pdfallrounder.app.data.document.SafePath
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pdfallrounder.app.domain.model.PDFDocument
 import com.pdfallrounder.app.presentation.viewmodel.MergeSplitTab
@@ -71,13 +80,24 @@ import java.io.File
 @Composable
 fun MergeSplitScreen(
     onBack: () -> Unit,
+    onPdfCreated: (String) -> Unit = {},
     modifier: Modifier = Modifier,
+    initialTab: MergeSplitTab = MergeSplitTab.MERGE,
     isPremium: Boolean = true,
     onUpgrade: () -> Unit = {},
-    viewModel: MergeSplitViewModel = viewModel()
+    viewModel: MergeSplitViewModel = viewModel(
+        factory = MergeSplitViewModel.Factory
+    )
 ) {
     val state by viewModel.uiState.collectAsState()
-    val documents by viewModel.allDocuments.collectAsState()
+    val allDocs by viewModel.allDocuments.collectAsState()
+    // Filter to PDF files only for merge operations
+    val documents = allDocs.filter { it.path.endsWith(".pdf", ignoreCase = true) }
+
+    // Preselect the tab the tool was opened from (Merge PDF vs Split PDF).
+    // Re-runs on each entry because the ViewModel is activity-scoped and
+    // retains the last tab between visits.
+    LaunchedEffect(initialTab) { viewModel.setTab(initialTab) }
 
     Scaffold(
         topBar = {
@@ -118,8 +138,8 @@ fun MergeSplitScreen(
 
             // Content
             when (state.activeTab) {
-                MergeSplitTab.MERGE -> MergeTab(state, documents, viewModel, isPremium, onUpgrade)
-                MergeSplitTab.SPLIT -> SplitTab(state, viewModel, isPremium, onUpgrade)
+                MergeSplitTab.MERGE -> MergeTab(state, documents, viewModel, isPremium, onUpgrade, onPdfCreated)
+                MergeSplitTab.SPLIT -> SplitTab(state, viewModel, isPremium, onUpgrade, onPdfCreated)
             }
         }
     }
@@ -135,7 +155,8 @@ private fun MergeTab(
     documents: List<PDFDocument>,
     viewModel: MergeSplitViewModel,
     isPremium: Boolean,
-    onUpgrade: () -> Unit
+    onUpgrade: () -> Unit,
+    onPdfCreated: (String) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -147,6 +168,7 @@ private fun MergeTab(
     LaunchedEffect(state.isMerging) {
         if (prevMerging && !state.isMerging) {
             mergeConfirmation.emitOnSuccess(state.mergeSucceeded)
+            if (state.mergeSucceeded) onPdfCreated(state.mergeOutputPath)
         }
         prevMerging = state.isMerging
     }
@@ -234,12 +256,15 @@ private fun MergeTab(
         val fileName = remember(state.selectedDocPaths) {
             if (state.selectedDocPaths.size >= 2) {
                 val first = File(state.selectedDocPaths.first()).nameWithoutExtension
-                "${first}_merged.pdf"
+                // SECURITY (CWE-22): Sanitize filename from user-controlled path.
+                val safeFirst = SafePath.sanitizeFileName(first).ifBlank { "merged" }
+                "${safeFirst}_merged.pdf"
             } else "merged.pdf"
         }
         val defaultOutput = remember(state.selectedDocPaths) {
             if (state.selectedDocPaths.isNotEmpty()) {
-                (File(state.selectedDocPaths.first()).parent ?: "") + "/$fileName"
+                val parentDir = File(state.selectedDocPaths.first()).parent ?: ""
+                SafePath.sanitizeOutputPath(fileName, File(parentDir))
             } else ""
         }
 
@@ -249,7 +274,11 @@ private fun MergeTab(
 
         OutlinedTextField(
             value = state.mergeOutputPath,
-            onValueChange = { viewModel.setMergeOutputPath(it) },
+            onValueChange = {
+                // SECURITY: Sanitize user-edited output path to prevent traversal.
+                val sanitized = SafePath.sanitizeOutputPath(it, context.cacheDir)
+                viewModel.setMergeOutputPath(sanitized)
+            },
             label = { Text(stringResource(R.string.output_path)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
@@ -288,15 +317,19 @@ private fun MergeTab(
 
         // Result message
         if (state.mergeResult.isNotBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = state.mergeResult,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (state.mergeResult.startsWith("Merge failed"))
-                    MaterialTheme.colorScheme.error
-                else
-                    MaterialTheme.colorScheme.primary
-            )
+            Spacer(Modifier.height(12.dp))
+            Surface(
+                color = if (state.mergeSucceeded) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = state.mergeResult,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (state.mergeSucceeded) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
         }
     }
 }
@@ -311,18 +344,22 @@ private fun SplitTab(
     state: com.pdfallrounder.app.presentation.viewmodel.MergeSplitUiState,
     viewModel: MergeSplitViewModel,
     isPremium: Boolean,
-    onUpgrade: () -> Unit
+    onUpgrade: () -> Unit,
+    onPdfCreated: (String) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     val splitConfirmation = remember { HapticConfirmation(haptic) }
     var prevSplitting by remember { mutableStateOf(false) }
     var outputDir by remember { mutableStateOf("") }
+    var pagesPerPartText by remember { mutableStateOf(state.pagesPerPart.toString()) }
+    var maxSizeText by remember { mutableStateOf(state.maxSizeMb.toString()) }
 
     // Completion-time confirmation: tick only when the split run finishes
     // successfully (isSplitting true→false with a "Split into …" result).
     LaunchedEffect(state.isSplitting) {
         if (prevSplitting && !state.isSplitting) {
             splitConfirmation.emitOnSuccess(state.splitSucceeded)
+            if (state.splitSucceeded) onPdfCreated("") // output path not single for split
         }
         prevSplitting = state.isSplitting
     }
@@ -365,6 +402,55 @@ private fun SplitTab(
 
         Spacer(Modifier.height(12.dp))
 
+        // Split mode
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                SplitMode.RANGES to R.string.split_mode_ranges,
+                SplitMode.EVERY_N_PAGES to R.string.split_mode_every_n,
+                SplitMode.MAX_SIZE to R.string.split_mode_size
+            ).forEach { (mode, label) ->
+                FilterChip(
+                    selected = state.splitMode == mode,
+                    onClick = { viewModel.setSplitMode(mode) },
+                    label = { Text(stringResource(label)) }
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        if (state.splitMode == SplitMode.EVERY_N_PAGES) {
+            OutlinedTextField(
+                value = pagesPerPartText,
+                onValueChange = {
+                    pagesPerPartText = it.filter(Char::isDigit).take(4)
+                    pagesPerPartText.toIntOrNull()?.let(viewModel::setPagesPerPart)
+                },
+                label = { Text(stringResource(R.string.split_pages_per_part)) },
+                isError = (pagesPerPartText.toIntOrNull() ?: 0) < 1,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+        } else if (state.splitMode == SplitMode.MAX_SIZE) {
+            OutlinedTextField(
+                value = maxSizeText,
+                onValueChange = {
+                    maxSizeText = it.filter(Char::isDigit).take(4)
+                    maxSizeText.toIntOrNull()?.let(viewModel::setMaxSizeMb)
+                },
+                label = { Text(stringResource(R.string.split_max_mb)) },
+                isError = (maxSizeText.toIntOrNull() ?: 0) < 1,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+        }
+
+        if (state.splitMode == SplitMode.RANGES) {
         // Page ranges
         Text(
             text = stringResource(R.string.page_ranges),
@@ -399,11 +485,12 @@ private fun SplitTab(
                 label = stringResource(R.string.add_range)
             )
         }
+        }
 
         Spacer(Modifier.height(12.dp))
 
-        // Generate filenames
-        if (state.splitSourcePath.isNotBlank() && outputDir.isNotBlank()) {
+        // Generate filenames (page-range mode only)
+        if (state.splitMode == SplitMode.RANGES && state.splitSourcePath.isNotBlank() && outputDir.isNotBlank()) {
             val baseName = File(state.splitSourcePath).nameWithoutExtension
             LaunchedEffect(outputDir, state.splitSourcePath) {
                 viewModel.generateSplitOutputs(outputDir, baseName)
@@ -415,14 +502,18 @@ private fun SplitTab(
             onClick = {
                 if (isPremium) {
                     splitConfirmation.begin()
-                    viewModel.splitDocument()
+                    if (state.splitMode == SplitMode.RANGES) viewModel.splitDocument()
+                    else viewModel.splitByMode(outputDir.ifBlank { File(state.splitSourcePath).parent ?: "" })
                 } else {
                     onUpgrade()
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            enabled = state.splitSourcePath.isNotBlank() && state.splitOutputs.isNotEmpty()
-                    && state.splitOutputs.all { it.outputPath.isNotBlank() } && !state.isSplitting,
+            enabled = state.splitSourcePath.isNotBlank() && !state.isSplitting && when (state.splitMode) {
+                SplitMode.RANGES -> state.splitOutputs.isNotEmpty() && state.splitOutputs.all { it.outputPath.isNotBlank() }
+                SplitMode.EVERY_N_PAGES -> (pagesPerPartText.toIntOrNull() ?: 0) >= 1 && state.splitSourcePageCount > 0
+                SplitMode.MAX_SIZE -> (maxSizeText.toIntOrNull() ?: 0) >= 1 && state.splitSourcePageCount > 0
+            },
             shape = RoundedCornerShape(8.dp)
         ) {
             if (state.isSplitting) {
@@ -436,21 +527,43 @@ private fun SplitTab(
             } else {
                 Icon(Icons.Default.Clear, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.split_into, state.splitOutputs.size))
+                Text(
+                    if (state.splitMode == SplitMode.RANGES) stringResource(R.string.split_into, state.splitOutputs.size)
+                    else stringResource(R.string.split)
+                )
             }
         }
 
-        // Result message
-        if (state.splitResult.isNotBlank()) {
+        if (state.splitOversizedPages.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text(
-                text = state.splitResult,
+                text = stringResource(
+                    R.string.split_oversized_pages,
+                    state.splitOversizedPages.joinToString(", ") { (it + 1).toString() }
+                ),
                 style = MaterialTheme.typography.bodySmall,
-                color = if (state.splitResult.startsWith("Split failed"))
-                    MaterialTheme.colorScheme.error
-                else
-                    MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.error
             )
+        }
+
+        // Result message
+        val resultText = state.splitMessage
+            ?.let { stringResource(it.resId, *it.args.toTypedArray()) }
+            ?: state.splitResult
+        if (resultText.isNotBlank()) {
+            Spacer(Modifier.height(12.dp))
+            Surface(
+                color = if (state.splitSucceeded) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = resultText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (state.splitSucceeded) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
         }
     }
 }

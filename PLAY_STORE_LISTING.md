@@ -1,9 +1,8 @@
 # 📱 PDF All Rounder — Google Play Store Listing & Release Checklist
 
-> Generated for the **Play Store release preparation** of `PDF All Rounder` v1.0.0 (versionCode 1).
-> Copy the sections below directly into the Google Play Console forms.
-> **Last verified: Aug 8, 2026** — release AAB rebuilt + signature-checked, unit tests at 146,
-> real Pixel-10-Pro-XL screenshots captured (see Section 6).
+> Release preparation for `PDF All Rounder: Edit & Read`.
+> Current source configuration (Nov 18, 2026): versionName `1.0.5`, versionCode `6`, target API 36.
+> The existing release AAB predates pending reader/editor changes and must be rebuilt and verified before upload.
 
 ---
 
@@ -22,10 +21,7 @@ Read, edit, scan, merge & convert PDFs — fast, on-device and privacy-first.
 ### Full Description (max 4,000 characters) — SEO-optimized
 
 ```
-PDF All Rounder is a complete, high-performance PDF toolkit for Android — and it
-runs entirely on your device. No cloud uploads, no waiting, no limits on your
-documents. Read, annotate, scan, merge, split, encrypt and convert PDFs with a
-modern, glassmorphism Material Design interface and full dark/AMOLED theme.
+PDF All Rounder is a complete PDF toolkit for Android. Reading, editing, scanning, and document insights run on your device; PDFs are not uploaded for those tasks. Google AdMob serves free-tier ads and handles its own data collection as described in the privacy policy. Read, annotate, scan, merge, split, encrypt and convert PDFs with a modern Material Design interface and dark theme.
 
 📖 READER
 - Lightning-fast rendering powered by a native C++ (PDFium) engine
@@ -54,15 +50,15 @@ modern, glassmorphism Material Design interface and full dark/AMOLED theme.
 - Print-ready output with safe file handling
 
 🔒 SECURITY & PRIVACY
-- Lock PDFs with AES-256 encryption (iText)
+- Lock PDFs with AES-256 password protection
 - Password-protect documents and remove encryption
 - Biometric (fingerprint/Face) lock for sensitive files
 - Trash bin with recoverable deletions
-- 100% on-device processing — your files never leave your phone
+- Document reading, editing and insights are processed locally on your phone
 
 🤖 SMART FEATURES
 - On-device document translation (ML Kit) — works offline after model download
-- Optional AI chat assistant (Google Gemini) for document questions
+- On-device document summaries and question answers selected from matching passages
 - Edge detection and image enhancement powered by on-device ML (TFLite)
 
 🏆 PREMIUM
@@ -106,12 +102,11 @@ accesses and how it is handled.
    packs are downloaded to your device from Google and cached; translations
    are processed on-device and are not sent to us.
 
-4. AI CHAT (OPTIONAL — Google Gemini)
-   If you enable the AI chat assistant, the text you type is sent to
-   Google's Gemini API to generate a response. The AI chat feature is
-   OPTIONAL and off by default when no API key is configured. Do not submit
-   sensitive or confidential information in the chat. Requests are handled
-   under Google's terms and privacy policy.
+4. DOCUMENT INSIGHTS (ON-DEVICE)
+   The assistant extracts text from the selected PDF and builds summaries and answers by
+   selecting matching passages. Documents and questions are processed locally and are not
+   sent to a cloud AI service. Results may omit context; verify important details against
+   the source document.
 
 5. ADS (FREE TIER)
    The free tier displays ads served by Google AdMob. AdMob may collect
@@ -126,7 +121,7 @@ accesses and how it is handled.
 7. DATA RETENTION & DELETION
    We do not maintain accounts or cloud storage. All app data lives in your
    device storage and app sandbox. Deleting the app removes its local data.
-   To stop AI chat data transmission, simply stop using the chat feature.
+   
 
 8. CHILDREN'S PRIVACY
    The app does not knowingly collect personal information from children.
@@ -145,17 +140,17 @@ accesses and how it is handled.
 
 | Question | Answer |
 |---|---|
-| Does the app collect or share any required user data? | **Yes** (ads + optional AI chat; core document features collect nothing) |
+| Does the app collect or share any required user data? | **Yes** — disclose data collected by the AdMob SDK; verify the current SDK data disclosure when completing this form. Document content is processed locally. |
 | **File and docs** | **Not collected** — processed only on-device |
 | **Photos / images** | **Not collected** — camera images processed locally and discarded |
-| **App activity** (ad interactions, UI analytics) | Collected **by AdMob** in the free tier |
-| **Device or other IDs** (advertising ID) | Collected **by AdMob** in the free tier |
-| **Approximate location** | Collected **by AdMob** in the free tier |
-| **User-generated text** (AI chat) | **Collected / processed server-side** ONLY when the optional Gemini chat feature is used |
+| **App activity** (ad interactions, UI analytics) | Check the current AdMob SDK data disclosure and declare the applicable categories |
+| **Device or other IDs** (advertising ID) | Check the current AdMob SDK data disclosure and declare the applicable categories |
+| **Approximate location** | Verify against the current AdMob SDK data disclosure before submitting; do not rely on this draft alone |
+| **User-generated text** (document questions) | Not collected by this app — processed locally on the device |
 | Personal info, contacts, financial, health, messages | **Not collected** |
-| Data shared with third parties | Yes — Google (AdMob ads, Gemini chat); no other sharing |
+| Data shared with third parties | Google AdMob SDK data, as disclosed by the SDK; no document text is sent to an AI service |
 | Data encryption in transit | **Yes** — all network traffic over HTTPS |
-| Data deletion mechanisms | On-device data removed with app data; chat data not stored by us |
+| Data deletion mechanisms | On-device data removed with app data |
 | Data safety for children | App is not directed at children; no child data collected |
 | Security practices | HTTPS only; sensitive data handled on-device; encrypted PDFs use AES-256 |
 
@@ -165,27 +160,25 @@ accesses and how it is handled.
 
 | # | Item | Status / Action |
 |---|---|---|
-| 1 | **AAB bundle** (`bundleRelease`) | ✅ **Rebuilt Aug 8, 2026** (`BUILD SUCCESSFUL` in ~1m45s) — `app/build/outputs/bundle/release/app-release.aab` (94.7 MB; per-device split is ~15–25 MB). Signed with `app/release-keystore.jks` (upload key — **back it up**), minified + shrunk, ABIs `arm64-v8a` + `armeabi-v7a` (emulator-only `x86_64` excluded), `isDebuggable=false` |
-| 2 | **versionCode / versionName** | ✅ `1` / `1.0.0` in `app/build.gradle.kts` |
+| 1 | **AAB bundle** (`bundleRelease`) | ⏳ Rebuild from current source and verify signature, native page-size alignment, and device install before upload. Existing AAB is dated Oct 23, 2026 and predates pending changes. |
+| 2 | **versionCode / versionName** | ✅ `6` / `1.0.5` in `app/build.gradle.kts` |
 | 3 | **Release signing** | ✅ Signed with `app/keystore.properties` (CN=PDF All Rounder); **back up the keystore + passwords — they cannot be recovered** |
 | 4 | **R8 / ProGuard** | ✅ `isMinifyEnabled = true`, `isShrinkResources = true` for release |
-| 5 | **AdMob APPLICATION_ID** | ⚠️ **BLOCKER** — manifest currently uses Google's **test** ID `ca-app-pub-3940256099942544~3347511713`. Replace with your real AdMob app ID before release, and create real ad unit IDs in `AdBanner.kt`. |
+| 5 | **AdMob IDs** | ✅ Production app, banner, and rewarded-interstitial IDs are configured in `AndroidManifest.xml` and `AdIds.kt`. Confirm the AdMob app is approved and the IDs belong to this app before rollout. |
 | 5b | **Play App Signing (opt-in)** | ⚠️ At first release, opt into **Play App Signing** — Google manages the distribution key; your local keystore becomes the **Upload Key**. Keep both keystore files + passwords safe. |
-| 5c | **API fingerprint registration (Gemini)** | ⚠️ Restrict the optional Gemini API key in Google AI Studio using the **App Signing Key SHA-1** from Play Console → App integrity → Play app signing (live builds use Google's key, not the local upload key). Local upload-key fingerprints: SHA-1 `0F:DB:FB:3B:2B:4D:AC:A2:4C:8E:53:77:AF:A5:12:09:E9:62:15:43`, SHA-256 `72:4C:B6:EF:78:EA:C9:D1:2A:12:54:5B:17:7E:FE:0C:41:78:07:1A:73:C7:28:C2:59:CB:D9:F4:82:A2:77:DC` |
 | 6 | **All files access (MANAGE_EXTERNAL_STORAGE)** | ⚠️ Play Console → App content → **All files access declaration** must be completed and approved. Justify as a **document/file manager** use case. |
 | 6b | **14-day Closed Testing (personal accounts)** | ⚠️ **MANDATORY** for personal accounts created after Nov 13, 2023: 12+ opted-in testers must keep the app installed for 14 consecutive days before Production access. |
-| 7 | **Privacy Policy URL** | ✅ **Live** — hosted at `https://dingdongames-ship-it.github.io/pdf-all-rounder/` (GitHub Pages from `docs/index.html`) |
+| 7 | **Privacy Policy URL** | ✅ `https://dingdongames-ship-it.github.io/pdf-all-rounder/` (GitHub Pages from `docs/index.html`) |
 | 7b | **Terms of Use URL** | ✅ **Live** — hosted at `https://dingdongames-ship-it.github.io/pdf-all-rounder/terms.html` (`docs/terms.html`), wired to Settings → Terms of Use |
 | 8 | **Data Safety form** | ⚠️ Submit answers from Section 3 |
 | 9 | **Content rating (IARC)** | ⚠️ Complete the questionnaire (expect "Everyone" — no violence, no mature content) |
 | 10 | **Target audience** | ⚠️ Set "13+" or "Everyone", no ads personalization for children; configure US state privacy (US Privacy) + GDPR consent via AdMob |
-| 11 | **Gemini API key** | ⚠️ Optional — add `GEMINI_API_KEY=...` to `local.properties` **or** fetch from a backend before release (key in BuildConfig is extractable from the APK) |
 | 12 | **App icon / feature graphic** | ⚠️ Provide 512×512 icon (current is the default template) + 1024×500 feature graphic |
 | 13 | **Screenshots** | ✅ **Real captures ready** — `store-assets/screenshots/01-library.png` … `05-recycle-bin.png` (1344×2992, 9:16-ish, within 320–3840 px spec) captured from the Pixel 10 Pro XL emulator, plus branded 1080×1920 JPGs (`screenshot-1-reader.jpg` … `screenshot-5-ai.jpg`). Upload ≥2 |
 | 14 | **Category** | ✅ Productivity (or Tools) |
 | 15 | **Ads consent SDK** | ⚠️ Optional — use the Google UMP SDK for GDPR/EU/UK consent in the free tier |
 | 16 | **Backup policy** | ✅ `android:allowBackup="false"` — documents are never backed up to Google cloud |
-| 17 | **No claimed-but-missing features** | ✅ **Fixed Aug 8, 2026** — the 13 unbuilt Tools tiles (Word/PPT conversion, PDF to image, ID card, image-to-text, edit-text, annotate, compress, watermark, import/create) and the dead library action-sheet cards were **hidden** for v1.0.0. The store description above now claims only shipped features. Ship the hidden tools wired as a post-launch update. |
+| 17 | **No claimed-but-missing features** | ✅ **Fixed Aug 8, 2026** — the 13 unbuilt Tools tiles (Word/PPT conversion, PDF to image, ID card, image-to-text, edit-text, annotate, compress, watermark, import/create) and the dead library action-sheet cards were **hidden** for v1.0.5. The store description above now claims only shipped features. Ship the hidden tools wired as a post-launch update. |
 
 ---
 
@@ -212,7 +205,7 @@ accesses and how it is handled.
    (⚠️ **MANDATORY 14-day closed test for personal accounts created after Nov 13, 2023** —
    at least 12 opted-in testers must keep the app installed for 14 consecutive days
    before you can apply for Production access), then **Production**.
-8. Release notes for v1.0.0: `Initial release — PDF reader, editor, scanner, converter, security & AI chat.`
+8. Use release notes that match the rebuilt `1.0.5` bundle and the features enabled in that build.
 
 ---
 
@@ -235,23 +228,21 @@ accesses and how it is handled.
 | Screenshot 2 — Annotate | `store-assets/screenshots/screenshot-2-annotate.jpg` | 1080×1920 | ✅ branded from real capture |
 | Screenshot 3 — Scanner/OCR | `store-assets/screenshots/screenshot-3-scanner.jpg` | 1080×1920 | ✅ branded from real capture |
 | Screenshot 4 — Converters | `store-assets/screenshots/screenshot-4-convert.jpg` | 1080×1920 | ✅ branded from real capture |
-| Screenshot 5 — AI Chat | `store-assets/screenshots/screenshot-5-ai.jpg` | 1080×1920 | ✅ branded from real capture |
+| Screenshot 5 — Document Insights | `store-assets/screenshots/screenshot-5-ai.jpg` | 1080×1920 | ✅ branded from real capture |
 | **Screenshot gallery page** | `store-assets/screenshots/preview.html` | self-contained | ✅ polished (horizontal scroll, hover captions) |
 | **Product tour page** | `store-assets/tour.html` | self-contained | ✅ hero + feature grid + screens + privacy link |
 
 > The **real 1344×2992 captures** (01–05) are used by the gallery and the product
 > tour pages and are within Play Store's 320–3840 px spec. The branded JPGs
 > composite the older smoke-test captures — swap in fresh high-res captures of
-> Reader, Editor, Scanner, Converters and AI Chat before launch for the best
+> Reader, Editor, Scanner, Converters and Document Insights before launch for the best
 > conversion rate. Regenerate both pages any time with:
 > `bash tools/make-preview.sh <project-root> [--lean]`.
 
 ## 7. Final Launch Steps (developer actions)
 
-1. **AdMob IDs** — replace the test IDs (they are centralized for a one-line
-   swap):
-   - `AndroidManifest.xml` → `com.google.android.gms.ads.APPLICATION_ID`
-   - `app/.../ui/ad/AdIds.kt` → `BANNER_AD_UNIT` (your real banner unit)
+1. **AdMob** — production IDs are already configured in the manifest and `AdIds.kt`.
+   Confirm the app and ad units are active in AdMob and verify consent behavior before rollout.
 2. **Host the privacy policy** (Section 2) at a public HTTPS URL and paste it
    into Play Console → App Content → Privacy Policy.
 3. **Upload graphics** from Section 6 into Play Console → Store Listing, plus
@@ -264,62 +255,29 @@ accesses and how it is handled.
    PDF viewing/saving), IARC content rating, and target audience.
 5. Roll out: Internal testing → Closed testing → Production.
 
-## 7b. AdMob Go-Live Swap Guide (2 edits, ~5 minutes)
+## 7b. AdMob Configuration
 
-> The app currently uses **Google's official TEST IDs** so dev builds render ads safely.
-> Google will reject/break a production build that still uses test IDs — swap both
-> before uploading the final AAB. There are exactly **two swap points**, both already
-> marked in code with `⚠️ GO-LIVE SWAP POINT` comments.
-
-### Step 0 — Get your real IDs (AdMob console, ~5 min)
-1. Go to [apps.admob.com](https://apps.admob.com) and sign in with **dingdonggames@gmail.com**.
-2. **Apps → Add app** → select **Android** → enter the package name `com.pdfallrounder.app`
-   → link it to the Play listing when prompted (or do it later in AdMob → Settings).
-3. Once the app exists, open **App settings → App ID** — copy the value
-   (format `ca-app-pub-XXXXXXXXXXXX~YYYYYYYYYY`). This is **Swap #1**.
-4. **Ad units → Create ad unit → Banner** — name it `banner_main`, size **Adaptive**,
-   copy the unit ID (format `ca-app-pub-XXXXXXXXXXXX/YYYYYYYYYY`). This is **Swap #2**.
-
-### Swap #1 — App ID in the manifest
-- File: `app/src/main/AndroidManifest.xml`
-- Find: `<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" ...>`
-- Replace `android:value="ca-app-pub-3940256099942544~3347511713"` with your real App ID.
-
-### Swap #2 — Banner unit in code
-- File: `app/src/main/java/com/pdfallrounder/app/presentation/ui/ad/AdIds.kt`
-- Find `const val PRODUCTION_BANNER_AD_UNIT = ""` — paste your real banner unit ID
-  between the quotes. The app automatically serves `PRODUCTION_BANNER_AD_UNIT`
-  once non-empty (falls back to the test unit while empty).
-
-### Verify after the swap
-```bash
-./gradlew :app:assembleDebug
-# then run the app — ads must fill with real creatives (not "test ad" labels)
-```
-
-> ⚠️ Real IDs only work after the app is registered in AdMob AND (for release builds)
-> the AAB is uploaded to Play Console. Keep test IDs until you're ready to ship.
+Production app, banner, and rewarded-interstitial IDs are configured in the Android manifest and `AdIds.kt`. Before release, verify that the app and ad units are active in AdMob, complete the ads declaration in Play Console, and confirm that consent messaging behaves correctly for regions where it is required. Do not replace the configured IDs with test IDs in the release bundle.
 
 ---
-
 ## 8. Release Readiness Score
 
 | Area | Status |
 |---|---|
-| Code builds to signed AAB | ✅ rebuilt + verified Aug 8, 2026 |
-| Unit tests (146) | ✅ 0 failures (incl. Compose smoke test, cache/haptics, Room migration) |
-| Versioning & R8 | ✅ v1.0.0 (versionCode 1), minify + shrink verified |
+| Code builds to signed AAB | ⏳ Rebuild and verify current source before upload |
+| Unit tests | ⏳ Run current suite before upload |
+| Versioning & R8 | ✅ v1.0.5 (versionCode 6), minify + shrink enabled |
 | Listing metadata (this file) | ✅ |
 | Privacy policy + data safety | ✅ drafted + hosted at https://dingdongames-ship-it.github.io/pdf-all-rounder/ |
 | Store screenshots / gallery / tour page | ✅ real Pixel captures + branded JPGs + HTML pages |
-| AdMob real IDs | ⚠️ replace test IDs (`AndroidManifest.xml` + `AdIds.kt`) |
+| AdMob IDs | ✅ Production IDs configured; verify account and consent setup |
 | All-files-access declaration | ⚠️ pending in Play Console |
 | Localization (in-app picker) | ✅ all ~330 UI strings extracted to strings.xml (en); add locale resources for translations |
 | Baseline profile | ⚠️ starter profile committed; regeneration blocked on API 37 preview emulator (use stable API 29–36 image) |
 
 ---
 
-## 9. Play Console Click-Path — field-by-field (v1.0.0 upload)
+## 9. Play Console Click-Path — field-by-field (current release)
 
 > Login: **dingdonggames@gmail.com** → [play.google.com/console](https://play.google.com/console)
 > → select **PDF All Rounder** (already created). Work top-to-bottom, then upload.
@@ -344,7 +302,7 @@ https://dingdongames-ship-it.github.io/pdf-all-rounder/
 
 **3 · Data safety** → use the answer table in Section 3 verbatim (File/docs NOT
 collected; device ID, approximate location, app activity collected by AdMob in
-free tier; user text only for optional AI chat).
+free tier; document questions are processed locally).
 
 **4 · App access** → `All files access` declaration: `Yes` — justification:
 > "This app is a document/file manager. It needs all-files access so users can
@@ -356,7 +314,7 @@ free tier; user text only for optional AI chat).
 - Violence: `None` · Sexual content: `None` · Language: `None` · Gambling: `None`
 - Controlled substances / tobacco / alcohol: `None`
 - User-generated content sharing / social / location: `No` to all interactive
-  elements (AI chat is user↔AI, not user↔user)
+  elements (document questions are answered locally, not sent to other users)
 - Expected result: **Everyone** (save when rating shows)
 
 **6 · Target audience** → `13+` · Not directed at children · No ads
@@ -384,9 +342,9 @@ AdMob UMP SDK (see checklist #10/#15).
 2. Add your Google email (`dingdonggames@gmail.com`) + 1–2 test devices as testers.
 3. **Create new release** → upload:
 ```
-app/build/outputs/bundle/release/app-release.aab   (94.7 MB, v1.0.0, signed)
+app/build/outputs/bundle/release/app-release.aab (rebuild and verify before upload)
 ```
-4. Release notes: `Initial release — PDF reader, editor, scanner, converter, security & AI chat.`
+4. Release notes: `PDF reading, editing and file discovery improvements, plus smoother signature placement.`
 5. Rollout `100%` → **Save → Review → Send for review** (internal tracks are
    usually available within seconds-to-minutes, no full review).
 6. Install the app on the test device via the internal-testing opt-in link and

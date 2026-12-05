@@ -44,7 +44,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.pdfallrounder.app.data.premium.PremiumRepository
 
 @Composable
 private fun premiumFeatures(): List<String> = listOf(
@@ -67,6 +66,8 @@ fun PaywallScreen(
     onStartTrial: () -> Unit,
     onRestore: () -> Unit,
     trialAlreadyStarted: Boolean,
+    yearly: PlanPricing,
+    monthly: PlanPricing,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -178,102 +179,61 @@ fun PaywallScreen(
 
             Spacer(Modifier.height(24.dp))
 
-            // Yearly card (highlighted)
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp)),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                )
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            stringResource(R.string.yearly),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.primary
-                        ) {
-                            Text(
-                                PremiumRepository.YEARLY_DISCOUNT,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        PremiumRepository.YEARLY_PRICE,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        stringResource(R.string.best_value_yearly),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Button(
-                        onClick = { if (trialAlreadyStarted) onSubscribeYearly() else onStartTrial() },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            if (trialAlreadyStarted) stringResource(R.string.subscribe_yearly) else stringResource(R.string.start_free_trial),
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
+            // Price cards. Every price and percentage shown here comes from Google Play
+            // (localised currency, real base-plan price). Nothing is shown if Play has not
+            // provided it, so the screen can never display an invented price or discount.
+            PlanCard(
+                title = stringResource(R.string.yearly),
+                highlighted = true,
+                price = yearly.price,
+                regularPrice = yearly.regularPrice,
+                badge = yearly.badge(),
+                subtitle = when {
+                    yearly.percentOff != null -> stringResource(R.string.intro_price_new_subscribers)
+                    yearly.savingsVsMonthly != null -> stringResource(R.string.best_value_yearly_pct, yearly.savingsVsMonthly)
+                    else -> stringResource(R.string.best_value_yearly)
+                },
+                buttonText = if (trialAlreadyStarted) stringResource(R.string.subscribe_yearly) else stringResource(R.string.start_free_trial),
+                onClick = { if (trialAlreadyStarted) onSubscribeYearly() else onStartTrial() }
+            )
 
             Spacer(Modifier.height(12.dp))
 
-            // Monthly card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        stringResource(R.string.monthly),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        PremiumRepository.MONTHLY_PRICE,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        stringResource(R.string.flexible_monthly),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = onSubscribeMonthly,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.subscribe_monthly), fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
+            PlanCard(
+                title = stringResource(R.string.monthly),
+                highlighted = false,
+                price = monthly.price,
+                regularPrice = monthly.regularPrice,
+                badge = monthly.badge(),
+                subtitle = if (monthly.percentOff != null) stringResource(R.string.intro_price_new_subscribers)
+                           else stringResource(R.string.flexible_monthly),
+                buttonText = stringResource(R.string.subscribe_monthly),
+                onClick = onSubscribeMonthly
+            )
 
             Spacer(Modifier.height(8.dp))
 
             TextButton(onClick = onRestore) {
                 Text(stringResource(R.string.restore_purchases))
+            }
+
+            // 2026 Google Play Policy: in-app subscription management
+            // Opens Play Store subscription page (≤2 taps to cancel)
+            val manageSubContext = androidx.compose.ui.platform.LocalContext.current
+            TextButton(
+                onClick = {
+                    val intent = android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://play.google.com/store/account/subscriptions")
+                    )
+                    manageSubContext.startActivity(intent)
+                }
+            ) {
+                Text(
+                    stringResource(R.string.manage_subscription),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             Text(
@@ -283,6 +243,109 @@ fun PaywallScreen(
                 textAlign = TextAlign.Center,
                 fontSize = 11.sp
             )
+        }
+    }
+}
+
+
+/**
+ * What the paywall may say about one plan. Built only from Google Play product details:
+ * [price]/[regularPrice] are Play's formatted strings and the percentages are computed from
+ * Play's micro-unit amounts in the same currency.
+ */
+data class PlanPricing(
+    /** The Play product the purchase button buys — always the one whose price is displayed. */
+    val productId: String = "",
+    val price: String? = null,
+    /** Shown struck through, only when this is a genuine introductory price below the regular plan. */
+    val regularPrice: String? = null,
+    val percentOff: Int? = null,
+    val savingsVsMonthly: Int? = null
+) {
+    @Composable
+    fun badge(): String? = when {
+        percentOff != null -> stringResource(R.string.percent_off, percentOff)
+        savingsVsMonthly != null -> stringResource(R.string.save_percent, savingsVsMonthly)
+        else -> null
+    }
+
+    companion object {
+        /** Percentage saved by [offerMicros] vs [regularMicros]; null unless both are real and comparable. */
+        fun percent(offerMicros: Long?, regularMicros: Long?, sameCurrency: Boolean): Int? {
+            if (!sameCurrency || offerMicros == null || regularMicros == null) return null
+            if (offerMicros <= 0L || regularMicros <= 0L || offerMicros >= regularMicros) return null
+            val pct = ((regularMicros - offerMicros) * 100 / regularMicros).toInt()
+            return pct.takeIf { it in 1..99 }
+        }
+    }
+}
+
+@Composable
+private fun PlanCard(
+    title: String,
+    highlighted: Boolean,
+    price: String?,
+    regularPrice: String?,
+    badge: String?,
+    subtitle: String,
+    buttonText: String,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (highlighted) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp)) else Modifier),
+        shape = RoundedCornerShape(16.dp),
+        colors = if (highlighted) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f))
+                 else CardDefaults.cardColors()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (badge != null) {
+                    Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFF2E7D32)) {
+                        Text(
+                            badge,
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                price ?: stringResource(R.string.price_shown_in_play),
+                style = if (price != null) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold
+            )
+            if (regularPrice != null) {
+                Text(
+                    stringResource(R.string.regular_price, regularPrice),
+                    style = MaterialTheme.typography.bodySmall.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(10.dp))
+            if (highlighted) {
+                Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(buttonText, fontWeight = FontWeight.Bold) }
+            } else {
+                OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(buttonText, fontWeight = FontWeight.Bold) }
+            }
+            if (price != null) {
+                Text(
+                    stringResource(R.string.renews_at_price, price),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
         }
     }
 }

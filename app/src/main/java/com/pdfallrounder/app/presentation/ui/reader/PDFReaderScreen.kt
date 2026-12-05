@@ -1,13 +1,22 @@
 package com.pdfallrounder.app.presentation.ui.reader
 
 import com.pdfallrounder.app.R
+import com.pdfallrounder.app.features.TranslationFeatureLauncher
+import com.pdfallrounder.app.presentation.ui.components.GoToPageDialog
 
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Translate
 import android.graphics.Bitmap
+import android.app.Activity
+import android.content.ContextWrapper
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -62,6 +71,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.TextSnippet
 import androidx.compose.material.icons.automirrored.filled.ViewSidebar
@@ -116,6 +127,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pdfallrounder.app.presentation.viewmodel.PDFReaderViewModel
 import kotlinx.coroutines.launch
 import com.pdfallrounder.app.presentation.ui.ad.AdBanner
+import com.pdfallrounder.app.presentation.ui.ad.AnchoredBottomBanner
 import androidx.compose.material.icons.automirrored.filled.Toc
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Image
@@ -132,6 +144,7 @@ fun PDFReaderScreen(
     modifier: Modifier = Modifier,
     isPremium: Boolean = true,
     onUpgrade: () -> Unit = {},
+    openForms: Boolean = false,
     viewModel: PDFReaderViewModel = viewModel()
 ) {
     val currentPage by viewModel.currentPage.collectAsState()
@@ -166,6 +179,20 @@ fun PDFReaderScreen(
     var showShareSheet by remember { androidx.compose.runtime.mutableStateOf(false) }
     var showThumbnailsPanel by remember { androidx.compose.runtime.mutableStateOf(false) }
     val context = LocalContext.current
+    val activity = remember(context) {
+        var current = context
+        while (current is ContextWrapper && current !is Activity) current = current.baseContext
+        current as? Activity
+    }
+    var readerBrightness by remember { mutableStateOf(1f) }
+    DisposableEffect(activity) {
+        val previousBrightness = activity?.window?.attributes?.screenBrightness
+        onDispose {
+            if (activity != null && previousBrightness != null) {
+                activity.window.attributes = activity.window.attributes.apply { screenBrightness = previousBrightness }
+            }
+        }
+    }
     val thumbnails by viewModel.thumbnails.collectAsState()
     val isReflowActive by viewModel.isReflowActive.collectAsState()
     val reflowLines by viewModel.reflowLines.collectAsState()
@@ -180,8 +207,45 @@ fun PDFReaderScreen(
     val isExtracting by viewModel.isExtracting.collectAsState()
     var showImageExtractionDialog by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
+    var showGoToPageDialog by remember { mutableStateOf(false) }
+    var isImmersiveMode by remember { mutableStateOf(false) }
+    // The page always fills the whole screen; toolbars float over it and hide themselves.
+    var chromeVisible by remember { mutableStateOf(true) }
+    var chromeTouch by remember { mutableStateOf(0) }
+    val toggleChrome: () -> Unit = { chromeVisible = !chromeVisible; chromeTouch++ }
+    HideSystemBars()
+    var translateState by remember { mutableStateOf<TranslationFeatureLauncher.State?>(null) }
     val haptic = LocalHapticFeedback.current
 
+    // On-demand translation module status (install progress / failure).
+    when (translateState) {
+        TranslationFeatureLauncher.State.DOWNLOADING -> {
+            AlertDialog(
+                onDismissRequest = { translateState = null },
+                title = { Text(stringResource(R.string.translate_page)) },
+                text = { Text(stringResource(R.string.downloading_translation_module)) },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = { translateState = null }) {
+                        Text(stringResource(R.string.ok))
+                    }
+                }
+            )
+        }
+        TranslationFeatureLauncher.State.FAILED -> {
+            AlertDialog(
+                onDismissRequest = { translateState = null },
+                title = { Text(stringResource(R.string.translate_page)) },
+                text = { Text(stringResource(R.string.translation_module_failed)) },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = { translateState = null }) {
+                        Text(stringResource(R.string.ok))
+                    }
+                }
+            )
+        }
+        TranslationFeatureLauncher.State.LAUNCHED -> translateState = null
+        null -> Unit
+    }
     // Form field edit dialog (shown when user taps a form field)
     if (selectedFormField != null) {
         val field = selectedFormField!!
@@ -272,6 +336,8 @@ fun PDFReaderScreen(
         ReaderBackground.AMOLED -> Color(0xFF000000)   // Pure black
     }
 
+    val isNightMode = readerBackground == ReaderBackground.DARK || readerBackground == ReaderBackground.AMOLED
+
     val needsPassword by viewModel.needsPassword.collectAsState()
     val passwordError by viewModel.passwordError.collectAsState()
 
@@ -333,9 +399,37 @@ fun PDFReaderScreen(
         viewModel.openDocument(documentPath)
     }
 
+    // "Fill form" shortcut: scan every page and tell the user if there is nothing to fill.
+    // Fields are tapped directly on the page, so no extra form UI needs opening.
+    val formSnackbarHostState = remember { SnackbarHostState() }
+    val noFieldsMessage = stringResource(R.string.fill_form_no_fields)
+    androidx.compose.runtime.LaunchedEffect(openForms, documentPath) {
+        if (openForms) {
+            viewModel.pageBitmap.first { it != null } // document is open once a page is rendered
+            if (!viewModel.documentHasFormFields()) {
+                formSnackbarHostState.showSnackbar(noFieldsMessage)
+            }
+        }
+    }
+
+    // Auto-hide the floating toolbars after a few seconds of no interaction, unless a menu,
+    // search or read-aloud is in use.
+    androidx.compose.runtime.LaunchedEffect(chromeVisible, chromeTouch, showMenu, isSearchActive, isSpeaking) {
+        if (chromeVisible && !showMenu && !isSearchActive && !isSpeaking) {
+            kotlinx.coroutines.delay(4000)
+            chromeVisible = false
+        }
+    }
+
     Scaffold(
+        containerColor = readerBgColor,
+        snackbarHost = { SnackbarHost(formSnackbarHostState) },
         topBar = {
-            Column {
+            AnimatedVisibility(
+                visible = !isImmersiveMode && chromeVisible,
+                enter = slideInVertically { -it } + fadeIn(),
+                exit = slideOutVertically { -it } + fadeOut()
+            ) { Column {
                 TopAppBar(
                     title = {
                         Text(
@@ -382,6 +476,7 @@ fun PDFReaderScreen(
                             }
                             DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                                 // ... (Dropdown items)
+
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.bookmarks)) },
                                     onClick = { showMenu = false; showBookmarksDialog = true },
@@ -394,6 +489,7 @@ fun PDFReaderScreen(
                                         leadingIcon = { Icon(Icons.AutoMirrored.Filled.Toc, null) }
                                     )
                                 }
+
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.extract_images)) },
                                     onClick = { showMenu = false; viewModel.extractImagesFromCurrentPage(); showImageExtractionDialog = true },
@@ -406,31 +502,71 @@ fun PDFReaderScreen(
                                         leadingIcon = { Icon(Icons.Default.Info, null) }
                                     )
                                 }
+
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.statistics)) },
                                     onClick = { showMenu = false; viewModel.computeStats(); showStatsDialog = true },
                                     leadingIcon = { Icon(Icons.Default.QueryStats, null) }
                                 )
+
                                 DropdownMenuItem(
                                     text = { Text(if (isSpeaking) stringResource(R.string.stop_reading) else stringResource(R.string.read_aloud)) },
                                     onClick = { showMenu = false; viewModel.toggleSpeech() },
                                     leadingIcon = { Icon(if (isSpeaking) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp, null) }
                                 )
+
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.translate_page)) },
+                                    onClick = {
+                                        showMenu = false
+                                        TranslationFeatureLauncher.openTranslation(
+                                            context,
+                                            viewModel.getCurrentPageText(),
+                                            onState = { translateState = it }
+                                        )
+                                    },
+                                    leadingIcon = { Icon(Icons.Default.Translate, null) }
+                                )
+
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.search_all_pages)) },
                                     onClick = { showMenu = false; viewModel.openGlobalSearch() },
                                     leadingIcon = { Icon(Icons.Default.Pageview, null) }
                                 )
+
                                 DropdownMenuItem(
                                     text = { Text(if (isReflowActive) stringResource(R.string.exit_reflow) else stringResource(R.string.text_reflow)) },
                                     onClick = { showMenu = false; viewModel.toggleReflow() },
                                     leadingIcon = { Icon(Icons.AutoMirrored.Filled.TextSnippet, null) }
                                 )
+
                                 DropdownMenuItem(
                                     text = { Text(if (showThumbnailsPanel) stringResource(R.string.hide_thumbnails) else stringResource(R.string.show_thumbnails)) },
                                     onClick = { showMenu = false; showThumbnailsPanel = !showThumbnailsPanel },
                                     leadingIcon = { Icon(Icons.AutoMirrored.Filled.ViewSidebar, null) }
                                 )
+
+                                DropdownMenuItem(
+                                    text = { Text(if (isImmersiveMode) "Exit fullscreen" else stringResource(R.string.fullscreen)) },
+                                    onClick = { showMenu = false; isImmersiveMode = !isImmersiveMode },
+                                    leadingIcon = { Icon(
+                                        if (isImmersiveMode) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                                        null
+                                    ) }
+                                )
+
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.go_to_page)) },
+                                    onClick = { showMenu = false; showGoToPageDialog = true },
+                                    leadingIcon = { Icon(Icons.Default.Pageview, null) }
+                                )
+
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.print_pdf)) },
+                                    onClick = { showMenu = false; PrintPdfHelper.printPdf(context, documentPath, documentPath.substringAfterLast('/')) },
+                                    leadingIcon = { Icon(Icons.Default.Share, null) }
+                                )
+
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.share)) },
                                     onClick = { showMenu = false; showShareSheet = true },
@@ -440,25 +576,20 @@ fun PDFReaderScreen(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        // Translucent so the full-screen page shows through.
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
                         titleContentColor = MaterialTheme.colorScheme.onSurface
                     )
                 )
-                
-                // Suggestive AI - Smart Action Bar
-                SmartActionBar(
-                    onAutoFill = { viewModel.autoFillForm() },
-                    isForm = hasFormFields
-                )
-            }
+            } }
         },
         bottomBar = {
             Column {
-                if (!isPremium) {
-                    Surface(tonalElevation = 8.dp) {
-                        AdBanner(Modifier.fillMaxWidth())
-                    }
-                }
+            AnimatedVisibility(
+                visible = !isImmersiveMode && chromeVisible,
+                enter = slideInVertically { it } + fadeIn(),
+                exit = slideOutVertically { it } + fadeOut()
+            ) { Column {
                 // TTS mini-player (visible when speaking)
                 if (isSpeaking) {
                     TTSSpeedBar(
@@ -470,8 +601,9 @@ fun PDFReaderScreen(
 
                 // Page navigation bar
                 Surface(
-                    tonalElevation = 3.dp,
-                    shadowElevation = 4.dp
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -541,14 +673,22 @@ fun PDFReaderScreen(
                         }
                     }
                 }
+
+            } }
+                // Securely anchored bottom banner: zero overlap with navigation controls
+                if (!isPremium) {
+                    AnchoredBottomBanner()
+                }
             }
         },
         modifier = modifier
     ) { padding ->
+        // Content ignores the bar padding on purpose: the page uses the whole screen and the
+        // translucent toolbars float on top of it.
+        Box(Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
         ) {
             // ── Thumbnail sidebar ──
             if (showThumbnailsPanel && thumbnails.isNotEmpty()) {
@@ -600,12 +740,42 @@ fun PDFReaderScreen(
                         }
                     }
                     else -> {
+                        if (isImmersiveMode) {
+                            // Immersive reader mode — auto-hiding bars, tap-to-toggle
+                            com.pdfallrounder.app.presentation.ui.reader.ImmersiveReaderOverlay(
+                                currentPage = currentPage,
+                                totalPages = pageCount,
+                                brightness = readerBrightness,
+                                isFullScreen = true,
+                                onBack = { isImmersiveMode = false },
+                                onBrightnessChange = { value ->
+                                    readerBrightness = value
+                                    activity?.window?.let { window ->
+                                        window.attributes = window.attributes.apply { screenBrightness = value }
+                                    }
+                                },
+                                onToggleFullScreen = { isImmersiveMode = false },
+                                onPageJump = { viewModel.goToPage(it) },
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                PDFPageView(
+                                    bitmap = pageBitmap,
+                                    highlightRects = searchHighlightRects,
+                                    currentHighlightIndex = currentSearchResultIdx,
+                                    onZoomChanged = { zoom -> viewModel.setZoom(zoom) },
+                                    nightMode = isNightMode,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        } else {
                         Box(modifier = Modifier.fillMaxSize()) {
                             PDFPageView(
                                 bitmap = pageBitmap,
                                 highlightRects = searchHighlightRects,
                                 currentHighlightIndex = currentSearchResultIdx,
                                 onZoomChanged = { zoom -> viewModel.setZoom(zoom) },
+                                nightMode = isNightMode,
+                                onTap = toggleChrome,
                                 modifier = Modifier.fillMaxSize()
                             )
 
@@ -628,6 +798,8 @@ fun PDFReaderScreen(
                                                 }
                                                 if (tappedField != null) {
                                                     viewModel.selectFormField(tappedField)
+                                                } else {
+                                                    toggleChrome()
                                                 }
                                             }
                                         }
@@ -653,6 +825,7 @@ fun PDFReaderScreen(
                                 }
                             }
                         }
+                        } // end else (non-immersive mode)
                     }
                 }
             }
@@ -692,6 +865,18 @@ fun PDFReaderScreen(
                 MetadataDialog(
                     metadata = currentMetadata,
                     onDismiss = { showMetadataDialog = false }
+                )
+            }
+
+            if (showGoToPageDialog && pageCount > 0) {
+                GoToPageDialog(
+                    totalPages = pageCount,
+                    currentPage = currentPage,
+                    onDismiss = { showGoToPageDialog = false },
+                    onGoToPage = { page ->
+                        viewModel.goToPage(page)
+                        showGoToPageDialog = false
+                    }
                 )
             }
 
@@ -814,6 +999,25 @@ fun PDFReaderScreen(
                 )
             }
         }
+
+            // One translucent button floats over the full-screen page while the toolbars are
+            // hidden; tapping it (or tapping the page) brings all reader tools back.
+            AnimatedVisibility(
+                visible = !chromeVisible && !isImmersiveMode,
+                enter = fadeIn(), exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = if (isPremium) 24.dp else 80.dp)
+            ) {
+                FloatingToolsMenu(
+                    expanded = false,
+                    onExpandedChange = { chromeVisible = true; chromeTouch++ },
+                    tools = emptyList(),
+                    openLabel = stringResource(R.string.viewer_tools),
+                    closeLabel = stringResource(R.string.viewer_close_tools)
+                )
+            }
+        } // end full-screen Box
     }
 }
 
@@ -1736,46 +1940,13 @@ private fun StatRow(label: String, value: String) {
 }
 
 @Composable
-private fun SmartActionBar(
-    onAutoFill: () -> Unit,
-    isForm: Boolean
-) {
-    // Only the AI Auto-Fill action is wired today; the Sign / Translate
-    // suggestions are not implemented as in-reader actions, so the bar
-    // shows no dead chips.
-    if (!isForm) return
-
-    Surface(
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(stringResource(R.string.suggestions), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item {
-                    SuggestionChip(
-                        onClick = onAutoFill,
-                        label = { Text(stringResource(R.string.ai_auto_fill)) },
-                        icon = { Icon(Icons.Default.AutoAwesome, null, Modifier.size(14.dp)) }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun PDFPageView(
     bitmap: Bitmap?,
     highlightRects: List<android.graphics.RectF> = emptyList(),
     currentHighlightIndex: Int = -1,
     onZoomChanged: (Float) -> Unit,
+    nightMode: Boolean = false,
+    onTap: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (bitmap == null) return
@@ -1787,6 +1958,8 @@ private fun PDFPageView(
                 this.highlightRects = highlightRects
                 this.currentHighlightIndex = currentHighlightIndex
                 this.onZoomChanged = { zoom -> onZoomChanged(zoom) }
+                this.nightMode = nightMode
+                this.onSingleTap = { onTap() }
             }
         },
         update = { view ->
@@ -1794,6 +1967,8 @@ private fun PDFPageView(
             view.highlightRects = highlightRects
             view.currentHighlightIndex = currentHighlightIndex
             view.onZoomChanged = { zoom -> onZoomChanged(zoom) }
+            view.nightMode = nightMode
+            view.onSingleTap = { onTap() }
         },
         modifier = modifier
     )

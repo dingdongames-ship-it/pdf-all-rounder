@@ -1,11 +1,13 @@
 package com.pdfallrounder.app.presentation.viewmodel
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.RectF
+import android.util.Base64
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pdfallrounder.app.domain.model.PDFAnnotation
-import com.pdfallrounder.app.native.PDFBridge
+import com.pdfallrounder.app.core.nativebridge.NativePdfBridge
 import com.pdfallrounder.app.presentation.InAppReviewManager
 import com.pdfallrounder.app.presentation.ui.editor.AnnotationOverlay
 import com.pdfallrounder.app.presentation.ui.reader.PDFRenderer
@@ -21,6 +23,7 @@ import kotlinx.coroutines.isActive
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * State for a PDF editing session.
@@ -47,10 +50,10 @@ class PDFEditorViewModel : ViewModel() {
     private val _pageBitmap = MutableStateFlow<Bitmap?>(null)
     val pageBitmap: StateFlow<Bitmap?> = _pageBitmap.asStateFlow()
 
-    private val _currentPageSize = MutableStateFlow<Pair<Int, Int>>(Pair(0, 0))
+    private val _currentPageSize = MutableStateFlow(Pair(0, 0))
     val currentPageSize: StateFlow<Pair<Int, Int>> = _currentPageSize.asStateFlow()
 
-    private val _isLoading = MutableStateFlow(false)
+    private val _isLoading = MutableStateFlow(value = false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     // ── Annotation state ──
@@ -117,10 +120,10 @@ class PDFEditorViewModel : ViewModel() {
                 // First apply any pending annotations
                 val applied = saveAnnotationsToDoc(docHandle)
                 // Save — FPDF_SaveAsCopy automatically strips encryption
-                applied && PDFBridge.nativeSaveCopy(docHandle, outputPath)
+                applied && NativePdfBridge.nativeSaveCopy(docHandle, outputPath)
             }
             if (result) {
-                _hasUnsavedChanges = false
+                _hasUnsavedChanges.value = false
                 cancelAutoSave()
                 deleteAutoSaveFile()
             }
@@ -129,7 +132,8 @@ class PDFEditorViewModel : ViewModel() {
     }
 
     /** Tracks whether there are unsaved annotation changes. */
-    private var _hasUnsavedChanges = false
+    private val _hasUnsavedChanges = MutableStateFlow(false)
+    val hasUnsavedChanges: StateFlow<Boolean> = _hasUnsavedChanges.asStateFlow()
 
     /** Auto-save timer job — runs every 60s when there are unsaved changes. */
     private var autoSaveJob: Job? = null
@@ -152,7 +156,7 @@ class PDFEditorViewModel : ViewModel() {
         val totalWords: Int = 0,
         val totalSentences: Int = 0,
         val fonts: List<Pair<String, Float>> = emptyList(),
-        val pageSizes: List<Pair<Int, Int>> = emptyList()
+        val pageSizes: List<Pair<Int, Int>> = emptyList(),
     )
 
     private val _statistics = MutableStateFlow<DocStatistics?>(null)
@@ -163,7 +167,7 @@ class PDFEditorViewModel : ViewModel() {
         viewModelScope.launch {
             val docHandle = renderer.documentHandle
             val count = _pageCount.value
-            if (docHandle == 0L || count == 0) return@launch
+            if ((docHandle == 0L) || (count == 0)) return@launch
 
             val stats = withContext(Dispatchers.IO) {
                 var totalChars = 0
@@ -178,9 +182,9 @@ class PDFEditorViewModel : ViewModel() {
                     sizes.add(pgSize)
 
                     // Text statistics
-                    val tp = PDFBridge.nativeLoadTextPage(docHandle, page)
+                    val tp = NativePdfBridge.nativeLoadTextPage(docHandle, page)
                     if (tp != 0L) {
-                        val text = PDFBridge.nativeGetPageText(tp)
+                        val text = NativePdfBridge.nativeGetPageText(tp)
                         if (text.isNotEmpty()) {
                             totalChars += text.length
                             totalWords += text.split(Regex("\\s+"))
@@ -188,13 +192,13 @@ class PDFEditorViewModel : ViewModel() {
                             totalSentences += text.split(Regex("[.!?]+"))
                                 .count { it.isNotBlank() }
                         }
-                        PDFBridge.nativeCloseTextPage(tp)
+                        NativePdfBridge.nativeCloseTextPage(tp)
                     }
 
                     // Font info
-                    val fontRaw = PDFBridge.nativeGetPageFonts(docHandle, page)
+                    val fontRaw = NativePdfBridge.nativeGetPageFonts(docHandle, page)
                     if (fontRaw.isNotEmpty()) {
-                        for (i in 0 until fontRaw.size step 2) {
+                        for (i in fontRaw.indices step 2) {
                             val name = fontRaw[i]
                             val size = fontRaw.getOrNull(i + 1)?.toFloatOrNull() ?: 0f
                             fontsSet.getOrPut(name) { mutableListOf() }.add(size)
@@ -203,7 +207,7 @@ class PDFEditorViewModel : ViewModel() {
                 }
 
                 // Aggregate unique fonts (pick the most common size per font)
-                val fontsAgg = fontsSet.map { (name, sizesList) ->
+                val fontsAgg = fontsSet.asSequence().map { (name, sizesList) ->
                     val avgSize = sizesList.average().toFloat()
                     Pair(name, avgSize)
                 }.sortedBy { it.first }
@@ -213,8 +217,8 @@ class PDFEditorViewModel : ViewModel() {
                     totalChars = totalChars,
                     totalWords = totalWords,
                     totalSentences = totalSentences,
-                    fonts = fontsAgg,
-                    pageSizes = sizes
+                    fonts = fontsAgg.toList(),
+                    pageSizes = sizes,
                 )
             }
             _statistics.value = stats
@@ -228,7 +232,13 @@ class PDFEditorViewModel : ViewModel() {
 
     /** LRU thumbnail cache — keeps at most 20 rendered thumbnails. */
     private val thumbnailCache = object : LinkedHashMap<Int, Bitmap>(20, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Bitmap>): Boolean = size > 20
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Bitmap>): Boolean {
+            if (size > 20) {
+                eldest.value.recycle()
+                return true
+            }
+            return false
+        }
     }
 
     /** LRU Page Cache — keeps at most 5 full-res page bitmaps for instant flipping (spec 003). */
@@ -264,9 +274,9 @@ class PDFEditorViewModel : ViewModel() {
                 val bmp = withContext(Dispatchers.IO) {
                     renderer.renderPage(page, thumbW, thumbH)
                 }
-                if (bmp != null) {
-                    thumbnailCache[page] = bmp
-                    list[page] = bmp
+                bmp?.let {
+                    thumbnailCache[page] = it
+                    list[page] = it
                 }
             }
             _thumbnails.value = list.toList()
@@ -292,6 +302,9 @@ class PDFEditorViewModel : ViewModel() {
         _needsPassword.value = false
         _passwordError.value = null
         _hasPassword.value = false
+        _hasUnsavedChanges.value = false
+        annotationsByPage.clear()
+        refreshAnnotations()
 
         viewModelScope.launch {
             _isLoading.value = true
@@ -352,7 +365,7 @@ class PDFEditorViewModel : ViewModel() {
                 }
                 nextAnnotationId = maxId + 1
                 refreshAnnotations()
-                _hasUnsavedChanges = false
+                _hasUnsavedChanges.value = false
                 startAutoSave()
                 deleteAutoSaveFile()
             }
@@ -459,6 +472,20 @@ class PDFEditorViewModel : ViewModel() {
         addAnnotation(annotation)
     }
 
+    /** Add watermark at a user-specified position (from PlacementOverlay drag-to-place). */
+    fun addWatermarkAtPosition(pageIndex: Int, text: String, rect: RectF) {
+        val annotation = PDFAnnotation.Watermark(
+            id = nextAnnotationId++,
+            pageIndex = pageIndex,
+            text = text,
+            color = _strokeColor.value,
+            fontSizePx = 48f,
+            centerX = (rect.left + rect.right) / 2f,
+            centerY = (rect.top + rect.bottom) / 2f
+        )
+        addAnnotation(annotation)
+    }
+
     // ── Annotation actions ──
 
     fun addPathStroke(pageIndex: Int, points: List<Pair<Float, Float>>) {
@@ -492,18 +519,44 @@ class PDFEditorViewModel : ViewModel() {
         addAnnotation(annotation)
     }
 
+    fun addImage(pageIndex: Int, bitmap: Bitmap, rect: RectF, alpha: Float = 1f) {
+        val annotation = PDFAnnotation.Image(
+            id = nextAnnotationId++,
+            pageIndex = pageIndex,
+            bitmap = bitmap,
+            rect = rect,
+            alpha = alpha.coerceIn(0f, 1f)
+        )
+        addAnnotation(annotation)
+    }
+
+    /**
+     * Removes the top-most image on [pageIndex] that contains the point (PDF coordinates)
+     * and returns it, so the editor can let the user move / resize / re-tint it again.
+     */
+    fun pickUpImageAt(pageIndex: Int, x: Float, y: Float): PDFAnnotation.Image? {
+        val list = annotationsByPage[pageIndex] ?: return null
+        val idx = list.indexOfLast { it is PDFAnnotation.Image && it.rect.contains(x, y) }
+        if (idx < 0) return null
+        val image = list.removeAt(idx) as PDFAnnotation.Image
+        if (pageIndex == _currentPage.value) refreshAnnotations()
+        return image
+    }
+
     fun undo() {
         val page = _currentPage.value
         val pageAnnotations = annotationsByPage[page] ?: return
         if (pageAnnotations.isNotEmpty()) {
             pageAnnotations.removeAt(pageAnnotations.lastIndex)
             refreshAnnotations()
+            _hasUnsavedChanges.value = annotationsByPage.values.any { it.isNotEmpty() }
         }
     }
 
     fun clearPage() {
         annotationsByPage.remove(_currentPage.value)
         refreshAnnotations()
+        _hasUnsavedChanges.value = annotationsByPage.values.any { it.isNotEmpty() }
     }
 
     // ── Save pipeline ──
@@ -532,13 +585,13 @@ class PDFEditorViewModel : ViewModel() {
                             flippedPoints[i * 2] = x
                             flippedPoints[i * 2 + 1] = pdfH - y
                         }
-                        PDFBridge.nativeInsertPathStroke(
+                        NativePdfBridge.nativeInsertPathStroke(
                             docHandle, pageIndex, flippedPoints,
                             annotation.color, annotation.strokeWidthPx
                         )
                     }
                     is PDFAnnotation.Highlight -> {
-                        PDFBridge.nativeInsertHighlight(
+                        NativePdfBridge.nativeInsertHighlight(
                             docHandle, pageIndex,
                             annotation.rect.left, pdfH - annotation.rect.top,
                             annotation.rect.right, pdfH - annotation.rect.bottom,
@@ -546,14 +599,14 @@ class PDFEditorViewModel : ViewModel() {
                         )
                     }
                     is PDFAnnotation.TextBox -> {
-                        PDFBridge.nativeInsertText(
+                        NativePdfBridge.nativeInsertText(
                             docHandle, pageIndex,
                             annotation.text, annotation.x, pdfH - annotation.y,
                             annotation.fontSizePx, annotation.color
                         )
                     }
                     is PDFAnnotation.Underline -> {
-                        PDFBridge.nativeInsertUnderline(
+                        NativePdfBridge.nativeInsertUnderline(
                             docHandle, pageIndex,
                             annotation.rect.left, pdfH - annotation.rect.top,
                             annotation.rect.right, pdfH - annotation.rect.bottom,
@@ -561,7 +614,7 @@ class PDFEditorViewModel : ViewModel() {
                         )
                     }
                     is PDFAnnotation.Strikethrough -> {
-                        PDFBridge.nativeInsertStrikethrough(
+                        NativePdfBridge.nativeInsertStrikethrough(
                             docHandle, pageIndex,
                             annotation.rect.left, pdfH - annotation.rect.top,
                             annotation.rect.right, pdfH - annotation.rect.bottom,
@@ -569,10 +622,37 @@ class PDFEditorViewModel : ViewModel() {
                         )
                     }
                     is PDFAnnotation.Watermark -> {
-                        PDFBridge.nativeInsertWatermark(
+                        NativePdfBridge.nativeInsertWatermark(
                             docHandle, pageIndex,
                             annotation.text, annotation.color,
                             annotation.fontSizePx
+                        )
+                    }
+                    is PDFAnnotation.Image -> {
+                        val w = annotation.bitmap.width
+                        val h = annotation.bitmap.height
+                        // PDFium expects straight (non-premultiplied) BGRA bytes. Build them
+                        // explicitly and apply the user's opacity to the alpha channel so the
+                        // saved PDF matches what was shown on screen.
+                        val argb = IntArray(w * h)
+                        val src = if (annotation.bitmap.config == Bitmap.Config.ARGB_8888) annotation.bitmap
+                            else annotation.bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                        src.getPixels(argb, 0, w, 0, 0, w, h)
+                        val opacity = annotation.alpha.coerceIn(0f, 1f)
+                        val pixels = ByteArray(w * h * 4)
+                        for (i in argb.indices) {
+                            val c = argb[i]
+                            val o = i * 4
+                            pixels[o] = (c and 0xFF).toByte()                 // B
+                            pixels[o + 1] = ((c shr 8) and 0xFF).toByte()     // G
+                            pixels[o + 2] = ((c shr 16) and 0xFF).toByte()    // R
+                            pixels[o + 3] = ((((c ushr 24) and 0xFF) * opacity).toInt()).toByte() // A
+                        }
+
+                        NativePdfBridge.nativeInsertImage(
+                            docHandle, pageIndex, pixels, w, h,
+                            annotation.rect.left, pdfH - annotation.rect.bottom,
+                            annotation.rect.width(), annotation.rect.height()
                         )
                     }
                 }
@@ -603,7 +683,7 @@ class PDFEditorViewModel : ViewModel() {
                     root.put("exportedAt", System.currentTimeMillis())
                     root.put("formatVersion", 1)
                     val finalJson = root.toString(2)
-                    java.io.File(outputPath).writeText(finalJson)
+                    File(outputPath).writeText(finalJson)
                     android.util.Log.i("PDFEditorVM", "Exported ${annotationsByPage.values.sumOf { it.size }} annotations")
                     true
                 } catch (e: Exception) {
@@ -638,12 +718,13 @@ class PDFEditorViewModel : ViewModel() {
                                 is PDFAnnotation.Underline -> ann.copy(id = nextAnnotationId++)
                                 is PDFAnnotation.Strikethrough -> ann.copy(id = nextAnnotationId++)
                                 is PDFAnnotation.Watermark -> ann.copy(id = nextAnnotationId++)
+                                is PDFAnnotation.Image -> ann.copy(id = nextAnnotationId++)
                             }
                             targetList.add(newAnn)
                             totalImported++
                         }
                     }
-                    _hasUnsavedChanges = true
+                    _hasUnsavedChanges.value = true
                     startAutoSave()
                     refreshAnnotations()
                     android.util.Log.i("PDFEditorVM", "Imported $totalImported annotations")
@@ -676,10 +757,10 @@ class PDFEditorViewModel : ViewModel() {
 
             val result = withContext(Dispatchers.IO) {
                 val applied = saveAnnotationsToDoc(docHandle)
-                applied && PDFBridge.nativeSaveCopy(docHandle, outputPath)
+                applied && NativePdfBridge.nativeSaveCopy(docHandle, outputPath)
             }
             if (result) {
-                _hasUnsavedChanges = false
+                _hasUnsavedChanges.value = false
                 cancelAutoSave()
                 deleteAutoSaveFile()
             }
@@ -690,6 +771,11 @@ class PDFEditorViewModel : ViewModel() {
     override fun onCleared() {
         super.onCleared()
         pageBitmapCache.clear()
+        // Recycle thumbnail bitmaps — safe here because no Compose frame is
+        // drawing once the ViewModel (and its screen) is destroyed.
+        thumbnailCache.values.forEach { it.recycle() }
+        thumbnailCache.clear()
+        autoSaveJob?.cancel()
         kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { renderer.close() }
     }
 
@@ -722,7 +808,7 @@ class PDFEditorViewModel : ViewModel() {
     private fun addAnnotation(annotation: PDFAnnotation) {
         annotationsByPage.getOrPut(annotation.pageIndex) { mutableListOf() }
             .add(annotation)
-        _hasUnsavedChanges = true
+        _hasUnsavedChanges.value = true
         startAutoSave()
         if (annotation.pageIndex == _currentPage.value) {
             refreshAnnotations()
@@ -740,8 +826,8 @@ class PDFEditorViewModel : ViewModel() {
         if (autoSaveJob?.isActive == true) return
         autoSaveJob = viewModelScope.launch {
             while (isActive) {
-                delay(60_000L)  // 60 seconds
-                if (_hasUnsavedChanges && currentDocumentPath.isNotBlank()) {
+                delay(60.seconds)  // 60 seconds
+                if (_hasUnsavedChanges.value && currentDocumentPath.isNotBlank()) {
                     persistAutoSave()
                 }
             }
@@ -882,6 +968,23 @@ class PDFEditorViewModel : ViewModel() {
                     put("fontSizePx", ann.fontSizePx.toDouble())
                 }
             }
+            is PDFAnnotation.Image -> {
+                JSONObject().apply {
+                    put("type", "image")
+                    put("id", ann.id)
+                    put("pageIndex", ann.pageIndex)
+                    put("left", ann.rect.left.toDouble())
+                    put("top", ann.rect.top.toDouble())
+                    put("right", ann.rect.right.toDouble())
+                    put("bottom", ann.rect.bottom.toDouble())
+                    put("alpha", ann.alpha.toDouble())
+
+                    val stream = java.io.ByteArrayOutputStream()
+                    ann.bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+                    val base64 = Base64.encodeToString(stream.toByteArray(), Base64.DEFAULT)
+                    put("bitmapBase64", base64)
+                }
+            }
         }
     }
 
@@ -990,6 +1093,23 @@ class PDFEditorViewModel : ViewModel() {
                         text = obj.getString("text"),
                         color = obj.getInt("color"),
                         fontSizePx = obj.getDouble("fontSizePx").toFloat()
+                    )
+                }
+                "image" -> {
+                    val base64 = obj.getString("bitmapBase64")
+                    val bytes = Base64.decode(base64, Base64.DEFAULT)
+                    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    PDFAnnotation.Image(
+                        id = obj.getLong("id"),
+                        pageIndex = obj.getInt("pageIndex"),
+                        bitmap = bitmap,
+                        rect = android.graphics.RectF(
+                            obj.getDouble("left").toFloat(),
+                            obj.getDouble("top").toFloat(),
+                            obj.getDouble("right").toFloat(),
+                            obj.getDouble("bottom").toFloat()
+                        ),
+                        alpha = obj.optDouble("alpha", 1.0).toFloat()
                     )
                 }
                 else -> null

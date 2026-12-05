@@ -1,0 +1,1 @@
+New: Developer tools: JSON formatter, Base64, hash generator, URL encode/decode, UUID generator, regex tester, text diff, JWT decoder, timestamp converter and text case. All work offline on your device. Also new: Redact, Flatten forms, Crop pages, Remove blank pages, Edit bookmarks, Split by page count or size.

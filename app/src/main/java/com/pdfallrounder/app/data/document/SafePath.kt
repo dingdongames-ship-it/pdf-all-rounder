@@ -56,4 +56,39 @@ object SafePath {
         if (cleanDir.isBlank()) return ""
         return File(cleanDir, cleanName).absolutePath
     }
+
+    /**
+     * SECURITY (CWE-22): Validate that a file path stays within an allowed
+     * parent directory. Prevents path traversal even if sanitizeFileName
+     * missed something.
+     *
+     * @param parentDir The directory the file must reside in.
+     * @param childPath The full path to validate.
+     * @return true if childPath is within parentDir.
+     */
+    fun isPathWithin(parentDir: File, childPath: String): Boolean {
+        return try {
+            val parentCanonical = parentDir.canonicalPath
+            val childCanonical = File(childPath).canonicalPath
+            childCanonical.startsWith(parentCanonical + File.separator) ||
+                    childCanonical == parentCanonical
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /**
+     * SECURITY: Sanitize a user-provided output file path.
+     * Ensures the result is a simple filename (no directory components)
+     * and is safe for use within a designated output directory.
+     *
+     * @param rawPath User-provided path (may contain traversal).
+     * @param outputDir The directory the file must reside in.
+     * @return The sanitized absolute path within outputDir.
+     */
+    fun sanitizeOutputPath(rawPath: String, outputDir: File): String {
+        val rawName = File(rawPath).name
+        val safeName = sanitizeFileName(rawName).ifBlank { "output.pdf" }
+        return File(outputDir, safeName).absolutePath
+    }
 }

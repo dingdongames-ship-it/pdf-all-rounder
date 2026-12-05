@@ -115,12 +115,13 @@ fun ImageToPdfScreen(
 
                 Button(
                     onClick = {
-                        val imagePaths = selectedImages.mapNotNull { uri ->
-                            // Simple URI to Path (Note: In a real app, use a more robust FileUtil)
-                            uri.path 
+                        val bitmaps = selectedImages.mapNotNull { uri ->
+                            context.contentResolver.openInputStream(uri)?.use { stream ->
+                                android.graphics.BitmapFactory.decodeStream(stream)
+                            }
                         }
                         val out = File(context.cacheDir, "images_${System.currentTimeMillis()}.pdf").absolutePath
-                        viewModel.convertImages(imagePaths, out)
+                        viewModel.imagesToPdf(bitmaps, out)
                     },
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                     enabled = !isProcessing,
@@ -129,7 +130,24 @@ fun ImageToPdfScreen(
                     if (isProcessing) {
                         CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
                     } else {
-                        Text(stringResource(R.string.convert_to_pdf))
+                        Text(stringResource(R.string.convert_to_pdf), fontWeight = FontWeight.Bold)
+                    }
+                }
+                
+                val error by viewModel.error.collectAsState()
+                if (error != null) {
+                    Spacer(Modifier.height(16.dp))
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = error!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(12.dp)
+                        )
                     }
                 }
             } else {

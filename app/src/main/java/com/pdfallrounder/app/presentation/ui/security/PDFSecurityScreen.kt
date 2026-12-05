@@ -22,9 +22,39 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pdfallrounder.app.presentation.viewmodel.SecurityViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 enum class SecurityMode { LOCK, UNLOCK }
+
+/** Password strength levels. */
+private enum class PasswordStrength(val labelRes: Int, val color: androidx.compose.ui.graphics.Color, val fraction: Float) {
+    NONE(R.string.none, androidx.compose.ui.graphics.Color.Gray, 0f),
+    WEAK(R.string.strength_weak, androidx.compose.ui.graphics.Color(0xFFF44336), 0.25f),
+    FAIR(R.string.strength_fair, androidx.compose.ui.graphics.Color(0xFFFF9800), 0.5f),
+    STRONG(R.string.strength_strong, androidx.compose.ui.graphics.Color(0xFF8BC34A), 0.75f),
+    VERY_STRONG(R.string.strength_very_strong, androidx.compose.ui.graphics.Color(0xFF4CAF50), 1f);
+}
+
+/** Estimate password strength based on common heuristics. */
+private fun evaluatePasswordStrength(pw: String): PasswordStrength {
+    if (pw.isEmpty()) return PasswordStrength.NONE
+    var score = 0
+    if (pw.length >= 8) score++
+    if (pw.length >= 12) score++
+    if (pw.length >= 16) score++
+    if (pw.any { it.isLowerCase() } && pw.any { it.isUpperCase() }) score++
+    if (pw.any { it.isDigit() }) score++
+    if (pw.any { !it.isLetterOrDigit() }) score++
+    return when {
+        score <= 2 -> PasswordStrength.WEAK
+        score == 3 -> PasswordStrength.FAIR
+        score == 4 -> PasswordStrength.STRONG
+        else -> PasswordStrength.VERY_STRONG
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -110,30 +140,98 @@ fun PDFSecurityScreen(
                 modifier = Modifier.fillMaxWidth(),
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(12.dp),
+                enabled = !isProcessing
             )
 
-            if (error != null) {
-                Text(
-                    text = error!!,
-                    color = Color.Red,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 8.dp)
+            // Password strength meter (only when setting a password)
+            if (mode == SecurityMode.LOCK && password.isNotEmpty()) {
+                val strength = evaluatePasswordStrength(password)
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.password_strength),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(strength.labelRes),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = strength.color
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { strength.fraction },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp),
+                    color = strength.color,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
                 )
+                if (password.length < 8) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.password_too_short),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+
+            if (error != null) {
+                Surface(
+                    modifier = Modifier.padding(top = 16.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = error!!,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
             }
 
             Spacer(Modifier.weight(1f))
 
+            if (isProcessing) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                    color = if (mode == SecurityMode.LOCK) Color(0xFF00BCD4) else Color(0xFF8BC34A)
+                )
+            }
+
+            val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
+
             Button(
                 onClick = {
                     selectedUri?.let { uri ->
-                        // Simple Uri to Path (Note: use actual path extraction in real app)
-                        val inputPath = uri.path ?: return@let
-                        val out = File(context.cacheDir, "secured_${System.currentTimeMillis()}.pdf").absolutePath
-                        if (mode == SecurityMode.LOCK) {
-                            viewModel.lockPdf(inputPath, password, out)
-                        } else {
-                            viewModel.unlockPdf(inputPath, password, out)
+                        // Copy content:// URI to a temp file — uri.path is NOT a
+                        // valid filesystem path for content URIs.
+                        coroutineScope.launch {
+                            val inputPath = withContext(Dispatchers.IO) {
+                                val tmpFile = File(context.cacheDir, "input_${System.currentTimeMillis()}.pdf")
+                                context.contentResolver.openInputStream(uri)?.use { input ->
+                                    tmpFile.outputStream().use { output ->
+                                        input.copyTo(output)
+                                    }
+                                }
+                                if (tmpFile.exists() && tmpFile.length() > 0) tmpFile.absolutePath else null
+                            } ?: return@launch
+                            val out = File(context.cacheDir, "secured_${System.currentTimeMillis()}.pdf").absolutePath
+                            if (mode == SecurityMode.LOCK) {
+                                viewModel.lockPdf(inputPath, password, out)
+                            } else {
+                                viewModel.unlockPdf(inputPath, password, out)
+                            }
                         }
                     }
                 },

@@ -2,7 +2,7 @@ package com.pdfallrounder.app.data.indexer
 
 import android.os.Environment
 import android.os.FileObserver
-import com.pdfallrounder.app.data.repository.PDFRepository
+import com.pdfallrounder.app.data.repository.IDocumentRepository
 import com.pdfallrounder.app.domain.model.DocumentType
 import com.pdfallrounder.app.domain.model.PDFDocument
 import kotlinx.coroutines.CoroutineScope
@@ -22,7 +22,7 @@ import kotlin.coroutines.coroutineContext
  * All I/O happens on [Dispatchers.IO].
  */
 class PDFFileIndexer(
-    private val repository: PDFRepository,
+    private val repository: IDocumentRepository,
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO)
 ) {
 
@@ -40,23 +40,31 @@ class PDFFileIndexer(
             Environment.getExternalStorageDirectory(),
             Environment.getDataDirectory()
         )
-        val index = mutableListOf<PDFDocument>()
-
+        val existingPaths = repository.getAll().mapTo(mutableSetOf()) { it.path }
+        val batch = mutableListOf<PDFDocument>()
+        suspend fun flush() {
+            if (batch.isNotEmpty()) {
+                repository.insertAll(batch.toList())
+                batch.clear()
+            }
+        }
+        var publishedFirst = false
         for (root in roots) {
             coroutineContext.ensureActive()
-            walkAndCollect(root, index)
+            walkAndCollect(root, onDocument = { document ->
+                if (existingPaths.add(document.path)) {
+                    batch.add(document)
+                    if (!publishedFirst || batch.size >= 50) {
+                        flush()
+                        publishedFirst = true
+                    }
+                }
+            })
+            flush()
         }
-
-        // Remove stale entries not found on disk
-        val current = index.map { it.path }.toSet()
-        val existing = repository.getAll()
-        val stale = existing.filter { it.path !in current }
-
-        stale.forEach { repository.delete(it) }
-        // Only insert paths that aren't already indexed — insertAll with an
-        // auto-generated PK would otherwise duplicate every existing row.
-        val existingPaths = existing.map { it.path }.toSet()
-        repository.insertAll(index.filter { it.path !in existingPaths })
+        // A storage scan can be incomplete (permissions, unavailable volumes,
+        // hidden folders). Never delete indexed documents merely because the
+        // traversal did not encounter them; imported files may be app-private.
         isInitialScanComplete = true
     }
 
@@ -69,6 +77,7 @@ class PDFFileIndexer(
         )
         for (root in roots) {
             // String-path constructor is available since API 1 (the File-based one is API 29+).
+            @Suppress("DEPRECATION")
             val observer = object : FileObserver(root.absolutePath, CREATE or MOVED_TO or DELETE) {
                 override fun onEvent(event: Int, path: String?) {
                     if (path == null) return
@@ -93,7 +102,10 @@ class PDFFileIndexer(
 
     // ── Internals ──
 
-    private fun walkAndCollect(dir: File, acc: MutableList<PDFDocument>) {
+    private suspend fun walkAndCollect(dir: File, onDocument: suspend (PDFDocument) -> Unit, depth: Int = 0) {
+        // Safety limit: prevent hangs on deeply nested directory trees (e.g. symlinks).
+        if (depth > 20) return
+
         val files = try {
             dir.listFiles()
         } catch (_: SecurityException) {
@@ -101,16 +113,18 @@ class PDFFileIndexer(
         } ?: return
 
         for (file in files) {
+            coroutineContext.ensureActive()
             if (file.isDirectory) {
-                // Skip hidden dirs and common non-PDF directories
+                // Skip hidden dirs, common non-PDF directories, and symlinks
                 if (!file.name.startsWith(".") &&
                     file.name != "cache" &&
-                    file.name != "code_cache"
+                    file.name != "code_cache" &&
+                    !file.isSymlink()
                 ) {
-                    walkAndCollect(file, acc)
+                    walkAndCollect(file, onDocument, depth + 1)
                 }
             } else if (DocumentType.isSupportedExtension(file.extension)) {
-                acc.add(
+                onDocument(
                     PDFDocument(
                         path = file.absolutePath,
                         fileName = file.name,
@@ -118,6 +132,17 @@ class PDFFileIndexer(
                     )
                 )
             }
+        }
+    }
+
+    /** Check if a file is a symlink (prevents infinite recursion on circular links). */
+    private fun File.isSymlink(): Boolean {
+        return try {
+            val canonicalPath = canonicalPath
+            val parentCanonicalPath = parentFile?.canonicalPath ?: return false
+            canonicalPath != parentCanonicalPath + "/" + name
+        } catch (_: Exception) {
+            true
         }
     }
 

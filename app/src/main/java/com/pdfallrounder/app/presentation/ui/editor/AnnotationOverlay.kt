@@ -2,9 +2,9 @@ package com.pdfallrounder.app.presentation.ui.editor
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import androidx.core.graphics.withSave
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
@@ -21,7 +21,7 @@ import com.pdfallrounder.app.domain.model.PDFAnnotation
 class AnnotationOverlay @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
-    defStyleAttr: Int = 0
+    defStyleAttr: Int = 0,
 ) : View(context, attrs, defStyleAttr) {
 
     // ── Drawing state ──
@@ -71,7 +71,7 @@ class AnnotationOverlay @JvmOverloads constructor(
     private val pointsToPixelsMatrix = android.graphics.Matrix()
 
     private fun updateMatrices() {
-        if (pdfWidth <= 0 || pdfHeight <= 0 || width <= 0 || height <= 0) return
+        if ((pdfWidth <= 0f) || (pdfHeight <= 0f) || (width <= 0) || (height <= 0)) return
 
         // Calculate scale to fit width (matching PDFView's resetView)
         val scale = width.toFloat() / pdfWidth
@@ -93,11 +93,6 @@ class AnnotationOverlay @JvmOverloads constructor(
         return Pair(pts[0], pts[1])
     }
 
-    private fun pixelRectToPointRect(rect: RectF): RectF {
-        val out = RectF(rect)
-        pixelsToPointsMatrix.mapRect(out)
-        return out
-    }
     private var highlightStart = Pair(0f, 0f)
     private var currentHighlightRect = RectF()
 
@@ -119,7 +114,7 @@ class AnnotationOverlay @JvmOverloads constructor(
 
     private val highlightFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = 0x40FFFF00.toInt()
+        color = 0x40FFFF00
     }
 
     private val highlightStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -171,7 +166,8 @@ class AnnotationOverlay @JvmOverloads constructor(
                     }
                     ToolMode.HIGHLIGHT,
                     ToolMode.UNDERLINE,
-                    ToolMode.STRIKETHROUGH -> {
+                    ToolMode.STRIKETHROUGH,
+                    -> {
                         highlightStart = Pair(ptX, ptY)
                         currentHighlightRect.set(ptX, ptY, ptX, ptY)
                     }
@@ -191,12 +187,13 @@ class AnnotationOverlay @JvmOverloads constructor(
                     }
                     ToolMode.HIGHLIGHT,
                     ToolMode.UNDERLINE,
-                    ToolMode.STRIKETHROUGH -> {
+                    ToolMode.STRIKETHROUGH,
+                    -> {
                         currentHighlightRect.set(
                             minOf(highlightStart.first, ptX),
                             minOf(highlightStart.second, ptY),
                             maxOf(highlightStart.first, ptX),
-                            maxOf(highlightStart.second, ptY)
+                            maxOf(highlightStart.second, ptY),
                         )
                         invalidate()
                     }
@@ -216,21 +213,21 @@ class AnnotationOverlay @JvmOverloads constructor(
                     }
                     ToolMode.HIGHLIGHT -> {
                         // Threshold in points (~10pt)
-                        if (currentHighlightRect.width() > 5f && currentHighlightRect.height() > 5f) {
+                        if ((currentHighlightRect.width() > 5f) && (currentHighlightRect.height() > 5f)) {
                             onHighlightCompleted?.invoke(RectF(currentHighlightRect))
                         }
                         currentHighlightRect.setEmpty()
                         invalidate()
                     }
                     ToolMode.UNDERLINE -> {
-                        if (currentHighlightRect.width() > 5f && currentHighlightRect.height() > 5f) {
+                        if ((currentHighlightRect.width() > 5f) && (currentHighlightRect.height() > 5f)) {
                             onUnderlineCompleted?.invoke(RectF(currentHighlightRect))
                         }
                         currentHighlightRect.setEmpty()
                         invalidate()
                     }
                     ToolMode.STRIKETHROUGH -> {
-                        if (currentHighlightRect.width() > 5f && currentHighlightRect.height() > 5f) {
+                        if ((currentHighlightRect.width() > 5f) && (currentHighlightRect.height() > 5f)) {
                             onStrikethroughCompleted?.invoke(RectF(currentHighlightRect))
                         }
                         currentHighlightRect.setEmpty()
@@ -241,10 +238,16 @@ class AnnotationOverlay @JvmOverloads constructor(
                     }
                     else -> {}
                 }
+                performClick()
                 return true
             }
         }
         return super.onTouchEvent(event)
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
     }
 
     // ── Drawing ──
@@ -252,10 +255,10 @@ class AnnotationOverlay @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
 
-        canvas.save()
-        canvas.concat(pointsToPixelsMatrix)
+        canvas.withSave {
+            concat(pointsToPixelsMatrix)
 
-        // Draw completed annotations
+            // Draw completed annotations
         for (ann in annotations) {
             when (ann) {
                 is PDFAnnotation.PathStroke -> {
@@ -292,14 +295,17 @@ class AnnotationOverlay @JvmOverloads constructor(
                     textPaint.textSize = ann.fontSizePx
                     val alpha = (ann.color shr 24) and 0xFF
                     textPaint.alpha = if (alpha > 0x80) alpha else 0x40 
-                    canvas.save()
-                    val cx = pdfWidth / 2f
-                    val cy = pdfHeight / 2f
-                    canvas.rotate(ann.rotationDegrees, cx, cy)
-                    val textWidth = textPaint.measureText(ann.text)
-                    canvas.drawText(ann.text, cx - textWidth / 2f, cy, textPaint)
-                    canvas.restore()
+                    canvas.withSave {
+                        val cx = pdfWidth / 2f
+                        val cy = pdfHeight / 2f
+                        rotate(ann.rotationDegrees, cx, cy)
+                        val textWidth = textPaint.measureText(ann.text)
+                        drawText(ann.text, (cx - (textWidth / 2f)), cy, textPaint)
+                    }
                     textPaint.alpha = 255
+                }
+                is PDFAnnotation.Image -> {
+                    canvas.drawBitmap(ann.bitmap, null, ann.rect, null)
                 }
             }
         }
@@ -336,7 +342,7 @@ class AnnotationOverlay @JvmOverloads constructor(
             }
         }
 
-        canvas.restore()
+        }
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {

@@ -77,6 +77,8 @@
     <string name="devtools_regex_match_n">Match %1$d</string>
     <string name="devtools_regex_group_n">Group %1$d</string>
     <string name="devtools_regex_group_unmatched">(no value)</string>
+    <string name="devtools_regex_summary_match">Match %1$d: %2$s</string>
+    <string name="devtools_regex_summary_group">Group %1$d: %2$s</string>
     <string name="devtools_regex_showing_first">Showing the first %1$d matches.</string>
 
     <string name="devtools_diff_original">Original</string>

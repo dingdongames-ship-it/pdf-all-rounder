@@ -113,6 +113,39 @@ class DevToolScreensBTest {
         waitForText("+ c")
     }
 
+    private fun clipboardLines(): List<String> {
+        val cm = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+            .getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        return cm.primaryClip!!.getItemAt(0).text.toString().lines()
+    }
+
+    @Test
+    fun regexCopyPutsMatchesAndGroupsOnClipboard() {
+        composeRule.setContent { RegexToolScreen(onLeave = {}, runner = InProcessRunner()) }
+        type("Pattern", "(a)(b)?")
+        type("Test text", "ab a")
+        waitForText("2 matches")
+        composeRule.onNodeWithText("Copy").performClick()
+        assertEquals(
+            listOf(
+                "Match 1: ab", "  Group 1: a", "  Group 2: b",
+                "Match 2: a", "  Group 1: a", "  Group 2: (no value)",
+            ),
+            clipboardLines(),
+        )
+    }
+
+    @Test
+    fun diffCopyPutsUnifiedLinesOnClipboard() {
+        composeRule.setContent { DiffToolScreen(onLeave = {}) }
+        type("Original", "a\nb")
+        type("Changed", "a\nc")
+        composeRule.onNodeWithText("Compare").performClick()
+        waitForText("+ c")
+        composeRule.onNodeWithText("Copy").performClick()
+        assertEquals(listOf(" a", "-b", "+c"), clipboardLines())
+    }
+
     @Test
     fun jwtShowsPayloadAndWarning() {
         composeRule.setContent { JwtToolScreen(onLeave = {}) }

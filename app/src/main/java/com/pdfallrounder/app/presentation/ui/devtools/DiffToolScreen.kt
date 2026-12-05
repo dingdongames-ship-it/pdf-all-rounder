@@ -81,12 +81,17 @@ fun DiffToolScreen(onLeave: (usedTool: Boolean) -> Unit) {
         }
     }
 
+    val unified = remember(lines) {
+        lines?.joinToString("\n") { l ->
+            (when (l.type) { DiffType.ADDED -> "+"; DiffType.REMOVED -> "-"; DiffType.SAME -> " " }) + l.text
+        }
+    }
     val leave = { onLeave(vm.usedTool); vm.clear() }
     BackHandler(onBack = leave)
     DevToolScaffold(
         title = stringResource(DevToolId.DIFF.titleRes),
         onBack = leave,
-        result = null,
+        result = if (error == null) unified else null,
         error = error?.let { errorMessage(it) },
         busy = busy,
         onClear = {

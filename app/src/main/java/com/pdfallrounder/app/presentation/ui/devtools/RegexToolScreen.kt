@@ -109,12 +109,14 @@ fun RegexToolScreen(onLeave: (usedTool: Boolean) -> Unit, runner: RegexRunner? =
 
     val shown = ui
     val highlights = (shown as? RegexUi.Matches)?.takeIf { it.text == text }?.run?.matches.orEmpty()
+    val resources = LocalContext.current.resources
+    val summary = remember(shown) { (shown as? RegexUi.Matches)?.let { summaryOf(it, resources) } }
     val leave = { onLeave(vm.usedTool); vm.clear() }
     BackHandler(onBack = leave)
     DevToolScaffold(
         title = stringResource(DevToolId.REGEX.titleRes),
         onBack = leave,
-        result = null,
+        result = summary,
         error = when (shown) {
             is RegexUi.Rejected -> errorMessage(DevToolException(shown.kind))
             RegexUi.TimedOut -> stringResource(R.string.devtools_timed_out)
@@ -157,6 +159,26 @@ fun RegexToolScreen(onLeave: (usedTool: Boolean) -> Unit, runner: RegexRunner? =
         if (shown is RegexUi.Matches) MatchResults(shown)
         if (shown == RegexUi.TimedOut) {
             Text(stringResource(R.string.devtools_timed_out_hint), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** One line per match, each group indented below it; null when there is nothing to copy. */
+private fun summaryOf(ui: RegexUi.Matches, res: android.content.res.Resources): String? {
+    val matches = ui.run.matches
+    if (matches.isEmpty()) return null
+    val none = res.getString(R.string.devtools_regex_group_unmatched)
+    return buildString {
+        matches.forEachIndexed { i, m ->
+            if (i > 0) append('\n')
+            val value = ui.text.substring(
+                m.range.first.coerceIn(0, ui.text.length),
+                (m.range.last + 1).coerceIn(0, ui.text.length),
+            )
+            append(res.getString(R.string.devtools_regex_summary_match, i + 1, value))
+            m.groups.forEachIndexed { g, v ->
+                append("\n  ").append(res.getString(R.string.devtools_regex_summary_group, g + 1, v ?: none))
+            }
         }
     }
 }

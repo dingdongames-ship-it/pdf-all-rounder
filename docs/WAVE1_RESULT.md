@@ -52,11 +52,7 @@ Branch: `feature/wave1-tools`. It was built on autopilot on 2026-12-05. Nothing 
    - Keep the `isNew` badge, `WAVE1_NEW_UNTIL` and the `nowMillis` parameter.
    - Keep the new `Screen` entries and the `onOpenResult` / `onFinished` wiring in `MainActivity.kt`.
    - Keep `android:configChanges` on MainActivity in the manifest.
-2. **Run the instrumented tests online, once, with a device.** They can't compile offline on this PC.
-   ```
-   ./gradlew :app:connectedDebugAndroidTest
-   ```
-   The new files are `NewNativeCallsTest.kt`, `CropToolTest.kt`, `FlattenToolTest.kt` and `RedactToolTest.kt`, under `app/src/androidTest`. Their cases were checked on the emulator through a harness, but the Gradle sources themselves have never been compiled.
+2. **Instrumented tests: done 2026-12-05.** All 33 pass on the Pixel_10a emulator (API 17 image). Running them found an older bug: the reader's "Extract images" native call returned the wrong array type, which aborts debug builds, and returned null for pages with no images. It is fixed in commit e38a637.
 3. **Build and sign the release.** The AAB in the worktree is unsigned, because `keystore.properties` isn't in the worktree, and it predates the final fixes. Rebuild from your checkout with your keystore:
    ```
    ./gradlew bundleRelease

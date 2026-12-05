@@ -122,7 +122,7 @@ fun Base64ToolScreen(onLeave: (usedTool: Boolean) -> Unit) {
         error = if (fileResult == null) (notice ?: outcome?.error?.let { errorMessage(it) }) else notice,
         busy = busy,
         onClear = {
-            vm.clear()
+            vm.clearInputs()
             fileResult = null
             noticeRes = null
         },

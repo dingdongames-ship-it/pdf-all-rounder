@@ -36,7 +36,7 @@ fun UuidToolScreen(onLeave: (usedTool: Boolean) -> Unit) {
         result = vm.inputs["result"],
         error = null,
         busy = false,
-        onClear = { vm.clear() },
+        onClear = { vm.clearInputs() },
     ) {
         OutlinedTextField(
             value = count,

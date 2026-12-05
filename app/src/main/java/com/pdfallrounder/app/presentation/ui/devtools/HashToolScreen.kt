@@ -81,20 +81,21 @@ fun HashToolScreen(onLeave: (usedTool: Boolean) -> Unit) {
     }
 
     val shown = fileHashes ?: outcome?.value
+    val error = when {
+        fileError -> stringResource(R.string.devtools_file_error)
+        fileHashes == null -> outcome?.error?.let { errorMessage(it) }
+        else -> null
+    }
     val leave = { onLeave(vm.usedTool); vm.clear() }
     BackHandler(onBack = leave)
     DevToolScaffold(
         title = stringResource(DevToolId.HASH.titleRes),
         onBack = leave,
-        result = null,
-        error = when {
-            fileError -> stringResource(R.string.devtools_file_error)
-            fileHashes == null -> outcome?.error?.let { errorMessage(it) }
-            else -> null
-        },
+        result = if (error == null) shown?.let { m -> HashAlgorithm.values().joinToString("\n") { "${it.jcaName}: ${m[it]}" } } else null,
+        error = error,
         busy = busy,
         onClear = {
-            vm.clear()
+            vm.clearInputs()
             fileHashes = null
             fileError = false
             copied = null

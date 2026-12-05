@@ -1,5 +1,8 @@
 package com.pdfallrounder.app.presentation.ui.devtools
 
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -94,6 +97,34 @@ class DevToolScreensATest {
         composeRule.setContent { JsonToolScreen(onLeave = { left = it }) }
         type("Input", "{\"a\":1}")
         waitForText("\"a\": 1", substring = true)
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        assertEquals(true, left)
+    }
+
+    @Test
+    fun hashCopyPutsAllFourDigestsOnClipboard() {
+        composeRule.setContent { HashToolScreen(onLeave = {}) }
+        type("Input", "abc")
+        waitForText("MD5: ", substring = true)
+        composeRule.onNodeWithText("Copy").performClick()
+        val cm = ApplicationProvider.getApplicationContext<Context>()
+            .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val lines = cm.primaryClip!!.getItemAt(0).text.toString().lines()
+        assertEquals(4, lines.size)
+        assertEquals(listOf("MD5", "SHA-1", "SHA-256", "SHA-512"), lines.map { it.substringBefore(": ") })
+        assertEquals(
+            "SHA-256: ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            lines[2],
+        )
+    }
+
+    @Test
+    fun clearKeepsUsedState() {
+        var left: Boolean? = null
+        composeRule.setContent { JsonToolScreen(onLeave = { left = it }) }
+        type("Input", "{\"a\":1}")
+        waitForText("\"a\": 1", substring = true)
+        composeRule.onNodeWithContentDescription("Clear").performClick()
         composeRule.onNodeWithContentDescription("Back").performClick()
         assertEquals(true, left)
     }

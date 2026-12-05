@@ -31,7 +31,7 @@ fun UrlToolScreen(onLeave: (usedTool: Boolean) -> Unit) {
         result = outcome?.value,
         error = outcome?.error?.let { errorMessage(it) },
         busy = false,
-        onClear = { vm.clear() },
+        onClear = { vm.clearInputs() },
     ) {
         TwoWaySwitch(
             stringResource(R.string.devtools_mode_encode),

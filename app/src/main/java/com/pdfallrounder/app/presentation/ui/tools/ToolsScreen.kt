@@ -27,6 +27,9 @@ import androidx.compose.ui.unit.sp
 /** Wave 1 tools show a "New" badge until this epoch-millis: 2027-01-04T00:00:00Z (release 2026-12-05 + 30 days). */
 const val WAVE1_NEW_UNTIL: Long = 1799020800000L
 
+/** Developer tools show a "New" badge until this epoch-millis. Task 7 sets the real date. */
+const val DEVTOOLS_NEW_UNTIL: Long = Long.MAX_VALUE
+
 data class ToolItem(
     val title: String,
     val icon: ImageVector,
@@ -34,7 +37,8 @@ data class ToolItem(
     val onClick: () -> Unit,
     val showAdBadge: Boolean = false,
     val showNewBadge: Boolean = false,
-    val isNew: Boolean = false
+    val isNew: Boolean = false,
+    val newUntil: Long = WAVE1_NEW_UNTIL
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -70,6 +74,7 @@ fun ToolsScreen(
     onOpenEditBookmarks: () -> Unit = {},
     onOpenFillForm: () -> Unit = {},
     onOpenAddImage: () -> Unit = {},
+    onOpenDevTools: () -> Unit = {},
     nowMillis: Long = System.currentTimeMillis()
 ) {
     // Only SHIPPED tools are shown. Unbuilt tiles (Word/PPT conversion, PDF to
@@ -112,6 +117,13 @@ fun ToolsScreen(
         ToolItem(stringResource(R.string.unlock_pdf), Icons.Default.LockOpen, Color(0xFF8BC34A), onOpenUnlock),
         ToolItem(stringResource(R.string.recycle_bin), Icons.Default.Delete, Color(0xFF4CAF50), onOpenTrash),
         ToolItem(stringResource(R.string.tool_redact), Icons.Default.HideSource, Color(0xFF212121), onOpenRedact, isNew = true)
+    )
+
+    val developerTools = listOf(
+        ToolItem(
+            stringResource(R.string.devtools_title), Icons.Default.Code, Color(0xFF455A64), onOpenDevTools,
+            isNew = true, newUntil = DEVTOOLS_NEW_UNTIL
+        )
     )
 
     Scaffold(
@@ -160,6 +172,10 @@ fun ToolsScreen(
             // ── Manage Section ──
             item(span = { GridItemSpan(4) }) { SectionHeader(stringResource(R.string.manage)) }
             items(manageTools) { tool -> ToolGridItem(tool, nowMillis) }
+
+            // ── Developer Section ──
+            item(span = { GridItemSpan(4) }) { SectionHeader(stringResource(R.string.devtools_section)) }
+            items(developerTools) { tool -> ToolGridItem(tool, nowMillis) }
 
             // ── Feedback Banner ──
             item(span = { GridItemSpan(4) }) {
@@ -220,7 +236,7 @@ private fun ToolGridItem(tool: ToolItem, nowMillis: Long) {
                     Text(stringResource(R.string.ad_badge), fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
                 }
             }
-            if (tool.isNew && nowMillis < WAVE1_NEW_UNTIL) {
+            if (tool.isNew && nowMillis < tool.newUntil) {
                 Surface(
                     modifier = Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp),
                     color = Color(0xFFE53935),

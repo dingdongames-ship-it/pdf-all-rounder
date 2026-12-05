@@ -33,6 +33,7 @@ class ToolsScreenWave1Test {
         onOpenRedact: () -> Unit = {},
         onOpenFillForm: () -> Unit = {},
         onOpenAddImage: () -> Unit = {},
+        onOpenDevTools: () -> Unit = {},
         nowMillis: Long = WAVE1_NEW_UNTIL - 1,
     ) {
         composeRule.setContent {
@@ -56,6 +57,7 @@ class ToolsScreenWave1Test {
                 onOpenEditBookmarks = {},
                 onOpenFillForm = onOpenFillForm,
                 onOpenAddImage = onOpenAddImage,
+                onOpenDevTools = onOpenDevTools,
                 nowMillis = nowMillis,
             )
         }
@@ -74,12 +76,32 @@ class ToolsScreenWave1Test {
     }
 
     @Test
-    fun newBadgeShownOnWave1Tools() {
+    fun newBadgeShownOnNewTools() {
         setScreen()
-        // Exactly one "New" badge per Wave 1 tool (7) before WAVE1_NEW_UNTIL (time is injected so the test never ages out).
+        // One "New" badge per Wave 1 tool (7) plus the Developer tools tile (time is injected so the test never ages out).
         val count = composeRule.onAllNodesWithText("New", useUnmergedTree = true)
             .fetchSemanticsNodes().size
-        assertEquals(7, count)
+        assertEquals(8, count)
+    }
+
+    @Test
+    fun devToolsTileShownAndClickable() {
+        var calls = 0
+        setScreen(onOpenDevTools = { calls++ })
+        scrollToTile("Developer tools")
+        composeRule.onNodeWithText("Developer").assertIsDisplayed()
+        composeRule.onNodeWithText("Developer tools").assertIsDisplayed()
+        composeRule.onNodeWithText("Developer tools").performClick()
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun devToolsBadgeHonoursOwnDate() {
+        setScreen(nowMillis = WAVE1_NEW_UNTIL + 1)
+        // Wave 1 badges have expired; the Developer tools tile keeps its own (open-ended) badge.
+        val count = composeRule.onAllNodesWithText("New", useUnmergedTree = true)
+            .fetchSemanticsNodes().size
+        assertEquals(1, count)
     }
 
     @Test

@@ -11,6 +11,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
+import com.pdfallrounder.app.presentation.ui.devtools.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.viewModels
 import androidx.activity.enableEdgeToEdge
@@ -95,7 +96,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private sealed class Screen {
+internal sealed class Screen {
     data object Splash : Screen()
     data object Language : Screen()
     data object Onboarding : Screen()
@@ -134,10 +135,12 @@ private sealed class Screen {
     data object CropPages : Screen()
     data object RemoveBlankPages : Screen()
     data object EditBookmarks : Screen()
+    data object DevTools : Screen()
+    data class DevTool(val id: DevToolId) : Screen()
 }
 
 /** Where system back should land for [screen], or null to exit the app. */
-private fun Screen.backTarget(firstRun: Boolean): Screen? = when (this) {
+internal fun Screen.backTarget(firstRun: Boolean): Screen? = when (this) {
     is Screen.Splash, is Screen.FileList, is Screen.AppLock -> null
     is Screen.Language -> if (firstRun) null else Screen.Settings
     is Screen.Onboarding -> Screen.Language
@@ -151,6 +154,8 @@ private fun Screen.backTarget(firstRun: Boolean): Screen? = when (this) {
     is Screen.EditMetadata, is Screen.AddPageNumbers, is Screen.WatermarkStamp,
     is Screen.Redact, is Screen.Flatten, is Screen.CropPages, is Screen.RemoveBlankPages,
     is Screen.EditBookmarks -> Screen.Tools
+    is Screen.DevTools -> Screen.Tools
+    is Screen.DevTool -> Screen.DevTools
 }
 
 // Theme colors moved to ui/theme/Theme.kt — uses Dynamic Color (Monet) on Android 12+
@@ -709,7 +714,8 @@ class MainActivity : FragmentActivity() {
                             onOpenRemoveBlank = { screen = Screen.RemoveBlankPages },
                             onOpenEditBookmarks = { screen = Screen.EditBookmarks },
                             onOpenFillForm = { launchPdfShortcutPicker(fillForm = true) },
-                            onOpenAddImage = { launchPdfShortcutPicker(fillForm = false) }
+                            onOpenAddImage = { launchPdfShortcutPicker(fillForm = false) },
+                            onOpenDevTools = { screen = Screen.DevTools }
                         )
                     }
                     is Screen.ImageToPdf -> {
@@ -976,6 +982,41 @@ class MainActivity : FragmentActivity() {
                                 }
                             }
                         )
+                    }
+                    is Screen.DevTools -> {
+                        DevToolsHomeScreen(
+                            onBack = { screen = Screen.Tools },
+                            onOpenTool = { screen = Screen.DevTool(it) }
+                        )
+                    }
+                    is Screen.DevTool -> {
+                        // Each tool screen owns its BackHandler (innermost wins), so system back
+                        // and the toolbar arrow both reach onLeave exactly once.
+                        val onLeave: (Boolean) -> Unit = { used ->
+                            if (used) {
+                                InterstitialAdManager.showPostActionAd(
+                                    activity = this@MainActivity,
+                                    isPremium = isPremium,
+                                    actionName = "devtool_${current.id.name.lowercase()}"
+                                ) {
+                                    screen = Screen.DevTools
+                                }
+                            } else {
+                                screen = Screen.DevTools
+                            }
+                        }
+                        when (current.id) {
+                            DevToolId.JSON -> JsonToolScreen(onLeave)
+                            DevToolId.BASE64 -> Base64ToolScreen(onLeave)
+                            DevToolId.HASH -> HashToolScreen(onLeave)
+                            DevToolId.URL -> UrlToolScreen(onLeave)
+                            DevToolId.UUID -> UuidToolScreen(onLeave)
+                            DevToolId.REGEX -> RegexToolScreen(onLeave)
+                            DevToolId.DIFF -> DiffToolScreen(onLeave)
+                            DevToolId.JWT -> JwtToolScreen(onLeave)
+                            DevToolId.TIMESTAMP -> TimestampToolScreen(onLeave)
+                            DevToolId.TEXT_CASE -> TextCaseToolScreen(onLeave)
+                        }
                     }
                     is Screen.Reader -> {
                         PDFReaderScreen(

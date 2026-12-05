@@ -26,7 +26,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class RegexWorkerClient(
     context: Context,
     private val replyTimeoutMs: Long = 2_000,
-    private val connectTimeoutMs: Long = 3_000,
+    private val connectTimeoutMs: Long = 10_000,
 ) : RegexRunner {
     private class Pending(val id: Int) {
         val reply = CompletableDeferred<android.os.Bundle>()

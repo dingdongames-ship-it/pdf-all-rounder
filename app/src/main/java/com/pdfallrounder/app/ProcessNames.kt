@@ -12,7 +12,9 @@ internal object ProcessNames {
     /** Name of the current process, or null if every method fails. */
     fun current(app: Application, sdkInt: Int = Build.VERSION.SDK_INT): String? = resolve(
         sdkInt,
-        apiName = { Application.getProcessName() },
+        apiName = {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) Application.getProcessName() else null
+        },
         cmdline = { readCmdline() },
         activityManager = { fromActivityManager(app) },
     )

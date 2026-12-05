@@ -28,7 +28,8 @@ import androidx.compose.ui.unit.sp
 const val WAVE1_NEW_UNTIL: Long = 1799020800000L
 
 /** Developer tools show a "New" badge until this epoch-millis. Task 7 sets the real date. */
-const val DEVTOOLS_NEW_UNTIL: Long = Long.MAX_VALUE
+// 2027-01-31T00:00:00Z — about 30 days after release; owner may adjust
+const val DEVTOOLS_NEW_UNTIL: Long = 1801353600000L
 
 data class ToolItem(
     val title: String,

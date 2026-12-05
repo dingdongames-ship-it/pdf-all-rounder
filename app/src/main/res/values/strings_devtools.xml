@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="devtools_title">Developer tools</string>
+    <string name="devtools_section">Developer</string>
+    <string name="devtools_search_hint">Search tools</string>
+    <string name="devtools_no_match">No tools match your search.</string>
+    <string name="devtools_copy">Copy</string>
+    <string name="devtools_copied">Copied</string>
+    <string name="devtools_share">Share</string>
+    <string name="devtools_clear">Clear</string>
+    <string name="devtools_back">Back</string>
+    <string name="devtools_too_large">That text is too large. Try a smaller input.</string>
+    <string name="devtools_timed_out">This took too long and was stopped.</string>
+    <string name="devtools_truncated">Output was shortened because it is very long.</string>
+    <string name="devtools_jwt_unverified">Signature is not checked. Never trust a token just because it decodes.</string>
+
+    <string name="devtools_json_title">JSON formatter</string>
+    <string name="devtools_json_desc">Format, minify and validate JSON</string>
+    <string name="devtools_base64_title">Base64 encode/decode</string>
+    <string name="devtools_base64_desc">Convert text to Base64 and back</string>
+    <string name="devtools_hash_title">Hash generator</string>
+    <string name="devtools_hash_desc">MD5, SHA-1, SHA-256 and SHA-512 digests</string>
+    <string name="devtools_url_title">URL encode/decode</string>
+    <string name="devtools_url_desc">Escape or unescape text for web addresses</string>
+    <string name="devtools_uuid_title">UUID generator</string>
+    <string name="devtools_uuid_desc">Create random unique identifiers</string>
+    <string name="devtools_regex_title">Regex tester</string>
+    <string name="devtools_regex_desc">Try a pattern and see every match</string>
+    <string name="devtools_diff_title">Text diff</string>
+    <string name="devtools_diff_desc">Compare two texts line by line</string>
+    <string name="devtools_jwt_title">JWT decoder</string>
+    <string name="devtools_jwt_desc">Read the header and claims of a token</string>
+    <string name="devtools_timestamp_title">Timestamp converter</string>
+    <string name="devtools_timestamp_desc">Switch between Unix time and dates</string>
+    <string name="devtools_textcase_title">Text case converter</string>
+    <string name="devtools_textcase_desc">camelCase, snake_case, Title Case and more</string>
+
+    <string name="devtools_error_json">That is not valid JSON.</string>
+    <string name="devtools_error_base64">That is not valid Base64.</string>
+    <string name="devtools_error_url">That text has invalid percent-encoding.</string>
+    <string name="devtools_error_regex">That regular expression is not valid.</string>
+    <string name="devtools_error_jwt">That is not a valid JWT.</string>
+    <string name="devtools_error_date">That date or time could not be read.</string>
+    <string name="devtools_error_position">%1$s (line %2$d, column %3$d)</string>
+    <string name="devtools_error_line">%1$s (line %2$d)</string>
+</resources>

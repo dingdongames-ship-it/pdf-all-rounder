@@ -133,6 +133,13 @@
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-8970544529928890~4800616677" />
 
+        <!-- Regex tester worker. Own process so a runaway pattern can be killed (Android's regex
+             engine ignores interrupts). Application.onCreate returns early in this process. -->
+        <service
+            android:name=".devtools.RegexWorkerService"
+            android:process=":regex"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

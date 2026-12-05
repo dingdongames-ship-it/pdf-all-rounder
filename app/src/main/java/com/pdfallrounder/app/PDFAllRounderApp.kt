@@ -24,6 +24,8 @@ class PDFAllRounderApp : Application() {
      */
     override fun onCreate() {
         super.onCreate()
+        // Helper processes (the ':regex' worker) must not start ads, consent, native libraries or cleanup.
+        if (!ProcessNames.isMain(ProcessNames.current(this), packageName)) return
         instance = this
         // Staged inputs and scratch files a killed process left behind; off the main thread.
         val startedAt = System.currentTimeMillis()

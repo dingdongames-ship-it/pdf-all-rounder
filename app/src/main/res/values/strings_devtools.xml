@@ -62,4 +62,53 @@
     <string name="devtools_uuid_count">How many (1 to 100)</string>
     <string name="devtools_uuid_uppercase">Uppercase</string>
     <string name="devtools_uuid_generate">Generate</string>
+
+    <string name="devtools_timed_out_hint">Try possessive quantifiers such as a++ or atomic groups such as (?>...) to avoid slow backtracking.</string>
+    <string name="devtools_regex_failed">The regex checker could not run. Try again.</string>
+    <string name="devtools_regex_pattern">Pattern</string>
+    <string name="devtools_regex_text">Test text</string>
+    <string name="devtools_regex_flag_i">Ignore case</string>
+    <string name="devtools_regex_flag_m">Multiline</string>
+    <string name="devtools_regex_flag_s">Dot matches newline</string>
+    <plurals name="devtools_regex_count">
+        <item quantity="one">%d match</item>
+        <item quantity="other">%d matches</item>
+    </plurals>
+    <string name="devtools_regex_match_n">Match %1$d</string>
+    <string name="devtools_regex_group_n">Group %1$d</string>
+    <string name="devtools_regex_group_unmatched">(no value)</string>
+    <string name="devtools_regex_showing_first">Showing the first %1$d matches.</string>
+
+    <string name="devtools_diff_original">Original</string>
+    <string name="devtools_diff_changed">Changed</string>
+    <string name="devtools_diff_compare">Compare</string>
+    <string name="devtools_diff_identical">The two texts are identical.</string>
+
+    <string name="devtools_jwt_token">Token</string>
+    <string name="devtools_jwt_header">Header</string>
+    <string name="devtools_jwt_status_valid">Not expired</string>
+    <string name="devtools_jwt_status_expired">Expired</string>
+    <string name="devtools_jwt_status_not_yet_valid">Not valid yet</string>
+    <string name="devtools_jwt_status_no_expiry">No expiry</string>
+    <string name="devtools_jwt_exp">Expires: %1$s</string>
+    <string name="devtools_jwt_iat">Issued: %1$s</string>
+    <string name="devtools_jwt_nbf">Not before: %1$s</string>
+
+    <string name="devtools_timestamp_value">Unix timestamp</string>
+    <string name="devtools_timestamp_seconds">Seconds</string>
+    <string name="devtools_timestamp_millis">Milliseconds</string>
+    <string name="devtools_timestamp_auto">Unit detected automatically. Tap a unit to override.</string>
+    <string name="devtools_timestamp_zone">Time zone</string>
+    <string name="devtools_timestamp_now">Now</string>
+    <string name="devtools_timestamp_reverse">Date and time (yyyy-MM-dd HH:mm:ss)</string>
+    <string name="devtools_timestamp_result_seconds">Seconds: %1$d</string>
+    <string name="devtools_timestamp_result_millis">Milliseconds: %1$d</string>
+
+    <string name="devtools_case_upper">UPPER CASE</string>
+    <string name="devtools_case_lower">lower case</string>
+    <string name="devtools_case_title">Title Case</string>
+    <string name="devtools_case_camel">camelCase</string>
+    <string name="devtools_case_snake">snake_case</string>
+    <string name="devtools_case_kebab">kebab-case</string>
+    <string name="devtools_case_counts">Characters: %1$d, without spaces: %2$d, words: %3$d, lines: %4$d</string>
 </resources>

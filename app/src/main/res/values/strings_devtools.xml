@@ -44,4 +44,22 @@
     <string name="devtools_error_date">That date or time could not be read.</string>
     <string name="devtools_error_position">%1$s (line %2$d, column %3$d)</string>
     <string name="devtools_error_line">%1$s (line %2$d)</string>
+
+    <string name="devtools_input_label">Input</string>
+    <string name="devtools_mode_format">Format</string>
+    <string name="devtools_mode_minify">Minify</string>
+    <string name="devtools_mode_encode">Encode</string>
+    <string name="devtools_mode_decode">Decode</string>
+    <string name="devtools_base64_urlsafe">URL-safe</string>
+    <string name="devtools_base64_binary">This Base64 decodes to binary data, not text.</string>
+    <string name="devtools_base64_save">Save as file</string>
+    <string name="devtools_base64_encode_file">Encode a file</string>
+    <string name="devtools_file_too_large">That file is too large. The limit is 5 MB.</string>
+    <string name="devtools_file_error">The file could not be read or saved.</string>
+    <string name="devtools_file_saved">Saved</string>
+    <string name="devtools_hash_file">Hash a file</string>
+    <string name="devtools_hash_copy_named">Copy %1$s</string>
+    <string name="devtools_uuid_count">How many (1 to 100)</string>
+    <string name="devtools_uuid_uppercase">Uppercase</string>
+    <string name="devtools_uuid_generate">Generate</string>
 </resources>

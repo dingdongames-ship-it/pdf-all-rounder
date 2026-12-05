@@ -48,6 +48,7 @@ fun DevToolScaffold(
     val tooLargeText = stringResource(R.string.devtools_result_too_large_to_share)
 
     Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
@@ -143,7 +144,7 @@ fun DevToolScaffold(
     }
 }
 
-private fun copyToClipboard(context: Context, text: String, sensitive: Boolean) {
+internal fun copyToClipboard(context: Context, text: String, sensitive: Boolean) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     val clip = ClipData.newPlainText("result", text)
     if (sensitive && Build.VERSION.SDK_INT >= 33) {

@@ -12,6 +12,7 @@
     <string name="devtools_too_large">That text is too large. Try a smaller input.</string>
     <string name="devtools_timed_out">This took too long and was stopped.</string>
     <string name="devtools_truncated">Output was shortened because it is very long.</string>
+    <string name="devtools_result_too_large_to_share">Result is too large to copy or share.</string>
     <string name="devtools_jwt_unverified">Signature is not checked. Never trust a token just because it decodes.</string>
 
     <string name="devtools_json_title">JSON formatter</string>

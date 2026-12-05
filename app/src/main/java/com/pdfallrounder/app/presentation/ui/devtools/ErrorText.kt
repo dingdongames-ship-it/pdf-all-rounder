@@ -9,6 +9,9 @@ import com.pdfallrounder.app.devtools.ErrorKind
 
 const val MAX_TEXT_CHARS = 2_000_000
 
+/** Longest result shown in full; Copy and Share still use the whole text. */
+const val MAX_DISPLAY_CHARS = 100_000
+
 fun checkSize(text: String) {
     if (text.length > MAX_TEXT_CHARS) throw DevToolException(ErrorKind.TOO_LARGE)
 }

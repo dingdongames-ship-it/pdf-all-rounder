@@ -103,4 +103,25 @@ class DevToolScaffoldTest {
         assertTrue(vm.inputs.isEmpty())
         assertFalse(vm.usedTool)
     }
+
+    @Test
+    fun hugeResultShowsTruncatedNoteAndDoesNotCrash() {
+        val big = "a".repeat(MAX_DISPLAY_CHARS + 5_000)
+        composeRule.setContent {
+            DevToolScaffold("T", {}, result = big, error = null, busy = false, onClear = {}) {}
+        }
+        composeRule.onNodeWithText(context.getString(R.string.devtools_truncated)).assertExists()
+    }
+
+    @Test
+    fun failedCopyShowsTooLargeSnackbar() {
+        composeRule.setContent {
+            DevToolScaffold(
+                "T", {}, result = "r", error = null, busy = false, onClear = {},
+                copier = { _, _, _ -> throw RuntimeException("TransactionTooLargeException") },
+            ) {}
+        }
+        composeRule.onNodeWithText("Copy").performClick()
+        composeRule.onNodeWithText("Result is too large to copy or share.").assertIsDisplayed()
+    }
 }

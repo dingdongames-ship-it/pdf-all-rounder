@@ -37,6 +37,7 @@ fun DevToolScaffold(
     busy: Boolean,
     onClear: () -> Unit,
     sensitive: Boolean = false,
+    copier: (Context, String, Boolean) -> Unit = ::copyToClipboard,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val context = LocalContext.current
@@ -44,6 +45,7 @@ fun DevToolScaffold(
     val scope = rememberCoroutineScope()
     val copiedText = stringResource(R.string.devtools_copied)
     val shareTitle = stringResource(R.string.devtools_share)
+    val tooLargeText = stringResource(R.string.devtools_result_too_large_to_share)
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
@@ -89,17 +91,29 @@ fun DevToolScaffold(
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
                     SelectionContainer {
                         Text(
-                            result,
+                            if (result.length > MAX_DISPLAY_CHARS) result.take(MAX_DISPLAY_CHARS) else result,
                             modifier = Modifier.padding(16.dp),
                             fontFamily = FontFamily.Monospace,
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
+                    if (result.length > MAX_DISPLAY_CHARS) {
+                        Text(
+                            stringResource(R.string.devtools_truncated),
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
-                        copyToClipboard(context, result, sensitive)
-                        scope.launch { snackbar.showSnackbar(copiedText) }
+                        val ok = try {
+                            copier(context, result, sensitive)
+                            true
+                        } catch (e: RuntimeException) {
+                            false
+                        }
+                        scope.launch { snackbar.showSnackbar(if (ok) copiedText else tooLargeText) }
                     }) {
                         Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
@@ -110,9 +124,13 @@ fun DevToolScaffold(
                             type = "text/plain"
                             putExtra(Intent.EXTRA_TEXT, result)
                         }
-                        context.startActivity(
-                            Intent.createChooser(send, shareTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
+                        try {
+                            context.startActivity(
+                                Intent.createChooser(send, shareTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        } catch (e: RuntimeException) {
+                            scope.launch { snackbar.showSnackbar(tooLargeText) }
+                        }
                     }) {
                         Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))

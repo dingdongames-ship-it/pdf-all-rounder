@@ -53,7 +53,7 @@ It counts as a failure if any of these happen:
 
 ## Constraints
 
-- **minSdk 24 with no desugaring.** That rules out `java.time` and `java.util.Base64`, which need API 26+. Use `android.util.Base64`, `java.util.Calendar` / `SimpleDateFormat` / `TimeZone`, and `java.security.MessageDigest`. JSON uses `org.json` with our own pretty-printer, which preserves key order.
+- **minSdk 24 with no desugaring.** That rules out `java.time` and `java.util.Base64`, which need API 26+. Use `android.util.Base64`, `java.util.Calendar` / `SimpleDateFormat` / `TimeZone`, and `java.security.MessageDigest`. JSON uses our own small tokenizer instead of `org.json`. It keeps key order and keeps number and escape text exactly as typed; org.json would rewrite large numbers.
 - **Heavy work stays off the main thread.** Hashing, diffing, regex and large JSON run on `Dispatchers.Default` or `Dispatchers.IO`, can be cancelled, and the UI shows a progress indicator.
 - **Input limit.** Text over 2 MB shows a "too large" message instead of being processed.
 - **Code layout.**

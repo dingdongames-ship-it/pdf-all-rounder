@@ -554,7 +554,7 @@ class MainActivity : FragmentActivity() {
                 }
 
                 Surface(
-                    modifier = Modifier.weight(1f).fillMaxHeight().padding(innerPadding),
+                    modifier = Modifier.weight(1f).fillMaxHeight().padding(innerPadding).consumeWindowInsets(innerPadding),
                     color = MaterialTheme.colorScheme.background
                 ) {
                     when (val current = screen) {

@@ -1780,14 +1780,22 @@ Java_com_pdfallrounder_app_core_nativebridge_NativePdfBridge_nativeExtractPageIm
     JNIEnv *env, jobject, jlong jDoc, jint jPageIndex) {
 
     std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
+
+    // Kotlin declares the result as a non-null Array<Array<Any>>, so the outer
+    // array's element type must be Object[] and "no images" must be an empty
+    // array, never null.
+    jclass pairClass = env->FindClass("[Ljava/lang/Object;");
+    if (!pairClass) return nullptr;
+    auto emptyResult = [&]() { return env->NewObjectArray(0, pairClass, nullptr); };
+
     auto *doc = reinterpret_cast<FPDF_DOCUMENT>(jDoc);
-    if (!doc) return nullptr;
+    if (!doc) return emptyResult();
 
     raii::Page page(FPDF_LoadPage(doc, static_cast<int>(jPageIndex)));
-    if (!page) return nullptr;
+    if (!page) return emptyResult();
 
     int objCount = FPDFPage_CountObjects(page.get());
-    if (objCount <= 0) return nullptr;
+    if (objCount <= 0) return emptyResult();
 
     // Use jobjectArray of Object[] so we can mix byte[] and String
     // Each image is an Object[2]: [byte[] pixels, String "w,h,l,t,r,b"]
@@ -1845,14 +1853,12 @@ Java_com_pdfallrounder_app_core_nativebridge_NativePdfBridge_nativeExtractPageIm
     }
 
     jsize count = static_cast<jsize>(pixelBuffers.size());
-    if (count == 0) return nullptr;
+    if (count == 0) return emptyResult();
 
-    // Build Object[] where each element is an Object[2] { byte[], String }
+    // Build Object[][] where each element is an Object[2] { byte[], String }
     jclass objClass = env->FindClass("java/lang/Object");
-    jclass byteArrClass = env->FindClass("[B");
-    jclass stringClass = env->FindClass("java/lang/String");
 
-    jobjectArray result = env->NewObjectArray(count, objClass, nullptr);
+    jobjectArray result = env->NewObjectArray(count, pairClass, nullptr);
 
     for (jsize i = 0; i < count; i++) {
         jobjectArray pair = env->NewObjectArray(2, objClass, nullptr);

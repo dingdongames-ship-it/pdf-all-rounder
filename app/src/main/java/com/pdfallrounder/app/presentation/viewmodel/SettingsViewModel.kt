@@ -10,7 +10,7 @@ import com.pdfallrounder.app.BuildConfig
 import com.pdfallrounder.app.data.local.preferences.ReaderBackground
 import com.pdfallrounder.app.data.local.preferences.ThemeMode
 import com.pdfallrounder.app.data.local.preferences.ThemePreferences
-import com.pdfallrounder.app.native.PDFBridge
+import com.pdfallrounder.app.core.nativebridge.NativePdfBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -54,6 +54,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     val biometricLockEnabled: StateFlow<Boolean> = themePreferences.biometricLockEnabledFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    val appLockEnabled: StateFlow<Boolean> = themePreferences.appLockEnabledFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    val lockTimeout: StateFlow<Long> = themePreferences.lockTimeoutFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
@@ -62,7 +68,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             _uiState.value = _uiState.value.copy(
                 storagePermissionGranted = isStoragePermissionGranted(),
                 appVersion = BuildConfig.VERSION_NAME,
-                pdfiumVersion = withContext(Dispatchers.IO) { PDFBridge.nativeGetVersion() },
+                pdfiumVersion = withContext(Dispatchers.IO) { NativePdfBridge.nativeGetVersion() },
                 cacheSizeBytes = computeCacheSize(),
                 totalStorageFreeBytes = getFreeStorageBytes()
             )
@@ -113,6 +119,30 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setBiometricLockEnabled(enabled: Boolean) {
         viewModelScope.launch { themePreferences.setBiometricLockEnabled(enabled) }
     }
+
+    fun setAppLockEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            themePreferences.setAppLockEnabled(enabled)
+            com.pdfallrounder.app.presentation.security.AuthManager.appLockEnabled = enabled
+            if (enabled) {
+                com.pdfallrounder.app.presentation.security.AuthManager.lock()
+            } else {
+                com.pdfallrounder.app.presentation.security.AuthManager.unlock()
+            }
+        }
+    }
+
+    fun setLockTimeout(timeoutMs: Long) {
+        viewModelScope.launch {
+            themePreferences.setLockTimeout(timeoutMs)
+            com.pdfallrounder.app.presentation.security.AuthManager.timeoutDuration = timeoutMs
+        }
+    }
+
+    fun isPinSet(): Boolean =
+        com.pdfallrounder.app.presentation.security.EncryptedPinManager.isPinSet(
+            getApplication()
+        )
 
     fun clearCache() {
         viewModelScope.launch {

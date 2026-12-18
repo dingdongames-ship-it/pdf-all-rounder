@@ -4,7 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import com.pdfallrounder.app.native.PDFBridge
+import com.pdfallrounder.app.core.nativebridge.NativePdfBridge
 import java.nio.ByteBuffer
 
 /**
@@ -14,7 +14,7 @@ import java.nio.ByteBuffer
  * white [Bitmap], and the pixel buffer is handed to the native PDFium bridge
  * exactly the same way the scanner assembles image pages (so the pixel byte
  * order matches the C++ consumer). The document handle is created, populated,
- * and closed by the native side via [PDFBridge.nativeSaveNewDocument].
+ * and closed by the native side via [NativePdfBridge.nativeSaveNewDocument].
  */
 object TextToPdfConverter {
 
@@ -33,7 +33,7 @@ object TextToPdfConverter {
         val normalized = text.replace("\r\n", "\n")
         if (normalized.isBlank()) return false
 
-        val docHandle = PDFBridge.nativeCreateEmptyDocument()
+        val docHandle = NativePdfBridge.nativeCreateEmptyDocument()
         if (docHandle == 0L) return false
 
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -66,7 +66,7 @@ object TextToPdfConverter {
             buf.get(pixels)
             bitmap.recycle()
 
-            if (!PDFBridge.nativeAddPageFromImage(docHandle, PAGE_WIDTH, PAGE_HEIGHT, pixels)) {
+            if (!NativePdfBridge.nativeAddPageFromImage(docHandle, PAGE_WIDTH, PAGE_HEIGHT, pixels)) {
                 allOk = false
             } else {
                 pagesAdded++
@@ -75,9 +75,9 @@ object TextToPdfConverter {
         }
 
         return if (allOk && pagesAdded > 0) {
-            PDFBridge.nativeSaveNewDocument(docHandle, outputPath)
+            NativePdfBridge.nativeSaveNewDocument(docHandle, outputPath)
         } else {
-            PDFBridge.nativeCloseDocument(docHandle)
+            NativePdfBridge.nativeCloseDocument(docHandle)
             false
         }
     }

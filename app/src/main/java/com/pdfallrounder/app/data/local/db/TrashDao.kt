@@ -27,6 +27,12 @@ interface TrashDao {
     @Query("DELETE FROM trash WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    @Query("DELETE FROM trash WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>): Int
+
+    @Query("SELECT * FROM trash WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<Long>): List<TrashEntity>
+
     @Query("DELETE FROM trash WHERE expiresAt <= :timestamp")
     suspend fun deleteExpired(timestamp: Long): Int
 

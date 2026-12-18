@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.MergeType
 import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.pdfallrounder.app.domain.model.DocumentType
 import com.pdfallrounder.app.domain.model.PDFDocument
 import com.pdfallrounder.app.presentation.ui.ad.AdBanner
+import com.pdfallrounder.app.presentation.ui.ad.AnchoredBottomBanner
 import com.pdfallrounder.app.presentation.ui.components.GlassmorphicCard
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -61,11 +63,13 @@ fun ReaderScreen(
     onToggleFavorite: (PDFDocument) -> Unit = {},
     onRenameDocument: (PDFDocument, String) -> Unit = { _, _ -> },
     onShareDocument: (PDFDocument) -> Unit = { _ -> },
+    onDuplicateDocument: (PDFDocument) -> Unit = { _ -> },
     favoriteCount: Int = 0,
     isPremium: Boolean = true,
     onUpgrade: () -> Unit = {},
     onOpenImageToPdf: () -> Unit = {},
     onOpenTextToPdf: () -> Unit = {},
+    onBrowseFiles: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
@@ -84,9 +88,7 @@ fun ReaderScreen(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (!isPremium) {
-                Surface(tonalElevation = 8.dp) {
-                    AdBanner(Modifier.fillMaxWidth())
-                }
+                AnchoredBottomBanner()
             }
         },
         topBar = {
@@ -98,7 +100,7 @@ fun ReaderScreen(
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 22.sp)
                         )
                         Text(
-                            stringResource(R.string.reader),
+                            stringResource(R.string.all_rounder),
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
@@ -114,6 +116,9 @@ fun ReaderScreen(
                     // Search lives in the dedicated SearchBar below; the Sort /
                     // Multi-select actions are not implemented, so the toolbar
                     // ships no dead buttons.
+                    IconButton(onClick = onBrowseFiles) {
+                        Icon(Icons.Default.FolderOpen, stringResource(R.string.browse_files))
+                    }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Default.Settings, stringResource(R.string.settings))
                     }
@@ -142,8 +147,7 @@ fun ReaderScreen(
                 ModalBottomSheet(
                     onDismissRequest = { showFabSheet = false },
                     sheetState = rememberModalBottomSheetState(),
-                    containerColor = Color.White,
-                    dragHandle = null
+                    containerColor = MaterialTheme.colorScheme.surface,
                 ) {
                     ActionSheetContent(
                         onOpenScanner = {
@@ -157,6 +161,10 @@ fun ReaderScreen(
                         onOpenTextToPdf = {
                             showFabSheet = false
                             onOpenTextToPdf()
+                        },
+                        onBrowseFiles = {
+                            showFabSheet = false
+                            onBrowseFiles()
                         }
                     )
                 }
@@ -231,7 +239,8 @@ fun ReaderScreen(
                             onToggleFavorite = { onToggleFavorite(doc) },
                             onDelete = { onDeleteDocument(doc) },
                             onRename = { newName -> onRenameDocument(doc, newName) },
-                            onShare = { onShareDocument(doc) }
+                            onShare = { onShareDocument(doc) },
+                            onDuplicate = { onDuplicateDocument(doc) }
                         )
                     }
                 }
@@ -256,7 +265,8 @@ fun ReaderScreen(
                             onToggleFavorite = { onToggleFavorite(doc) },
                             onDelete = { onDeleteDocument(doc) },
                             onRename = { newName -> onRenameDocument(doc, newName) },
-                            onShare = { onShareDocument(doc) }
+                            onShare = { onShareDocument(doc) },
+                            onDuplicate = { onDuplicateDocument(doc) }
                         )
                     }
                 }
@@ -432,11 +442,13 @@ private fun DocumentItem(
     onToggleFavorite: () -> Unit,
     onDelete: () -> Unit,
     onRename: (String) -> Unit,
-    onShare: () -> Unit
+    onShare: () -> Unit,
+    onDuplicate: () -> Unit = {}
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var showDetailsDialog by remember { mutableStateOf(false) }
+    var showExportSheet by remember { mutableStateOf(false) }
 
     Card(
         modifier = Modifier
@@ -511,7 +523,7 @@ private fun DocumentItem(
                 ) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.open)) },
-                        leadingIcon = { Icon(Icons.Default.OpenInNew, null) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) },
                         onClick = {
                             menuExpanded = false
                             onOpen()
@@ -539,6 +551,22 @@ private fun DocumentItem(
                         onClick = {
                             menuExpanded = false
                             showDetailsDialog = true
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.duplicate)) },
+                        leadingIcon = { Icon(Icons.Default.ContentCopy, null) },
+                        onClick = {
+                            menuExpanded = false
+                            onDuplicate()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.export_file)) },
+                        leadingIcon = { Icon(Icons.Default.Share, null) },
+                        onClick = {
+                            menuExpanded = false
+                            showExportSheet = true
                         }
                     )
                     HorizontalDivider()
@@ -672,7 +700,8 @@ private fun EmptyState(onRefresh: () -> Unit) {
 private fun ActionSheetContent(
     onOpenScanner: () -> Unit,
     onOpenImageToPdf: () -> Unit,
-    onOpenTextToPdf: () -> Unit
+    onOpenTextToPdf: () -> Unit,
+    onBrowseFiles: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -686,6 +715,7 @@ private fun ActionSheetContent(
         Spacer(Modifier.height(16.dp))
         
         val gridItems = listOf(
+            Triple(Icons.Default.FolderOpen, stringResource(R.string.browse_files), onBrowseFiles),
             Triple(Icons.Default.Image, stringResource(R.string.image_to_pdf), onOpenImageToPdf),
             Triple(Icons.Default.DocumentScanner, stringResource(R.string.scan_to_pdf), onOpenScanner),
             Triple(Icons.Default.PostAdd, stringResource(R.string.add_text), onOpenTextToPdf)

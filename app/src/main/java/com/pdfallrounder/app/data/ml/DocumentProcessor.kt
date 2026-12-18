@@ -3,7 +3,7 @@ package com.pdfallrounder.app.data.ml
 import android.graphics.Bitmap
 import android.graphics.PointF
 import android.util.Log
-import com.pdfallrounder.app.native.NativeLibLoader
+import com.pdfallrounder.app.core.nativebridge.NativeLibLoader
 import org.opencv.android.OpenCVLoader
 import org.opencv.android.Utils
 import org.opencv.core.*
@@ -23,6 +23,64 @@ class DocumentProcessor {
 
     private companion object {
         private const val TAG = "DocumentProcessor"
+    }
+
+    /**
+     * Finds the 4 corners of the document in the edge mask.
+     */
+    fun findDocumentCorners(edgeBitmap: Bitmap): List<PointF>? {
+        val mat = Mat()
+        Utils.bitmapToMat(edgeBitmap, mat)
+        
+        // 1. Convert to grayscale (should already be grayscale-ish)
+        Imgproc.cvtColor(mat, mat, Imgproc.COLOR_RGB2GRAY)
+        
+        // 2. Find contours
+        val contours = ArrayList<MatOfPoint>()
+        val hierarchy = Mat()
+        Imgproc.findContours(mat, contours, hierarchy, Imgproc.RETR_EXTERNAL, Imgproc.CHAIN_APPROX_SIMPLE)
+        
+        if (contours.isEmpty()) {
+            mat.release()
+            hierarchy.release()
+            return null
+        }
+
+        // 3. Find largest contour by area
+        var maxArea = -1.0
+        var maxContour: MatOfPoint? = null
+        for (c in contours) {
+            val area = Imgproc.contourArea(c)
+            if (area > maxArea) {
+                maxArea = area
+                maxContour = c
+            }
+        }
+
+        if (maxContour == null || maxArea < 1000) { // arbitrary threshold
+            mat.release()
+            hierarchy.release()
+            return null
+        }
+
+        // 4. Approximate to 4 corners
+        val contour2f = MatOfPoint2f(*maxContour.toArray())
+        val approx2f = MatOfPoint2f()
+        val peri = Imgproc.arcLength(contour2f, true)
+        Imgproc.approxPolyDP(contour2f, approx2f, 0.02 * peri, true)
+        
+        val corners = if (approx2f.rows() == 4) {
+            val pts = approx2f.toArray()
+            pts.map { PointF(it.x.toFloat(), it.y.toFloat()) }
+        } else null
+
+        // Cleanup
+        mat.release()
+        hierarchy.release()
+        contour2f.release()
+        approx2f.release()
+        
+        return corners
     }
 
     /**

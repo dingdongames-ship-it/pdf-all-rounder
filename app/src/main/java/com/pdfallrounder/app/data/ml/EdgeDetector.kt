@@ -3,92 +3,65 @@ package com.pdfallrounder.app.data.ml
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
-import org.tensorflow.lite.Interpreter
-import org.tensorflow.lite.support.common.FileUtil
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import org.opencv.android.OpenCVLoader
+import org.opencv.android.Utils
+import org.opencv.core.Mat
+import org.opencv.core.Size
+import org.opencv.imgproc.Imgproc
 
-class EdgeDetector(context: Context) {
+/**
+ * Document edge detection with classical computer vision (OpenCV, Apache-2.0):
+ * grayscale → Gaussian blur → Canny → dilation. Produces a 256×256 edge map in which white
+ * pixels are edges; [DocumentProcessor.findDocumentCorners] then picks the largest
+ * quadrilateral.
+ *
+ * This replaces a bundled "HED-lite" TensorFlow Lite model whose origin and licence could
+ * not be established (see docs/DEPENDENCY_AND_LICENSE_AUDIT.md). No model file is needed.
+ */
+class EdgeDetector(@Suppress("UNUSED_PARAMETER") context: Context) {
 
     private companion object {
         private const val TAG = "EdgeDetector"
+        private const val INPUT_SIZE = 256
     }
 
-    private var interpreter: Interpreter? = null
-    private val modelPath = "models/hed_lite_model_quantize.tflite"
-
-    init {
-        try {
-            val model = FileUtil.loadMappedFile(context, modelPath)
-            val options = Interpreter.Options().apply {
-                setNumThreads(4)
-            }
-            interpreter = Interpreter(model, options)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to load HED edge-detect model", e)
-        }
+    private val ready: Boolean = try {
+        OpenCVLoader.initLocal()
+    } catch (e: Throwable) {
+        Log.w(TAG, "OpenCV unavailable: ${e.javaClass.simpleName}")
+        false
     }
 
     /**
-     * Detect edges in the given bitmap.
-     * Returns a grayscale bitmap where white pixels represent edges.
-     *
-     * The bundled `hed_lite_model_quantize.tflite` is an INT8-quantized model,
-     * so input is fed as planar RGB UINT8 and the raw UINT8 output is
-     * dequantized using the output tensor's quantization parameters.
+     * Detect edges in [bitmap]. Returns a 256×256 ARGB bitmap where white pixels are edges,
+     * or null if OpenCV is unavailable or the frame could not be processed.
      */
     fun detectEdges(bitmap: Bitmap): Bitmap? {
-        val interp = interpreter ?: return null
-        val inputSize = 256
-
-        try {
-            // 1. Scale input to the model's expected size (256x256)
-            val scaled = Bitmap.createScaledBitmap(bitmap, inputSize, inputSize, true)
-
-            // 2. Build planar RGB UINT8 input buffer
-            val input = ByteBuffer.allocateDirect(inputSize * inputSize * 3)
-                .order(ByteOrder.nativeOrder())
-            val pixels = IntArray(inputSize * inputSize)
-            scaled.getPixels(pixels, 0, inputSize, 0, 0, inputSize, inputSize)
-            for (p in pixels) {
-                input.put(((p shr 16) and 0xFF).toByte()) // R
-                input.put(((p shr 8) and 0xFF).toByte())  // G
-                input.put((p and 0xFF).toByte())          // B
-            }
-            input.rewind()
-
-            // 3. Output: HED-lite emits a 1-channel edge-probability map (UINT8)
-            val output = ByteBuffer.allocateDirect(inputSize * inputSize)
-                .order(ByteOrder.nativeOrder())
-
-            interp.run(input, output)
-            output.rewind()
-
-            // 4. Dequantize UINT8 -> [0,1] probability using tensor quantization params
-            val qp = interp.getOutputTensor(0).quantizationParams()
-            val scale = qp.scale
-            val zeroPoint = qp.zeroPoint
-
-            val edgeBitmap = Bitmap.createBitmap(inputSize, inputSize, Bitmap.Config.ARGB_8888)
-            val outPixels = IntArray(inputSize * inputSize)
-            for (i in outPixels.indices) {
-                val q = (output.get().toInt()) and 0xFF
-                val prob = ((q - zeroPoint) * scale).coerceIn(0f, 1f)
-                val gray = (prob * 255).toInt().coerceIn(0, 255)
-                outPixels[i] = (0xFF shl 24) or (gray shl 16) or (gray shl 8) or gray
-            }
-            edgeBitmap.setPixels(outPixels, 0, inputSize, 0, 0, inputSize, inputSize)
-
-            if (scaled != bitmap) scaled.recycle()
-            return edgeBitmap
+        if (!ready) return null
+        val scaled = Bitmap.createScaledBitmap(bitmap, INPUT_SIZE, INPUT_SIZE, true)
+        val rgba = Mat()
+        val gray = Mat()
+        val edges = Mat()
+        val kernel = Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(3.0, 3.0))
+        return try {
+            Utils.bitmapToMat(scaled, rgba)
+            Imgproc.cvtColor(rgba, gray, Imgproc.COLOR_RGBA2GRAY)
+            Imgproc.GaussianBlur(gray, gray, Size(5.0, 5.0), 0.0)
+            Imgproc.Canny(gray, edges, 50.0, 150.0)
+            // Close small gaps so the page outline forms one contour.
+            Imgproc.dilate(edges, edges, kernel)
+            Imgproc.cvtColor(edges, rgba, Imgproc.COLOR_GRAY2RGBA)
+            val out = Bitmap.createBitmap(INPUT_SIZE, INPUT_SIZE, Bitmap.Config.ARGB_8888)
+            Utils.matToBitmap(rgba, out)
+            out
         } catch (e: Exception) {
-            Log.e(TAG, "Edge detection failed", e)
-            return null
+            Log.w(TAG, "Edge detection failed: ${e.javaClass.simpleName}")
+            null
+        } finally {
+            rgba.release(); gray.release(); edges.release(); kernel.release()
+            if (scaled != bitmap) scaled.recycle()
         }
     }
 
-    fun close() {
-        interpreter?.close()
-        interpreter = null
-    }
+    fun close() { /* nothing to release */ }
 }

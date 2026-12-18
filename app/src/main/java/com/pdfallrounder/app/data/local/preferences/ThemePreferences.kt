@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -54,6 +55,9 @@ class ThemePreferences(private val context: Context) {
     private val notificationsEnabledKey = booleanPreferencesKey("notifications_enabled")
     private val securityQuestionEnabledKey = booleanPreferencesKey("security_question_enabled")
     private val biometricLockEnabledKey = booleanPreferencesKey("biometric_lock_enabled")
+    private val aiDisclosureAcknowledgedKey = booleanPreferencesKey("ai_disclosure_acknowledged")
+    private val appLockEnabledKey = booleanPreferencesKey("app_lock_enabled")
+    private val lockTimeoutKey = longPreferencesKey("lock_timeout")
 
     /** Whether this is the first time the app is being launched. */
     val isFirstRunFlow: Flow<Boolean> = context.themeStore.data.map { prefs ->
@@ -78,6 +82,21 @@ class ThemePreferences(private val context: Context) {
     /** Whether biometric authentication is required for sensitive actions. */
     val biometricLockEnabledFlow: Flow<Boolean> = context.themeStore.data.map { prefs ->
         prefs[biometricLockEnabledKey] ?: false
+    }
+
+    /** Whether the user has acknowledged the AI-generated content disclosure (2026 policy). */
+    val aiDisclosureAcknowledgedFlow: Flow<Boolean> = context.themeStore.data.map { prefs ->
+        prefs[aiDisclosureAcknowledgedKey] ?: false
+    }
+
+    /** Whether app-level biometric/PIN lock is enabled. */
+    val appLockEnabledFlow: Flow<Boolean> = context.themeStore.data.map { prefs ->
+        prefs[appLockEnabledKey] ?: false
+    }
+
+    /** Lock timeout duration in milliseconds (0 = immediate, Long.MAX = never). */
+    val lockTimeoutFlow: Flow<Long> = context.themeStore.data.map { prefs ->
+        prefs[lockTimeoutKey] ?: 0L
     }
     val themeModeFlow: Flow<ThemeMode> = context.themeStore.data.map { prefs ->
         ThemeMode.fromValue(prefs[themeModeKey] ?: ThemeMode.SYSTEM.value)
@@ -135,5 +154,22 @@ class ThemePreferences(private val context: Context) {
         context.themeStore.edit { prefs ->
             prefs[firstRunKey] = false
         }
+    }
+
+    /** Mark that the user has acknowledged the AI-generated content disclosure. */
+    suspend fun setAiDisclosureAcknowledged() {
+        context.themeStore.edit { prefs ->
+            prefs[aiDisclosureAcknowledgedKey] = true
+        }
+    }
+
+    /** Enable or disable app-level lock. */
+    suspend fun setAppLockEnabled(enabled: Boolean) {
+        context.themeStore.edit { it[appLockEnabledKey] = enabled }
+    }
+
+    /** Set the lock timeout duration (in milliseconds). */
+    suspend fun setLockTimeout(timeoutMs: Long) {
+        context.themeStore.edit { it[lockTimeoutKey] = timeoutMs }
     }
 }

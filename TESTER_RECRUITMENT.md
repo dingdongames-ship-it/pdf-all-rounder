@@ -22,14 +22,14 @@
 ```text
 [DEV] Need 12+ testers for a privacy-first PDF toolkit — Google Play Closed Test
 
-I'm launching "PDF All Rounder" — a 100% on-device PDF reader, editor, scanner (OCR),
-merger/splitter and converter. No cloud uploads; your docs never leave your phone.
+I'm launching "PDF All Rounder" — a local-first PDF reader, editor, scanner (OCR),
+merger/splitter and converter. PDF reading and editing are local. Google AdMob serves free-tier ads and handles its own data collection as explained in the privacy policy.
 
 Features you'll test:
 📖 Fast C++ PDFium rendering + annotation (draw/highlight/text)
 📷 Camera document scanner with on-device ML Kit OCR
 🔧 Merge, split, rotate, encrypt (AES-256), image→PDF, text→PDF
-🤖 Optional AI chat assistant (Gemini) + biometric lock + AMOLED dark mode
+🤖 On-device document summaries and question answers + biometric lock + AMOLED dark mode
 
 Closed testing is required by Google before production release. You just need to:
 1. Tap the opt-in link → accept
@@ -47,7 +47,7 @@ If you find bugs or have feature ideas, tell me — every report makes the relea
 
 ```text
 👋 Hey everyone — I need ~15 beta testers for my Android app "PDF All Rounder"
-(a fully on-device PDF reader + editor + OCR scanner + converter, no cloud uploads).
+(a local-first PDF reader, editor, OCR scanner and converter).
 
 Google requires a 14-day closed test with 12+ testers before I can go public, so I'm
 asking for help. All you do:
@@ -66,10 +66,10 @@ Feedback (bugs/ideas) hugely welcome — I'll credit testers in the release note
 
 ```text
 Hi! I'm launching an Android PDF app (PDF All Rounder — reader, editor, scanner/OCR,
-converter — all on-device). Google needs 12+ beta testers for 14 days before public
+converter — document processing runs on-device; Google AdMob serves ads). Google needs 12+ beta testers for 14 days before public
 launch, and I'd love your help.
 
-It's free, safe (nothing leaves your phone), and you can unsubscribe anytime.
+It's free to test. PDF documents stay on-device for reading and editing; Google AdMob serves ads and handles SDK-level data collection.
 Just: open this link → accept → install from Play Store → open it a few times.
 
 Link: [OPT-IN-LINK]
@@ -81,7 +81,7 @@ Link: [OPT-IN-LINK]
 
 ```text
 Looking for 12+ Android beta testers for my PDF app (reader + editor + OCR + converter,
-100% on-device). Google requires a 14-day closed test before launch. Help a dev out —
+document processing stays on-device; ads are served by AdMob). Google requires a 14-day closed test before launch. Help a dev out —
 opt-in link: [OPT-IN-LINK] 🙏
 ```
 

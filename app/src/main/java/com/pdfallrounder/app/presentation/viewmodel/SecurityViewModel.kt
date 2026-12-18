@@ -2,19 +2,19 @@ package com.pdfallrounder.app.presentation.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.itextpdf.text.pdf.PdfReader
-import com.itextpdf.text.pdf.PdfStamper
-import com.itextpdf.text.pdf.PdfWriter
-import kotlinx.coroutines.Dispatchers
+import com.pdfallrounder.app.data.repository.PdfSecurityRepository
+import com.pdfallrounder.app.data.repository.PdfSecurityRepositoryImpl
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.FileOutputStream
 
-class SecurityViewModel : ViewModel() {
+/**
+ * Enhanced Security ViewModel following Clean Architecture.
+ */
+class SecurityViewModel(
+    private val repository: PdfSecurityRepository = PdfSecurityRepositoryImpl()
+) : ViewModel() {
 
     private val _isProcessing = MutableStateFlow(false)
     val isProcessing: StateFlow<Boolean> = _isProcessing.asStateFlow()
@@ -29,25 +29,15 @@ class SecurityViewModel : ViewModel() {
         viewModelScope.launch {
             _isProcessing.value = true
             _error.value = null
-            val success = withContext(Dispatchers.IO) {
-                try {
-                    val reader = PdfReader(inputPath)
-                    val stamper = PdfStamper(reader, FileOutputStream(outputPath))
-                    stamper.setEncryption(
-                        password.toByteArray(),
-                        password.toByteArray(),
-                        PdfWriter.ALLOW_PRINTING,
-                        PdfWriter.ENCRYPTION_AES_256
-                    )
-                    stamper.close()
-                    reader.close()
-                    true
-                } catch (e: Exception) {
-                    _error.value = "Failed to lock: ${e.message}"
-                    false
+            
+            repository.lockPdf(inputPath, password, outputPath)
+                .onSuccess { path ->
+                    _resultPath.value = path
                 }
-            }
-            if (success) _resultPath.value = outputPath
+                .onFailure { e ->
+                    _error.value = "Failed to lock: ${e.localizedMessage}"
+                }
+            
             _isProcessing.value = false
         }
     }
@@ -56,19 +46,15 @@ class SecurityViewModel : ViewModel() {
         viewModelScope.launch {
             _isProcessing.value = true
             _error.value = null
-            val success = withContext(Dispatchers.IO) {
-                try {
-                    val reader = PdfReader(inputPath, password.toByteArray())
-                    val stamper = PdfStamper(reader, FileOutputStream(outputPath))
-                    stamper.close()
-                    reader.close()
-                    true
-                } catch (e: Exception) {
-                    _error.value = "Failed to unlock: Invalid password or file error."
-                    false
+            
+            repository.unlockPdf(inputPath, password, outputPath)
+                .onSuccess { path ->
+                    _resultPath.value = path
                 }
-            }
-            if (success) _resultPath.value = outputPath
+                .onFailure { e ->
+                    _error.value = "Failed to unlock: Invalid password or file error."
+                }
+            
             _isProcessing.value = false
         }
     }

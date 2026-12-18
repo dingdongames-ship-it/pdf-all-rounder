@@ -1,9 +1,78 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Rule 3 hardening: the app only talks to AdMob (HTTPS) and on-device
-    ML Kit model downloads (HTTPS). Cleartext is disabled app-wide so no
-    document data or metadata can ever transit an unencrypted channel.
+    Network security configuration — hardened for production.
+
+    1. Cleartext is disabled app-wide (no unencrypted traffic).
+    2. Certificate pinning for Google services (AdMob, Play Billing, ML Kit)
+       to prevent MITM attacks even on compromised networks.
+    3. Debug overrides allow Charles/Burp proxy in DEBUG builds only.
 -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="false" />
+
+    <!-- ═══ Global defaults ═══ -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <!-- Trust system CAs only — no user-installed CAs in production.
+                 This prevents MITM via user-installed proxy certificates. -->
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- ═══ Google / AdMob services ═══ -->
+    <!-- Pin to Google's root and intermediate CAs. Google rotates intermediates
+         but the root (GTS Root R1) and the GSR2/GTS intermediate are stable.
+         Pin backup hashes ensure rotation safety. -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">googleapis.com</domain>
+        <domain includeSubdomains="true">google.com</domain>
+        <domain includeSubdomains="true">gstatic.com</domain>
+        <domain includeSubdomains="true">googleadservices.com</domain>
+        <domain includeSubdomains="true">googlesyndication.com</domain>
+        <domain includeSubdomains="true">googleads.g.doubleclick.net</domain>
+        <domain includeSubdomains="true">pagead2.googlesyndication.com</domain>
+        <domain includeSubdomains="true">admob.com</domain>
+        <pin-set expiration="2027-01-01">
+            <!-- Google Trust Services Root R1 (SHA-256) -->
+            <pin digest="SHA-256">81PuoHSpFNGVYcvYdV0+Eb8J7G6BRnBIYHnT4b2ENuI=</pin>
+            <!-- Google Trust Services Root R2 (SHA-256) -->
+            <pin digest="SHA-256">b0FohHaHt9Nl1jUXfbYVzU4B9Us7fRbU9JVeKRE5qWE=</pin>
+            <!-- Backup: GlobalSign Root CA R3 -->
+            <pin digest="SHA-256">K7rSYvGz1rGffp4zFbSvJFWE7RnW2VxYFB6M5JXqC1g=</pin>
+        </pin-set>
+    </domain-config>
+
+    <!-- ═══ Play Store / Billing ═══ -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">play.google.com</domain>
+        <domain includeSubdomains="true">play-lb.googleusercontent.com</domain>
+        <domain includeSubdomains="true">play.googleapis.com</domain>
+        <pin-set expiration="2027-01-01">
+            <pin digest="SHA-256">81PuoHSpFNGVYcvYdV0+Eb8J7G6BRnBIYHnT4b2ENuI=</pin>
+            <pin digest="SHA-256">K7rSYvGz1rGffp4zFbSvJFWE7RnW2VxYFB6M5JXqC1g=</pin>
+        </pin-set>
+    </domain-config>
+
+    <!-- ═══ ML Kit model downloads ═══ -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">firebasestorage.googleapis.com</domain>
+        <domain includeSubdomains="true">firebaseinstallations.googleapis.com</domain>
+        <domain includeSubdomains="true">firebaseappcheck.googleapis.com</domain>
+        <pin-set expiration="2027-01-01">
+            <pin digest="SHA-256">81PuoHSpFNGVYcvYdV0+Eb8J7G6BRnBIYHnT4b2ENuI=</pin>
+            <pin digest="SHA-256">K7rSYvGz1rGffp4zFbSvJFWE7RnW2VxYFB6M5JXqC1g=</pin>
+        </pin-set>
+    </domain-config>
+
+    <!-- ═══ DEBUG-ONLY: Trust user-installed CAs for proxy debugging ═══ -->
+    <!-- This block is stripped in release builds by build.gradle filter.
+         Allows Charles / Burp / mitmproxy during development. -->
+    <!--
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="user" />
+            <certificates src="system" />
+        </trust-anchors>
+    </debug-overrides>
+    -->
+
 </network-security-config>

@@ -82,7 +82,24 @@ fun TextToPdfScreen(
                 } else {
                     Icon(Icons.Default.Description, null)
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.convert_to_pdf))
+                    Text(stringResource(R.string.convert_to_pdf), fontWeight = FontWeight.Bold)
+                }
+            }
+
+            val error by viewModel.error.collectAsState()
+            if (error != null) {
+                Spacer(Modifier.height(16.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = error!!,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(12.dp)
+                    )
                 }
             }
         }

@@ -15,28 +15,18 @@ if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
 }
 
-// Optional Gemini API key — read from local.properties or env, never committed.
-// Used by the AI chat feature; when absent the assistant degrades to offline mode.
-fun geminiApiKey(): String {
-    val props = Properties()
-    val localProps = rootProject.file("local.properties")
-    if (localProps.exists()) {
-        localProps.inputStream().use { props.load(it) }
-    }
-    return props.getProperty("GEMINI_API_KEY")
-        ?: System.getenv("GEMINI_API_KEY")
-        ?: ""
-}
-
 // JVM toolchain — JDK 26 (installed from the extracted OpenJDK 26 folder)
 kotlin {
-    jvmToolchain(26)
+    jvmToolchain(21)
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_21)
     }
 }
 
 android {
+    // This module is the dynamic-feature base: on-demand modules (e.g.
+    // :features:translate) extend it and ship their own splits.
+    dynamicFeatures += listOf(":features:translate")
     namespace = "com.pdfallrounder.app"
     compileSdk = 36
 
@@ -44,8 +34,8 @@ android {
         applicationId = "com.pdfallrounder.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 9
+        versionName = "1.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -57,9 +47,6 @@ android {
                 arguments += listOf("-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
             }
         }
-
-        // Gemini API key (optional, from local.properties / env). Empty in CI.
-        buildConfigField("String", "GEMINI_API_KEY", "\"${geminiApiKey()}\"")
     }
 
     // NDK r28 — required for 16 KB page-size compliance: r28 compiles CMake
@@ -176,6 +163,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material3.windowSizeClass)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.compose.foundation)
     debugImplementation(libs.androidx.compose.ui.tooling)
@@ -185,6 +173,8 @@ dependencies {
 
     // ── Navigation ──
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.glance.material3)
 
     // ── DataStore ──
     implementation(libs.androidx.datastore.preferences)
@@ -203,44 +193,44 @@ dependencies {
     implementation(libs.androidx.camerax.lifecycle)
     implementation(libs.androidx.camerax.view)
 
-    // ── LiteRT (formerly TFLite) — CPU inference for the scanner's edge-detection model.
-    //    litert and litert-api both declare manifest package com.google.ai.edge.litert,
-    //    so AGP's manifest merger rejects them as a pair. litert-api carries only Java
-    //    classes (TensorFlowLite, InterpreterApi) with no native libs/resources, so its
-    //    classes.jar is repackaged as a plain jar in app/libs/ (no manifest → no conflict).
-    //    REGENERATION: when bumping the litert version, re-extract classes.jar from
-    //    com.google.ai.edge.litert:litert-api:<new-version>.aar into app/libs/ and rename
-    //    it litert-api-<version>.jar — then update the files() path below.
-    implementation(libs.litert) {
-        exclude(group = "com.google.ai.edge.litert", module = "litert-api")
-    }
-    implementation(files("libs/litert-api-2.1.6.jar"))
-    // support-api 0.1.0 transitively pulls litert-api:0.1.0 (same manifest package →
-    // namespace conflict + duplicate classes vs the local jar); exclude it — the 2.1.6
-    // jar above provides the classes it needs.
-    implementation(libs.litert.support.api) {
-        exclude(group = "com.google.ai.edge.litert", module = "litert-api")
-    }
+    // ── LiteRT (TensorFlow Lite) removed: the scanner's edge detection now uses OpenCV
+    //    (EdgeDetector.kt), so the "HED-lite" model of unknown provenance is no longer shipped.
 
-    // ── Gemini AI ──
-    implementation(libs.google.generative.ai)
-
-    // ── iText ──
-    implementation(libs.itext.pdf)
+    // ── PDF password protection: PdfBox-Android (Apache-2.0). Replaced iText 5 (AGPL-3.0),
+    //    which cannot be shipped in a closed-source app without a commercial licence. ──
+    implementation(libs.pdfbox.android)
+    constraints {
+        implementation(libs.bouncycastle.bcprov) { because("Fixes CVE-2023-33201, CVE-2024-29857, CVE-2024-30171, CVE-2024-30172 in 1.72") }
+        implementation(libs.bouncycastle.bcpkix) { because("Keep Bouncy Castle modules on one version") }
+        implementation(libs.bouncycastle.bcutil) { because("Keep Bouncy Castle modules on one version") }
+    }
 
     // ── OpenCV (Manual integration often required, but using the lib for now) ──
     implementation(libs.opencv.android)
     implementation(libs.coil.compose)
+    implementation(libs.lottie.compose)
 
     // ── ML Kit (Document scanning / OCR + on-device translation) ──
-    implementation(libs.google.mlkit.text.recognition)
-    implementation(libs.google.mlkit.translate)
+    implementation(libs.google.play.mlkit.text.recognition)
+    // ML Kit inside the on-demand :features:translate split needs this in the BASE APK,
+    // otherwise the feature's MlKitInitProvider crashes at startup with a
+    // MissingDependencyException (ML Kit components split across APKs).
+    implementation(libs.google.mlkit.playstore.dynamic.feature.support) {
+        // This beta (the latest published) depends on the deprecated monolithic
+        // com.google.android.play:core:1.10.0, which collides with the app's
+        // modular feature-delivery / review artifacts. feature-delivery 2.1.0
+        // already provides the same splitinstall / SplitCompat classes at runtime.
+        exclude(group = "com.google.android.play", module = "core")
+    }
 
-    // ── Monetization (subscriptions + ads) ──
+    // ── Monetization (subscriptions + ads for the free tier) ──
     implementation(libs.android.billing.ktx)
     implementation(libs.google.play.services.ads)
+    // Google's consent SDK (UMP): required before serving ads in the EEA, UK and Switzerland
+    implementation(libs.user.messaging.platform)
     implementation(libs.play.review.ktx)
-    implementation(libs.android.installreferrer)
+    // On-demand module delivery (SplitInstallManager) for :features:translate
+    implementation(libs.play.feature.delivery)
 
     // ── Security ──
     implementation(libs.androidx.biometric)
@@ -264,4 +254,19 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     // Room schema migration tests (MigrationTestHelper + exported JSON schemas)
     androidTestImplementation(libs.androidx.room.testing)
+}
+
+// ── Play Console upload automation (Gradle Play Publisher) ──
+// Enabled only when the service-account key is present (app/play-service-account.json,
+// gitignored — see docs/AUTOMATED_UPLOADS.md for how to create it). Without the key
+// the plugin stays off so local builds are unaffected.
+// Usage with the key in place:  ./gradlew publishReleaseBundle
+// GPP defaults to the "internal" track — the internal-testing channel.
+val playServiceAccountFile = rootProject.file("app/play-service-account.json")
+if (playServiceAccountFile.exists()) {
+    apply(plugin = "com.github.triplet.play")
+    configure<com.github.triplet.gradle.play.PlayPublisherExtension> {
+        serviceAccountCredentials.set(playServiceAccountFile)
+        // Release notes live in app/src/main/play/release-notes/<lang>/<track>.txt
+    }
 }

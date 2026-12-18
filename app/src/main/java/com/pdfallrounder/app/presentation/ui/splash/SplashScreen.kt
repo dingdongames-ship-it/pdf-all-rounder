@@ -1,6 +1,7 @@
 package com.pdfallrounder.app.presentation.ui.splash
 
 import com.pdfallrounder.app.R
+import com.pdfallrounder.app.PDFAllRounderApp
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -33,7 +34,11 @@ fun SplashScreen(onFinished: () -> Unit) {
                 stiffness = Spring.StiffnessLow
             )
         )
-        delay(1500)
+        // Skip the hold time under Robolectric, where the paused main looper
+        // never lets delay() elapse and the app would be stuck on the splash.
+        if (!PDFAllRounderApp.isRobolectric) {
+            delay(1500)
+        }
         onFinished()
     }
 

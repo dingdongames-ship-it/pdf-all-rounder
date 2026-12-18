@@ -15,7 +15,8 @@ import javax.imageio.stream.FileImageOutputStream;
  *   - store-assets/feature-graphic-1024x500.png(1024x500 PNG)
  *   - store-assets/screenshots/*.jpg           (1080x1920 JPG, 9:16)
  *
- * Real app captures (smoke_editor.png, smoke_editor2.png,
+ * Real app captures (TEST DATA/smoke-captures/smoke_editor.png,
+ * TEST DATA/smoke-captures/smoke_editor2.png,
  * scripts/smoke_screen.png) are composited into branded phone frames.
  *
  * Run:  <jdk>/bin/java.exe scripts/GenerateStoreAssets.java
@@ -257,8 +258,8 @@ public class GenerateStoreAssets {
     }
 
     static void generateScreenshots() throws Exception {
-        BufferedImage shot1 = ImageIO.read(new File("smoke_editor.png"));
-        BufferedImage shot2 = ImageIO.read(new File("smoke_editor2.png"));
+        BufferedImage shot1 = ImageIO.read(new File("TEST DATA/smoke-captures/smoke_editor.png"));
+        BufferedImage shot2 = ImageIO.read(new File("TEST DATA/smoke-captures/smoke_editor2.png"));
         BufferedImage shot3 = ImageIO.read(new File("scripts/smoke_screen.png"));
 
         makeScreenshot("screenshot-1-reader.jpg", shot1, 0,
@@ -269,13 +270,13 @@ public class GenerateStoreAssets {
                 "Add strokes, highlights, text, signatures and watermarks — saved straight into the PDF.");
         makeScreenshot("screenshot-3-scanner.jpg", shot3, 0,
                 "Camera Document Scanner",
-                "Scan receipts and pages with edge detection and on-device OCR. Nothing leaves your phone.");
+                "Scan receipts and pages with edge detection and on-device OCR.");
         makeScreenshot("screenshot-4-convert.jpg", shot2, 2,
                 "Convert Anything",
                 "Images and text to PDF, merge, split, reorder pages, and extract Word, Excel and PPT text.");
         makeScreenshot("screenshot-5-ai.jpg", shot3, 1,
                 "AI PDF Assistant",
-                "Ask questions, summarize and translate long documents with the optional Gemini chat.");
+                "Summarize PDFs and find answers from matching passages on your device.");
     }
 
     static void makeScreenshot(String name, BufferedImage capture, int cropMode,

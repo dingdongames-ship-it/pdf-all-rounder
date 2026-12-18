@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="translate_title">Translate</string>
+    <string name="translate_source_label">Source text</string>
+    <string name="translate_target_label">Target language</string>
+    <string name="translate_button">Translate</string>
+    <string name="translate_loading">Translating…</string>
+    <string name="translate_no_text">No text on this page to translate.</string>
+    <string name="translate_error">Translation failed. Check your connection and try again.</string>
+    <string name="translate_result_label">Translation</string>
+    <string name="back">Back</string>
+    <string name="translate_language_hint">Select language</string>
+
+</resources>

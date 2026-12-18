@@ -5,7 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pdfallrounder.app.PDFAllRounderApp
 import com.pdfallrounder.app.data.local.db.TrashEntity
-import com.pdfallrounder.app.data.repository.PDFRepository
+import com.pdfallrounder.app.data.repository.ITrashRepository
+import com.pdfallrounder.app.data.repository.TrashRepositoryImpl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -17,12 +18,12 @@ import java.io.File
 
 class TrashBinViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val repository: PDFRepository by lazy {
+    private val trashRepository: ITrashRepository by lazy {
         val app = getApplication<PDFAllRounderApp>()
-        PDFRepository(app.database.pdfDao(), app.database.bookmarkDao(), app.database.trashDao())
+        TrashRepositoryImpl(app.database.trashDao())
     }
 
-    val trashItems: StateFlow<List<TrashEntity>> = repository.allTrashFlow
+    val trashItems: StateFlow<List<TrashEntity>> = trashRepository.allTrashFlow
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val trashCount: StateFlow<Int> = trashItems
@@ -48,7 +49,7 @@ class TrashBinViewModel(application: Application) : AndroidViewModel(application
                     false
                 }
                 if (restored) {
-                    repository.removeFromTrash(item.id)
+                    trashRepository.removeFromTrash(item.id)
                 } else {
                     // If restore fails (e.g., original location no longer valid),
                     // keep in trash and log the issue
@@ -61,27 +62,64 @@ class TrashBinViewModel(application: Application) : AndroidViewModel(application
     /** Permanently delete a trashed file. */
     fun permanentlyDelete(id: Long) {
         viewModelScope.launch {
-            val item = repository.getTrashById(id)
+            val item = trashRepository.getTrashById(id)
             if (item != null) {
                 withContext(Dispatchers.IO) {
                     File(item.trashPath).delete()
                 }
-                repository.removeFromTrash(id)
+                trashRepository.removeFromTrash(id)
             }
+        }
+    }
+
+    /** Restore multiple items from the trash. */
+    fun restoreItems(items: List<TrashEntity>) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                for (item in items) {
+                    val trashFile = File(item.trashPath)
+                    val originalFile = File(item.originalPath)
+                    originalFile.parentFile?.mkdirs()
+                    val restored = try {
+                        trashFile.copyTo(originalFile, overwrite = true)
+                        trashFile.delete()
+                    } catch (t: Exception) {
+                        false
+                    }
+                    if (restored) {
+                        trashRepository.removeFromTrash(item.id)
+                    } else {
+                        android.util.Log.w("TrashBinVM", "Failed to restore ${item.fileName}")
+                    }
+                }
+            }
+        }
+    }
+
+    /** Permanently delete multiple items from trash. */
+    fun permanentlyDeleteAll(ids: List<Long>) {
+        viewModelScope.launch {
+            val items = trashRepository.getByIds(ids)
+            withContext(Dispatchers.IO) {
+                for (item in items) {
+                    File(item.trashPath).delete()
+                }
+            }
+            trashRepository.removeByIds(ids)
         }
     }
 
     /** Empty the entire recycle bin. */
     fun emptyTrash() {
         viewModelScope.launch {
-            val all = repository.getAllTrash()
+            val all = trashRepository.getAllTrash()
             withContext(Dispatchers.IO) {
                 for (item in all) {
                     File(item.trashPath).delete()
                 }
             }
             for (item in all) {
-                repository.removeFromTrash(item.id)
+                trashRepository.removeFromTrash(item.id)
             }
         }
     }

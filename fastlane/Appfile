@@ -1,0 +1,9 @@
+# fastlane/Appfile
+#
+# App identity + credentials used by the Play upload lanes.
+# The service-account JSON is gitignored — never commit it.
+
+package_name("com.pdfallrounder.app")
+
+# Path is relative to the fastlane/ directory.
+json_key_file("../app/play-service-account.json")

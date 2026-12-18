@@ -1,0 +1,137 @@
+# fastlane/Fastfile
+#
+# Auto-upload the release AAB to the Google Play **internal testing** track.
+#
+# One-time setup (see docs/AUTOMATED_UPLOADS.md):
+#   1. Install Ruby + fastlane (see fastlane/Gemfile)
+#   2. app/play-service-account.json must exist (gitignored) and the service
+#      account must have "Release apps to testing tracks" on this app.
+#
+# Usage:
+#   bundle exec fastlane bump                # bump patch: 1.0.3 -> 1.0.4 (code 5), no build
+#   bundle exec fastlane build               # assemble the release AAB only
+#   bundle exec fastlane upload              # upload the EXISTING AAB to internal (no rebuild)
+#   bundle exec fastlane release             # bump patch -> build -> upload (one command)
+#   bundle exec fastlane release bump:minor  # bump minor -> build -> upload
+#   bundle exec fastlane release bump:major  # bump major -> build -> upload
+#   bundle exec fastlane release skip_bump:true   # build+upload without touching versions
+#
+# The default track is "internal" (Play's internal-testing channel). Release
+# notes come from app/src/main/play/release-notes/en-US/internal.txt.
+
+require 'json'
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Shared helpers
+# ─────────────────────────────────────────────────────────────────────────────
+
+BUILD_FILE = File.expand_path('../app/build.gradle.kts', __dir__)
+AAB_PATH   = File.expand_path('../app/build/outputs/bundle/release/app-release.aab', __dir__)
+NOTES_FILE = File.expand_path('../app/src/main/play/release-notes/en-US/internal.txt', __dir__)
+PROJECT_ROOT = File.expand_path('..', __dir__)
+
+# Fastlane CLI flags can arrive as string or symbol keys depending on Ruby
+# version; read either form.
+def opt(options, key)
+  options[key] || options[key.to_s]
+end
+
+def current_version
+  content = File.read(BUILD_FILE)
+  code = content[/versionCode\s*=\s*(\d+)/, 1].to_i
+  name = content[/versionName\s*=\s*"([\d.]+)"/, 1]
+  major, minor, patch = name.split('.').map(&:to_i)
+  { code: code, name: name, major: major, minor: minor, patch: patch }
+end
+
+def write_version(code:, name:)
+  content = File.read(BUILD_FILE)
+  content.sub!(/versionCode\s*=\s*\d+/, "versionCode = #{code}")
+  content.sub!(/versionName\s*=\s*"[\d.]+"/, "versionName = \"#{name}\"")
+  File.write(BUILD_FILE, content)
+end
+
+def bump_version(kind)
+  v = current_version
+  case kind
+  when 'major' then v[:major] += 1; v[:minor] = 0; v[:patch] = 0
+  when 'minor' then v[:minor] += 1; v[:patch] = 0
+  else              v[:patch] += 1
+  end
+  v[:name] = "#{v[:major]}.#{v[:minor]}.#{v[:patch]}"
+  v[:code] += 1
+  v
+end
+
+def release_notes
+  File.read(NOTES_FILE).strip
+end
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Lanes
+# ─────────────────────────────────────────────────────────────────────────────
+
+desc 'Bump the version (default patch) without building or uploading'
+lane :bump do |options|
+  kind = opt(options, :bump) || 'patch'
+  v = bump_version(kind)
+  write_version(code: v[:code], name: v[:name])
+  UI.success "Bumped to #{v[:name]} (versionCode #{v[:code]}) — run `fastlane release` to build + upload."
+end
+
+desc 'Build the release AAB (no upload)'
+lane :build do
+  Dir.chdir(PROJECT_ROOT) do
+    gradle(task: 'bundleRelease', print_command: true)
+  end
+  UI.success "AAB ready at #{AAB_PATH}"
+end
+
+desc 'Upload the existing release AAB to the internal testing track (no rebuild)'
+lane :upload do |options|
+  unless File.exist?(AAB_PATH)
+    UI.user_error! "No AAB found at #{AAB_PATH}. Run `fastlane build` first."
+  end
+
+  upload_to_play_store(
+    track: 'internal',
+    aab: AAB_PATH,
+    json_key: File.expand_path('../app/play-service-account.json', __dir__),
+    release_status: opt(options, :status) || 'completed',
+    release_notes: { 'en-US' => release_notes },
+    skip_upload_apk: true,
+    skip_upload_metadata: true,
+    skip_upload_screenshots: true,
+    skip_upload_images: true,
+    skip_upload_changelogs: false
+  )
+  UI.success "Uploaded #{current_version[:name]} (code #{current_version[:code]}) to internal testing."
+end
+
+desc 'Bump (optional) -> build -> upload to internal testing (one command)'
+lane :release do |options|
+  unless opt(options, :skip_bump)
+    kind = opt(options, :bump) || 'patch'
+    v = bump_version(kind)
+    write_version(code: v[:code], name: v[:name])
+    UI.message "Bumped to #{v[:name]} (versionCode #{v[:code]})"
+  end
+
+  Dir.chdir(PROJECT_ROOT) do
+    gradle(task: 'bundleRelease', print_command: true)
+  end
+
+  upload_to_play_store(
+    track: 'internal',
+    aab: AAB_PATH,
+    json_key: File.expand_path('../app/play-service-account.json', __dir__),
+    release_status: opt(options, :status) || 'completed',
+    release_notes: { 'en-US' => release_notes },
+    skip_upload_apk: true,
+    skip_upload_metadata: true,
+    skip_upload_screenshots: true,
+    skip_upload_images: true,
+    skip_upload_changelogs: false
+  )
+  UI.success "Released #{current_version[:name]} (code #{current_version[:code]}) to internal testing."
+end

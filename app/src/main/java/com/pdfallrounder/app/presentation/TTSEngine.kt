@@ -35,23 +35,37 @@ class TTSEngine(context: Context) {
     /** Callback invoked when an utterance completes. */
     var onUtteranceCompleted: (() -> Unit)? = null
 
+    /** Callback invoked when an utterance starts. */
+    var onUtteranceStarted: (() -> Unit)? = null
+
+    /** Callback invoked with character range [start, end] currently being spoken. */
+    var onRangeStart: ((start: Int, end: Int) -> Unit)? = null
+
     init {
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
                 isSpeaking = true
+                onUtteranceStarted?.invoke()
             }
 
+            @Deprecated("Deprecated in Java")
             override fun onDone(utteranceId: String?) {
                 isSpeaking = false
                 onUtteranceCompleted?.invoke()
             }
 
+            @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
                 isSpeaking = false
             }
 
+            @Deprecated("Deprecated in Java")
             override fun onStop(utteranceId: String?, interrupted: Boolean) {
                 isSpeaking = false
+            }
+
+            override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                onRangeStart?.invoke(start, end)
             }
         })
     }
@@ -60,13 +74,31 @@ class TTSEngine(context: Context) {
      * Speak the given [text]. Any ongoing speech is flushed (stopped and replaced).
      * Returns immediately — use [onUtteranceCompleted] for post-speech actions.
      */
-    fun speak(text: String) {
+    fun speak(text: String, speed: Float = currentSpeed) {
         if (!_isInitialized || text.isBlank()) return
-
+        setSpeed(speed)
         val params = android.os.Bundle()
-        // Use a unique utterance ID to track completion
         val utteranceId = "page_${System.currentTimeMillis()}"
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
+    }
+
+    /** Get the names of all available TTS voices on this device. */
+    fun getAvailableVoiceNames(): List<String> {
+        if (!_isInitialized) return emptyList()
+        return tts.voices?.map { it.name }?.distinct() ?: emptyList()
+    }
+
+    /** Get the current voice name, or empty if unavailable. */
+    fun getCurrentVoiceName(): String {
+        if (!_isInitialized) return ""
+        return tts.voice?.name ?: ""
+    }
+
+    /** Select a voice by name. */
+    fun setVoiceByName(name: String) {
+        if (!_isInitialized) return
+        val voice = tts.voices?.firstOrNull { it.name == name } ?: return
+        tts.voice = voice
     }
 
     /** Stop any ongoing speech immediately. */

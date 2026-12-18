@@ -1,9 +1,9 @@
 package com.pdfallrounder.app
 
 import android.app.Application
+import android.util.Log
 import com.pdfallrounder.app.data.local.db.PDFDatabase
-
-import com.pdfallrounder.app.native.NativeLibLoader
+import com.pdfallrounder.app.core.nativebridge.NativeLibLoader
 
 /**
  * Main application class for the PDF All Rounder app.
@@ -24,7 +24,16 @@ class PDFAllRounderApp : Application() {
      */
     override fun onCreate() {
         super.onCreate()
+        // Helper processes (the ':regex' worker) must not start ads, consent, native libraries or cleanup.
+        if (!ProcessNames.isMain(ProcessNames.current(this), packageName)) return
         instance = this
+        // Staged inputs and scratch files a killed process left behind; off the main thread.
+        val startedAt = System.currentTimeMillis()
+        Thread({
+            try { com.pdfallrounder.app.data.tools.ToolCacheCleaner.clean(cacheDir, startedAt) } catch (_: Exception) {}
+        }, "tool-cache-cleaner").start()
+        // PdfBox-Android (Apache-2.0) needs its bundled resources registered once.
+        try { com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext) } catch (_: Throwable) {}
 
         // Debug-only hardening: catch accidental disk/network on the main
         // thread and unclosed resources. penaltyLog (not penaltyDeath) so the
@@ -45,12 +54,12 @@ class PDFAllRounderApp : Application() {
         }
         
         // Load all native libraries (OpenCV, PDFium bridge)
-        NativeLibLoader.load()
-        
-        // PDFium library initialisation — once per process
-        com.pdfallrounder.app.native.PDFBridge.nativeInit()
-        // AdMob
-        com.google.android.gms.ads.MobileAds.initialize(this)
+        if (!isRobolectric) {
+            NativeLibLoader.load()
+            
+            // PDFium library initialisation — once per process
+            com.pdfallrounder.app.core.nativebridge.NativePdfBridge.nativeInitLibrary()
+        }
     }
 
     companion object {
@@ -65,5 +74,9 @@ class PDFAllRounderApp : Application() {
         /** True once [instance] has been assigned by [onCreate]. */
         val isReady: Boolean
             get() = ::instance.isInitialized
+
+        /** True if running under Robolectric unit tests. */
+        val isRobolectric: Boolean
+            get() = android.os.Build.FINGERPRINT == "robolectric" || android.os.Build.DEVICE == "robolectric"
     }
 }

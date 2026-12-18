@@ -150,7 +150,7 @@ cat > "$ASSETS/tour.html" <<EOF
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PDF All Rounder — Product Tour</title>
-<meta name="description" content="PDF All Rounder: a complete, privacy-first PDF reader, editor, scanner and converter for Android. 100% on-device processing.">
+<meta name="description" content="PDF All Rounder: a complete, privacy-first PDF reader, editor, scanner and converter for Android. Local-first PDF processing; Google AdMob serves ads.">
 $SHARED_CSS
 <style>
   .wrap { max-width:1060px; margin:0 auto; padding:0 22px; }
@@ -190,7 +190,7 @@ $SHARED_CSS
   <img class="banner" src="$G_GRAPHIC" alt="PDF All Rounder — Reader, Editor, Scanner, Converter">
   <div class="appIcon"><img src="$G_ICON" alt="PDF All Rounder app icon"></div>
   <h1>Your phone becomes a complete <span>PDF office</span></h1>
-  <p class="tag">Read, annotate, scan, merge, split, encrypt and convert PDFs — fast and 100% on-device. No cloud uploads, no waiting, no limits on your documents.</p>
+  <p class="tag">Read, annotate, scan, merge, split, encrypt and convert PDFs — fast, with PDF work processed on-device. Google AdMob serves free-tier ads.</p>
   <div class="cta">
     <a class="primary" href="#features">Explore the features</a>
     <a class="ghost" href="#screens">See it in action</a>
@@ -207,8 +207,8 @@ $SHARED_CSS
       <div class="tile"><div class="ico">✏️</div><h3>Editor &amp; Annotations</h3><p>Draw freehand with color and stroke controls, highlight, underline, strikethrough, text boxes, signatures and watermarks — saved directly into the PDF.</p></div>
       <div class="tile"><div class="ico">📷</div><h3>Scanner &amp; OCR</h3><p>Turn your camera into a document scanner with live OCR overlay, auto edge detection, flattening and enhancement — export scans to PDF instantly.</p></div>
       <div class="tile"><div class="ico">🔧</div><h3>Tools &amp; Converters</h3><p>Merge or split PDFs, reorder and rotate pages, convert images and text to PDF, extract text from Word, Excel and PowerPoint, and export to Word (.docx).</p></div>
-      <div class="tile"><div class="ico">🔒</div><h3>Security &amp; Privacy</h3><p>AES-256 encryption, password protection, biometric lock for sensitive files and a trash bin with recoverable deletions. Your files never leave your phone.</p></div>
-      <div class="tile"><div class="ico">🤖</div><h3>Smart Features</h3><p>On-device translation (ML Kit), optional AI chat assistant for document questions, and edge detection powered by on-device ML — all offline-capable.</p></div>
+      <div class="tile"><div class="ico">🔒</div><h3>Security &amp; Privacy</h3><p>AES-256 encryption, password protection, biometric lock for sensitive files and a trash bin with recoverable deletions. PDF files stay on-device for reading and editing; AdMob handles ad data separately.</p></div>
+      <div class="tile"><div class="ico">🤖</div><h3>Smart Features</h3><p>On-device translation (ML Kit), on-device document summaries and answers selected from matching passages, plus edge detection powered by on-device ML.</p></div>
     </div>
   </div>
 </section>
@@ -231,14 +231,14 @@ $SHARED_CSS
   <div class="wrap">
     <div class="privacy">
       <h3>🔐 Privacy-first by design</h3>
-      <p>PDF All Rounder processes every document locally on your device. There is no account, no cloud storage, and your files are never uploaded. The optional AI chat sends only the text you type, under Google's terms. Read the full policy:</p>
+      <p>PDF reading, editing, scanning and insights are processed on your device. Google AdMob serves ads and handles its SDK-level data collection. Read the full privacy policy:</p>
       <code>https://dingdongames-ship-it.github.io/pdf-all-rounder/</code>
     </div>
   </div>
 </section>
 
 <footer>
-  © 2026 PDF All Rounder · <a href="https://play.google.com/console" target="_blank" rel="noopener">Available on Google Play</a> · Processes documents 100% on-device.<br>
+  © 2026 PDF All Rounder · PDF All Rounder · Processes documents on-device.<br>
   Questions: <a href="mailto:dingdonggames@gmail.com">dingdonggames@gmail.com</a>
 </footer>
 </body>

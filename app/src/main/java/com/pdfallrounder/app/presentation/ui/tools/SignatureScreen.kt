@@ -45,8 +45,9 @@ fun SignatureScreen(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val hapticConfirmation = remember { HapticConfirmation(haptic) }
-    val points = remember { mutableStateListOf<Pair<Float, Float>>() }
-    var hasDrawn by remember { mutableStateOf(false) }
+    val strokes = remember { mutableStateListOf<List<Pair<Float, Float>>>() }
+    var currentStroke by remember { mutableStateOf<List<Pair<Float, Float>>>(emptyList()) }
+    val hasDrawn = strokes.isNotEmpty() || currentStroke.isNotEmpty()
 
     Scaffold(
         topBar = {
@@ -58,10 +59,18 @@ fun SignatureScreen(
                     }
                 },
                 actions = {
+                    if (strokes.isNotEmpty()) {
+                        IconButton(onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            strokes.removeAt(strokes.lastIndex)
+                        }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.undo))
+                        }
+                    }
                     IconButton(onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        points.clear()
-                        hasDrawn = false
+                        strokes.clear()
+                        currentStroke = emptyList()
                     }) {
                         Icon(Icons.Default.Clear, stringResource(R.string.clear))
                     }
@@ -94,32 +103,49 @@ fun SignatureScreen(
                     .pointerInput(Unit) {
                         detectDragGestures(
                             onDragStart = { offset ->
-                                points.add(Pair(offset.x, offset.y))
-                                hasDrawn = true
+                                currentStroke = listOf(Pair(offset.x, offset.y))
                             },
                             onDrag = { change, _ ->
                                 change.consume()
-                                points.add(Pair(change.position.x, change.position.y))
+                                currentStroke = currentStroke + Pair(change.position.x, change.position.y)
+                            },
+                            onDragEnd = {
+                                if (currentStroke.isNotEmpty()) {
+                                    strokes.add(currentStroke)
+                                    currentStroke = emptyList()
+                                }
+                            },
+                            onDragCancel = {
+                                currentStroke = emptyList()
                             }
                         )
                     }
             ) {
                 ComposeCanvas(modifier = Modifier.fillMaxSize()) {
-                    if (points.size > 1) {
-                        val path = Path().apply {
-                            points.forEachIndexed { i, (x, y) ->
-                                if (i == 0) moveTo(x, y) else lineTo(x, y)
+                    val allStrokes = if (currentStroke.isNotEmpty()) strokes + listOf(currentStroke) else strokes
+                    for (stroke in allStrokes) {
+                        if (stroke.size > 1) {
+                            val path = Path().apply {
+                                stroke.forEachIndexed { i, (x, y) ->
+                                    if (i == 0) moveTo(x, y) else lineTo(x, y)
+                                }
                             }
-                        }
-                        drawPath(
-                            path = path,
-                            color = androidx.compose.ui.graphics.Color.Black,
-                            style = Stroke(
-                                width = 4.dp.toPx(),
-                                cap = StrokeCap.Round,
-                                join = StrokeJoin.Round
+                            drawPath(
+                                path = path,
+                                color = androidx.compose.ui.graphics.Color.Black,
+                                style = Stroke(
+                                    width = 4.dp.toPx(),
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
                             )
-                        )
+                        } else if (stroke.size == 1) {
+                            drawCircle(
+                                color = androidx.compose.ui.graphics.Color.Black,
+                                radius = 2.dp.toPx(),
+                                center = androidx.compose.ui.geometry.Offset(stroke[0].first, stroke[0].second)
+                            )
+                        }
                     }
                 }
                 
@@ -138,7 +164,8 @@ fun SignatureScreen(
             Button(
                 onClick = {
                     hapticConfirmation.begin()
-                    val signaturePath = saveSignatureToCache(context, points)
+                    val allStrokes = if (currentStroke.isNotEmpty()) strokes + listOf(currentStroke) else strokes
+                    val signaturePath = saveSignatureToCache(context, allStrokes)
                     if (signaturePath != null) {
                         hapticConfirmation.emitOnSuccess(true)
                         onSignatureSaved(signaturePath)
@@ -156,19 +183,21 @@ fun SignatureScreen(
     }
 }
 
-private fun saveSignatureToCache(context: android.content.Context, points: List<Pair<Float, Float>>): String? {
-    if (points.isEmpty()) return null
+private fun saveSignatureToCache(context: android.content.Context, allStrokes: List<List<Pair<Float, Float>>>): String? {
+    val flatPoints = allStrokes.flatten()
+    if (flatPoints.isEmpty()) return null
+    var bitmap: Bitmap? = null
     try {
         // Create a bitmap with enough space
-        val minX = points.minOf { it.first }
-        val maxX = points.maxOf { it.first }
-        val minY = points.minOf { it.second }
-        val maxY = points.maxOf { it.second }
+        val minX = flatPoints.minOf { it.first }
+        val maxX = flatPoints.maxOf { it.first }
+        val minY = flatPoints.minOf { it.second }
+        val maxY = flatPoints.maxOf { it.second }
         
         val width = (maxX - minX + 100).toInt().coerceAtLeast(100)
         val height = (maxY - minY + 100).toInt().coerceAtLeast(100)
         
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paint = Paint().apply {
             color = Color.BLACK
@@ -179,13 +208,21 @@ private fun saveSignatureToCache(context: android.content.Context, points: List<
             isAntiAlias = true
         }
         
-        val path = android.graphics.Path()
-        points.forEachIndexed { i, (x, y) ->
-            val relX = x - minX + 50
-            val relY = y - minY + 50
-            if (i == 0) path.moveTo(relX, relY) else path.lineTo(relX, relY)
+        for (stroke in allStrokes) {
+            if (stroke.size > 1) {
+                val path = android.graphics.Path()
+                stroke.forEachIndexed { i, (x, y) ->
+                    val relX = x - minX + 50
+                    val relY = y - minY + 50
+                    if (i == 0) path.moveTo(relX, relY) else path.lineTo(relX, relY)
+                }
+                canvas.drawPath(path, paint)
+            } else if (stroke.size == 1) {
+                val relX = stroke[0].first - minX + 50
+                val relY = stroke[0].second - minY + 50
+                canvas.drawCircle(relX, relY, 5f, paint)
+            }
         }
-        canvas.drawPath(path, paint)
         
         val file = File(context.cacheDir, "signature_${System.currentTimeMillis()}.png")
         FileOutputStream(file).use { out ->
@@ -194,5 +231,7 @@ private fun saveSignatureToCache(context: android.content.Context, points: List<
         return file.absolutePath
     } catch (e: Exception) {
         return null
+    } finally {
+        if (bitmap != null && !bitmap.isRecycled) bitmap.recycle()
     }
 }

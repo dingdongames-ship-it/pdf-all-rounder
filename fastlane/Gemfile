@@ -1,0 +1,11 @@
+# fastlane/Gemfile
+#
+# Install with:  bundle install
+# Then run:      bundle exec fastlane <lane>
+#
+# Note: fastlane ships its own JDK check; the project needs Java 21
+# (JAVA_HOME) on PATH for the gradle step.
+
+source "https://rubygems.org"
+
+gem "fastlane"

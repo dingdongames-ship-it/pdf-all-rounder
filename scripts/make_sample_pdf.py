@@ -5,6 +5,7 @@ any PDF reader (PDFium included). Each page contains a known phrase so the
 app's text search can be exercised.
 """
 import sys
+from pathlib import Path
 
 
 def build_pdf(out_path: str, pages: int = 3) -> None:
@@ -58,10 +59,12 @@ def build_pdf(out_path: str, pages: int = 3) -> None:
         % (len(objects) + 1, xref_pos)
     )
 
-    with open(out_path, "wb") as f:
+    output_path = Path(out_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with output_path.open("wb") as f:
         f.write(data)
     print(f"Wrote {out_path}: {len(data)} bytes, {pages} pages")
 
 
 if __name__ == "__main__":
-    build_pdf(sys.argv[1] if len(sys.argv) > 1 else "sample_smoke.pdf")
+    build_pdf(sys.argv[1] if len(sys.argv) > 1 else "TEST DATA/sample_smoke.pdf")

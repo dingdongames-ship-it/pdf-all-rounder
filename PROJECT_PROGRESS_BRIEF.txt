@@ -3,6 +3,8 @@ PDF ALL ROUNDER — COMPLETE PROJECT PROGRESS BRIEF (FOR LLM HANDOVER)
 Generated: 2026-08-05 | Branch: main (renamed from master) | Working tree: CLEAN | 25 commits
 ================================================================================
 
+IMPORTANT CURRENT-STATE NOTE (Nov 18, 2026): Historical snapshot from Aug 2026. Current source: version 1.0.5 (versionCode 6, target API 36). The document assistant runs locally using passage matching; it does not use Gemini or send PDF text to a cloud AI service. Use docs/release-review.md and Gradle files for current release status.
+
 PURPOSE OF THIS FILE
 --------------------
 This file gives any AI assistant (or human) the complete, verified state of the
